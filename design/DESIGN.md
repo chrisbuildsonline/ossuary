@@ -406,6 +406,8 @@ import a list").
    an urgent pill + reason ("No date").
 3. Confirm: summary "24 items ready, 2 skipped" and the primary pill "Import 24 items". JSON backup restore
    skips mapping and shows a diff count (new / updated).
+A file or text it cannot read, or a failed import, shows an error `<oss-note>` in the body, outside the steps so a
+phone sees it on every step, with "Try again" (clears the input; for an upload it opens the file picker again).
 
 **Recall banner (Warranty Wraith) `<oss-banner tone="urgent">`.** A surface-width card in `#fde3df` with
 `--r-md` and 16px padding. Left: an alert glyph in `#a8261b`. Text: `--t-heading` "Possible recall match" plus
@@ -423,6 +425,9 @@ reads the list is an `<oss-note>`, never a toast.
 never covers content), e.g. the first-visit samples above the list. `--surface-sunken` with a 1px inset `--line`
 ring, `--r-md`, `--t-label` `--text-2` text, and at most one action as a 44px ghost-style pill (surface,
 `--shadow-1`, `--text` 600) that fires `oss-action`. `role="status"`. It wraps onto two lines on a phone.
+`tone="error"` makes it the inline error state: `role="alert"`, the alert glyph in `--error`, the words in `--text`,
+and the action is the retry ("Try again", "Choose another file"). Use it where the problem happened (a file the import
+cannot read, a list that failed to load), never a toast, so the reason stays while the user fixes it.
 
 **ICS export button.** A ghost pill with a calendar glyph: "Add to calendar" (detail, per countdown) or
 "Calendar" (home, all upcoming). It downloads `.ics` with alarms at each spec warning stage and confirms with a
