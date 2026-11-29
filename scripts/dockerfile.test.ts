@@ -28,8 +28,27 @@ describe('Dockerfile', () => {
     expect(used.filter((name) => !(name in scripts))).toEqual([]);
   });
 
-  it('runs the whole gate: test, typecheck, both hooks and e2e', () => {
-    for (const name of ['test', 'typecheck', 'hook:boundary', 'hook:spec', 'e2e']) expect(body).toMatch(new RegExp(`\\bbun run ${name}\\b`));
+  /** Each stage's text, keyed by its name (`FROM ... AS name`); the unnamed ones get their index. */
+  const stages = body
+    .split(/^(?=FROM )/m)
+    .filter((s) => s.startsWith('FROM '))
+    .map((text, i) => ({ name: /^FROM \S+ AS (\S+)/i.exec(text)?.[1] ?? String(i), text }));
+  const test = stages.find((s) => s.name === 'test')?.text ?? '';
+  const last = stages.at(-1);
+
+  it('runs the whole gate in the test target: test, typecheck, both hooks and e2e', () => {
+    const cmd = /^CMD .*$/m.exec(test)?.[0] ?? '';
+    for (const name of ['test', 'typecheck', 'hook:boundary', 'hook:spec', 'e2e']) expect(cmd).toMatch(new RegExp(`\\bbun run ${name}\\b`));
+  });
+
+  it('builds dist and serves it from the last stage, the default target, on 0.0.0.0:$PORT', () => {
+    expect(last?.name).not.toBe('test');
+    expect(body).toMatch(/^RUN bun run build$/m);
+    expect(last?.text).toMatch(/^ENV PORT=4180$/m);
+    expect(last?.text).toMatch(/^EXPOSE 4180$/m);
+    expect(last?.text).toMatch(/^CMD \["bun", "run", "preview"\]$/m);
+    // The server reads PORT and binds every interface (scripts/preview-dist.test.ts checks both).
+    expect(read('scripts/preview-dist.ts')).toMatch(/portFrom\(process\.env\)/);
   });
 
   it('installs with the frozen lockfile and the pinned pnpm', () => {
