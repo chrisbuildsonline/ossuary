@@ -125,6 +125,23 @@ describe('warranty wraith app: home, add, edit and done', () => {
     expect(toastText()).toBe('Added Acme kettle');
   });
 
+  it('saves a purchase without a shop, and the meta line and claim note leave the shop out', async () => {
+    const d = deps();
+    app = await mountApp(document.body, d);
+    const empty = await waitFor(() => shadow(list(), 'oss-empty'));
+    (shadow(empty, 'oss-button[variant="primary"]') as HTMLElement).click();
+    type(sheetFields()[0], 'Desk fan');
+    (shadow(sheet(), '.foot oss-button') as HTMLElement).click();
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(list()?.entries.map((e) => e.values)).toEqual([{ name: 'Desk fan', bought: '2026-11-17', return_days: 30, warranty_months: 12 }]);
+    await openItem('Desk fan');
+    expect(document.querySelector('.ww-meta')?.textContent).toBe('bought Tue 17 Nov');
+    (document.querySelector('[data-action="claim"]') as HTMLElement).click();
+    const ics = String(vi.mocked(d.download as NonNullable<AppDeps['download']>).mock.calls[0]?.[1]);
+    const note = String(new ICAL.Component(ICAL.parse(ics)).getFirstSubcomponent('vevent')?.getFirstPropertyValue('description'));
+    expect(note).toContain('for my Desk fan, bought on 17 November 2026.');
+  });
+
   it('opens the add sheet from the shell pill once purchases exist', async () => {
     app = await mountApp(document.body, deps(await seeded(kettle)));
     await waitFor(() => shadow(list(), 'oss-item'));

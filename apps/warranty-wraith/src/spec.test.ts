@@ -45,7 +45,7 @@ describe('bone.json', () => {
     // The raw JSON, so every declared key is checked as written.
     expect(bone.entity.fields).toStrictEqual([
       { key: 'name', kind: 'text', label: 'Item', required: true },
-      { key: 'retailer', kind: 'text', label: 'Bought at', required: true },
+      { key: 'retailer', kind: 'text', label: 'Bought at' },
       { key: 'bought', kind: 'date', label: 'Bought on', required: true },
       { key: 'return_days', kind: 'number', label: 'Return window (days)', min: 0, max: 365, step: 1 },
       { key: 'warranty_months', kind: 'number', label: 'Warranty (months)', min: 0, max: 120, step: 1 },
