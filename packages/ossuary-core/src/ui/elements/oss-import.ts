@@ -13,6 +13,7 @@ import './oss-button';
 import './oss-field';
 import { fieldCss } from './oss-field';
 import './oss-item';
+import './oss-note';
 import './oss-pill';
 
 type Source = 'paste' | 'upload' | 'backup';
@@ -56,6 +57,7 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
 .preview { display: grid; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); overflow: hidden; }
 .skipped { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 76px; padding: var(--s-3) var(--s-4); font: var(--t-label); color: var(--text-2); }
 .summary { margin: 0; font: var(--t-heading); }
+.problem { margin-bottom: var(--s-6); }
 .foot .back { margin-right: auto; }
 @media (min-width: 900px) { .back { display: none; } }
 @media (max-width: 899px) {
@@ -160,19 +162,22 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
     const first = keepSource ? scroll.firstElementChild : this.#sourceStep(step);
     const csv = this.#source !== 'backup';
     const has = csv ? this.#preview !== undefined : this.#backup !== undefined;
+    // The problem sits outside every step, so a phone shows it whichever step is current.
+    const problem = this.#problem ? h('oss-note', { tone: 'error', class: 'problem', text: this.#problem, action: 'Try again' }) : null;
+    problem?.addEventListener('oss-action', () => this.#retry());
     const sections = [
       first,
+      problem,
       csv && has ? step(2, h('h3', {}, 'Map columns'), this.#mapRows(), h('h3', {}, 'Preview'), this.#previewRows()) : null,
-      has || this.#problem
+      has
         ? step(
             3,
             h(
               'p',
               { class: 'summary' },
-              this.#problem ||
-                (csv
-                  ? `${items(this.#preview?.valid.length ?? 0)} ready, ${this.#preview?.skipped.length ?? 0} skipped`
-                  : `${items(this.#backup?.count ?? 0)} in this backup: ${this.#backup?.added ?? 0} new, ${this.#backup?.updated ?? 0} updated`),
+              csv
+                ? `${items(this.#preview?.valid.length ?? 0)} ready, ${this.#preview?.skipped.length ?? 0} skipped`
+                : `${items(this.#backup?.count ?? 0)} in this backup: ${this.#backup?.added ?? 0} new, ${this.#backup?.updated ?? 0} updated`,
             ),
           )
         : null,
@@ -230,9 +235,27 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
 
   async #readFile(file: File | undefined): Promise<void> {
     if (!file) return;
-    const text = await file.text();
+    const text = await file.text().catch(() => undefined);
+    if (text === undefined || text.trim() === '') {
+      this.#reset();
+      this.#problem = text === undefined ? 'This file cannot be read.' : 'This file is empty.';
+      return this.#draw(true);
+    }
     if (file.name.endsWith('.json')) this.#source = 'backup';
     this.#read(text);
+  }
+
+  /** "Try again": back to an empty first step, with the file picker open again for an upload. */
+  #retry(): void {
+    const upload = this.root.querySelector('.drop') !== null;
+    if (upload) this.#source = 'upload';
+    this.#text = '';
+    this.#step = 1;
+    this.#reset();
+    this.#draw();
+    const input = this.root.querySelector<HTMLElement>(upload ? 'input[type="file"]' : 'textarea');
+    if (upload) input?.click();
+    else input?.focus();
   }
 
   #read(text: string): void {

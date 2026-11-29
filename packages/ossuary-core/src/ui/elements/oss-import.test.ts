@@ -96,6 +96,68 @@ describe('oss-import', () => {
     await vi.waitFor(() => expect(store.importBackup).toHaveBeenCalledWith(backup, 'merge'));
   });
 
+  const pick = (el: OssImport, source: string) =>
+    (q(el, 'oss-field') as OssField).dispatchEvent(new CustomEvent('oss-change', { detail: { key: 'source', value: source }, bubbles: true, composed: true }));
+  const upload = (el: OssImport, name: string, text: string) => {
+    const input = q(el, 'input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [new File([text], name)], configurable: true });
+    input.dispatchEvent(new Event('change'));
+  };
+  /** The inline alert: outside every step, so no step on a phone hides it. */
+  const alertNote = (el: OssImport) => {
+    const note = q(el, '.scroll > oss-note[tone="error"]');
+    return note?.shadowRoot?.querySelector('[role="alert"]') ? note : null;
+  };
+
+  it('shows a file it cannot read as an inline alert on every step, and Try again opens the file picker', async () => {
+    const { el } = setup();
+    pick(el, 'upload');
+    upload(el, 'backup.json', '{ not a backup');
+    await vi.waitFor(() => expect(alertNote(el)).not.toBeNull());
+    const note = alertNote(el) as HTMLElement;
+    expect(note.getAttribute('text')).toBeTruthy();
+    expect(note.getAttribute('action')).toBe('Try again');
+    expect(note.closest('section')).toBeNull();
+    expect(q(el, '.summary')).toBeNull();
+    expect((q(el, '.foot oss-button[variant="primary"]') as HTMLElement).hasAttribute('disabled')).toBe(true);
+
+    const picker = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+    note.dispatchEvent(new CustomEvent('oss-action'));
+    expect(alertNote(el)).toBeNull();
+    expect(q(el, '.drop')).not.toBeNull();
+    expect(picker).toHaveBeenCalledTimes(1);
+    expect(picker.mock.instances[0]).toBe(q(el, 'input[type="file"]'));
+    picker.mockRestore();
+  });
+
+  it('names an empty file instead of showing nothing', async () => {
+    const { el } = setup();
+    pick(el, 'upload');
+    upload(el, 'list.csv', '  \n');
+    await vi.waitFor(() => expect(alertNote(el)?.getAttribute('text')).toBe('This file is empty.'));
+  });
+
+  it('shows pasted text it cannot read as an inline alert, and Try again clears the text', () => {
+    const { el } = setup();
+    pick(el, 'backup');
+    paste(el, '{ not a backup');
+    const note = alertNote(el) as HTMLElement;
+    expect(note).not.toBeNull();
+    note.dispatchEvent(new CustomEvent('oss-action'));
+    expect(alertNote(el)).toBeNull();
+    expect((q(el, 'textarea') as HTMLTextAreaElement).value).toBe('');
+    expect(deepActiveElement()).toBe(q(el, 'textarea'));
+  });
+
+  it('shows a failed import as an inline alert', async () => {
+    const { el, store } = setup();
+    vi.mocked(store.createMany).mockResolvedValueOnce({ ok: false, error: { code: 'unavailable', message: 'Storage is full.' } } as never);
+    paste(el, csv);
+    (q(el, '.foot oss-button[variant="primary"]') as HTMLElement).click();
+    await vi.waitFor(() => expect(alertNote(el)?.getAttribute('text')).toBe('Storage is full.'));
+    expect((q(el, 'dialog') as HTMLDialogElement).open).toBe(true);
+  });
+
   it('closes on Escape', () => {
     const { el } = setup();
     q(el, 'dialog')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
