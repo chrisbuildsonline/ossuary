@@ -256,6 +256,28 @@ For `dead` only a dotted outline remains at 0.35 opacity. On detail Wraith shows
   never floats over the cards (it is not a toast), and it goes away once Clear is pressed or no sample is left. A
   later visit never re-adds the samples or shows the note.
 
+**The gutter (the signature death).** One crafted moment, in core, so every app has it: when a card crosses into
+`dead`, its candle gutters out and the card turns into its ghost, once.
+- *What plays (about 2.6s):* the last flame flares, dips three times (≤2Hz, never a flash) and goes out, while the
+  motif's light pool on the card flickers with it and the ember edge glow fades. The wick glows and cools, the three
+  smoke curls draw upward, and two soft strands of smoke rise from the wick and thin out under the card's top edge.
+  From 1.15s the slab drains to the dashed ghost outline (1.5s `--ease-in-out`) and the motif greys to its 55%. Phone
+  rows lose the ember bar instead of a slab. The other motifs share the card part: the ghost's filled spirit rises
+  34px out of its dotted outline and thins, and the hourglass topples onto its side with a small settle. No wisp for
+  either.
+- *Words never move:* only the slab, its light, the motif and the wisp animate. No text changes colour or opacity,
+  so every AA pair of the still ghost card holds on every frame (unit-tested on the keyframes).
+- *When it plays, once:* the list keeps the tone it last showed for each item in `localStorage`
+  (`ossuary:<spec id>:seen`). An item last seen alive and dead now gutters, whether it died after an edit or
+  overnight while the app was closed (the usual case). An item never seen alive (a first visit, an import, a reload
+  of the dead) does not: it keeps the short first-load fade from slab to ghost, which is the subtle first-view
+  version. A reload never replays a death. While the list is hidden (the detail screen is open) the crossing waits.
+- *Seen, not missed:* the dead group opens by itself when something has just died. The dead sink to the bottom, so
+  a gutter waits on its first frame (paused) until 60% of the card is on screen, above the phone tab bar.
+- *Pure engine:* the engine still has no clock and no idea of a "transition". Only the UI layer compares tones.
+- *Reduced motion:* nothing is marked and no part is drawn; the card is the still ghost card at once, and the
+  dead group still opens.
+
 **Text pairing (mandatory).** A decay visual is never rendered without, in the same card: the number+unit,
 the stage pill and (on detail) the absolute date (`Fri 20 Nov`).
 
@@ -268,7 +290,7 @@ the stage pill and (on detail) the absolute date (`Fri 20 Nov`).
 | Fraction/stage change (edit, fridge→freezer) | wax height / ghost opacity / sand tween | `--dur-4` `--ease-out` |
 | Date jump number | count old→new, then land | 600ms `--ease-out` count, 200ms `--ease-settle` scale 1.04→1 |
 | Pill tone change | background/colour crossfade | `--dur-2` `--ease-out` |
-| Death (crosses into `dead`) | flame out, smoke curls rise 12px and fade / ghost dissolves to outline | 900ms `--ease-out`, plays once |
+| Death (crosses into `dead`): the gutter | last flame gutters out, smoke rises, slab drains to the ghost outline / spirit rises out of the ghost / glass topples | about 2.6s, plays once per crossing (see "The gutter") |
 | Card hover | `translateY(-2px)`, `--shadow-2` | `--dur-2` `--ease-out` |
 | Sheet/drawer in | phone: translateY 100%→0. Desktop side sheet: translateX 24px + fade | `--dur-3` `--ease-out`. Out is 200ms `--ease-in-out` |
 
@@ -276,7 +298,7 @@ List cards are static at rest apart from the urgent ember breath (glow only, nev
 motif is on screen.
 
 **`prefers-reduced-motion: reduce`:** set every `--dur-*` to `0ms`, remove all infinite and one-shot
-keyframes (the first-load burn-down and the ember breath included: candles, ghosts, glows and ghost cards are
+keyframes (the first-load burn-down, the ember breath and the gutter included: candles, ghosts, glows and ghost cards are
 drawn in their final state), render the decay visual in its final state, change numbers instantly, and open sheets without
 sliding. The date jump is still communicated by its toast ("Moved to freezer: +58 days").
 
