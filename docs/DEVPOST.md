@@ -65,9 +65,9 @@ imports the core other than through its public exports (`apps/warranty-wraith/sr
 units and "Package use-by date" text, so the mapper converts what it can and skips the rest with a reason (plain milk
 has no fridge number there, which is why the demo uses buttermilk, `docs/DEMO.md`).
 
-Measured test counts from one full `bun run test` run: 1,142 unit and property tests in 107 files, all passing, plus
-the core suite run again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 759 tests each). `bun run e2e`
-adds 112 Playwright end-to-end tests that drive both apps, the launcher and the component gallery in a real browser,
+Measured test counts from one full `bun run test` run: 1,166 unit and property tests in 109 files, all passing, plus
+the core suite run again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 763 tests each). `bun run e2e`
+adds 142 Playwright end-to-end tests that drive the three apps, the launcher and the component gallery in a real browser,
 including the demo script in `docs/DEMO.md`.
 
 ## Accomplishments
