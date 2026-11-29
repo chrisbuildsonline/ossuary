@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fileFor, serveDist } from './preview-dist.ts';
+import { HOST, fileFor, portFrom, serveDist } from './preview-dist.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'ossuary-dist-'));
 mkdirSync(join(root, 'app/assets'), { recursive: true });
@@ -24,8 +24,22 @@ describe('fileFor', () => {
   });
 });
 
+describe('portFrom', () => {
+  it('reads PORT, and falls back to 4180 when it is missing or not a usable port', () => {
+    expect(portFrom({})).toBe(4180);
+    expect(portFrom({ PORT: '8080' })).toBe(8080);
+    for (const bad of ['', 'abc', '0', '-1', '80.5', '65536', '8080x']) expect(portFrom({ PORT: bad }), bad).toBe(4180);
+  });
+});
+
 describe('serveDist', () => {
   const server = serveDist(root, 0);
+
+  it('listens on every interface, so a container port can reach it', async () => {
+    if (!server.listening) await new Promise((done) => server.once('listening', done));
+    expect(HOST).toBe('0.0.0.0');
+    expect((server.address() as AddressInfo).address).toBe('0.0.0.0');
+  });
   let base = '';
   beforeAll(async () => {
     if (!server.listening) await new Promise((done) => server.once('listening', done));

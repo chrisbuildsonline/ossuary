@@ -1,5 +1,5 @@
-// Serves dist/ (the launcher and both apps) as a plain static host would, on port 4180.
-// Usage: bun scripts/preview-dist.ts, after bun run build.
+// Serves dist/ (the launcher and the three apps) as a plain static host would, on $PORT (default 4180) on every
+// interface. Usage: bun scripts/preview-dist.ts, after bun run build.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { type Server, createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -41,7 +41,18 @@ export function fileFor(root: string, urlPath: string): string | undefined {
   return existsSync(file) && statSync(file).isFile() ? file : undefined;
 }
 
-export function serveDist(root: string, port: number): Server {
+/** Every interface: inside a container, loopback alone cannot be reached from the host. */
+export const HOST = '0.0.0.0';
+const DEFAULT_PORT = 4180;
+
+/** The PORT variable as a TCP port, or 4180 when it is missing or not a whole number from 1 to 65535. */
+export function portFrom(env: Record<string, string | undefined>): number {
+  const text = env.PORT ?? '';
+  const port = /^\d+$/.test(text) ? Number(text) : 0;
+  return port >= 1 && port <= 65535 ? port : DEFAULT_PORT;
+}
+
+export function serveDist(root: string, port: number, host = HOST): Server {
   return createServer((req, res) => {
     const url = req.url ?? '/';
     const path = url.split(/[?#]/)[0] ?? '/';
@@ -58,10 +69,11 @@ export function serveDist(root: string, port: number): Server {
     }
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
     createReadStream(file).pipe(res);
-  }).listen(port);
+  }).listen(port, host);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  serveDist(fileURLToPath(new URL('../dist', import.meta.url)), 4180);
-  console.log('dist on http://localhost:4180');
+  const port = portFrom(process.env);
+  serveDist(fileURLToPath(new URL('../dist', import.meta.url)), port);
+  console.log(`dist on http://localhost:${port} (listening on ${HOST})`);
 }

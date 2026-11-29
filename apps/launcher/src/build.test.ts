@@ -1,6 +1,7 @@
 // The one static build: the launcher at dist/, each app in its own folder, all of it working from any sub-path.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -73,6 +74,28 @@ describe('bun run build', () => {
       expect(precache.urls).toContain('./index.html');
     });
   }
+
+  it('is served by bun run preview on $PORT with a 200 for the launcher and every app folder', async () => {
+    // A port that is free right now, handed to the server the way a container would: through PORT.
+    const probe = createServer().listen(0);
+    await new Promise((done) => probe.once('listening', done));
+    const port = (probe.address() as AddressInfo).port;
+    await new Promise((done) => probe.close(done));
+
+    const server = spawn('bun', ['run', 'preview'], { cwd: repo, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'] });
+    try {
+      await new Promise<void>((done, fail) => {
+        server.stdout.on('data', (chunk: Buffer) => chunk.toString().includes(`:${port}`) && done());
+        server.once('exit', (code) => fail(new Error(`bun run preview exited with ${code}`)));
+      });
+      const paths = ['/', ...cards.map((c) => `/${c.folder}/`)];
+      expect(paths).toEqual(['/', '/pantry-reaper/', '/warranty-wraith/', '/library-lich/']);
+      const answers = await Promise.all(paths.map(async (p) => [p, (await fetch(`http://127.0.0.1:${port}${p}`)).status]));
+      expect(answers).toEqual(paths.map((p) => [p, 200]));
+    } finally {
+      server.kill();
+    }
+  });
 
   it('puts no worker or manifest at the root, so the launcher never controls an app folder', () => {
     expect(existsSync(join(dist, 'sw.js'))).toBe(false);
