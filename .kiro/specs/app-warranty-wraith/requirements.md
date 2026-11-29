@@ -39,7 +39,7 @@ Scope: spec, data, theme and wiring, plus the four core addenda in requirements 
 | key | kind | label | required | other |
 |---|---|---|---|---|
 | `name` | text | Item | yes | `titleField` |
-| `retailer` | text | Bought at | yes | |
+| `retailer` | text | Bought at | no | |
 | `bought` | date | Bought on | yes | |
 | `return_days` | number | Return window (days) | no | `min` 0, `max` 365, `step` 1 |
 | `warranty_months` | number | Warranty (months) | no | `min` 0, `max` 120, `step` 1 |
@@ -84,7 +84,7 @@ and `summaryFields` `["retailer", "model"]`.
 
 2.6 WHEN `matchRecalls(item, recalls)` is called with `item` `{ name, model? }` THE SYSTEM SHALL return at most 5 matches, each `{ recall, score, reasons }`, ranked by score, then by newer recall day, then by id. It SHALL be a pure function: no network, no clock, no mutation of its arguments, and the same inputs give deeply equal outputs.
 
-2.7 THE SYSTEM SHALL compare text only after normalisation: Unicode NFD with accent marks removed, lower case, every run of characters outside `a-z0-9` as a separator, tokens shorter than 3 characters dropped and a fixed stop-word list dropped (for example "the", "and", "for", "with"). A **generic token** is a token that occurs in the product names of more than 2% of the recalls given to the call (computed from `recalls`, cached per array, so the function stays pure). A model is compared as its compact form (lower case letters and digits only, no separators).
+2.7 THE SYSTEM SHALL compare text only after normalisation: Unicode NFD with accent marks removed, lower case, every run of characters outside `a-z0-9` as a separator, tokens shorter than 3 characters dropped and a fixed stop-word list dropped (for example "the", "and", "for", "with"). Each remaining token then gets a plural stem, on both the item side and the recall side: a token longer than 4 ending in "ies" ends in "y" instead; a token ending in "sses", "xes", "ches" or "shes" drops "es"; otherwise a token longer than 3 that ends in "s" not after "s", "u" or "i" drops the "s" (so "heaters" matches "heater" and "batteries" matches "battery"; see remove-friction requirement 6). A **generic token** is a token that occurs in the product names of more than 2% of the recalls given to the call (computed from `recalls`, cached per array, so the function stays pure). A model is compared as its compact form (lower case letters and digits only, no separators).
 
 2.8 THE SYSTEM SHALL compute three signals per recall: a **model hit** (the item model's compact form, at least 4 characters long and containing a digit, equals the compact form of one of the recall's models), a **brand hit** (all tokens of one of the recall's brands appear among the item name's tokens) and **name hits** (the distinct item name tokens, brand tokens excluded, that appear among the tokens of the recall's product names). It SHALL return the recall only WHEN (model hit AND (brand hit OR at least one name hit)) OR (brand hit AND at least one name hit) OR at least two distinct non-generic name hits.
 

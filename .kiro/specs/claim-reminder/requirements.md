@@ -26,7 +26,7 @@ A ready-to-send warranty claim reminder in Warranty Wraith. From a purchase that
 
 2.1 THE SYSTEM SHALL export a pure function `claimNote(values, warrantyEnds)` from `apps/warranty-wraith/src/claim.ts` that returns plain text.
 
-2.2 THE SYSTEM SHALL write in that text: a greeting, the item name, the model and price when present, where and when it was bought, the day the warranty ends, a line for the user to describe the fault, and a note that the receipt is attached.
+2.2 THE SYSTEM SHALL write in that text: a greeting, the item name, the model and price when present, where and when it was bought, the day the warranty ends, the closing line `Please let me know how to get it repaired or replaced.`, and, just after it, a note that the receipt is attached (`My receipt is attached.`). The text SHALL NOT contain a blank `The fault: ` line. The retailer is optional, so the words about where it was bought are left out when it is empty.
 
 2.3 THE SYSTEM SHALL write days as, for example, `5 November 2026`, from the `YYYY-MM-DD` string without a `Date` object, so no time zone changes the day.
 
@@ -42,7 +42,7 @@ A ready-to-send warranty claim reminder in Warranty Wraith. From a purchase that
 
 3.2 WHEN the warranty has lapsed, THE SYSTEM SHALL NOT show the button.
 
-3.3 WHEN the user clicks it, THE SYSTEM SHALL download `warranty-wraith-claim.ics` with one all-day event for the warranty lifespan only, the summary `Warranty claim: <item>`, the core stage alarms (90, 30 and 7 days before), and the `claimNote` text as `DESCRIPTION`.
+3.3 WHEN the user clicks it, THE SYSTEM SHALL download `warranty-wraith-claim.ics` with one all-day event for the warranty lifespan only, the summary `Warranty claim: <item>`, the core stage alarms (90, 30 and 7 days before) with claim wording, so each alarm `DESCRIPTION` reads `Warranty claim: <item>: N days left to claim` (N = 90, 30 or 7), and the `claimNote` text as `DESCRIPTION`.
 
 3.4 WHEN the file has been saved, THE SYSTEM SHALL show the toast `Claim reminder saved`.
 

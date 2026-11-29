@@ -167,7 +167,7 @@ Ids are snake_case (`^[a-z][a-z0-9_]*$`), except the app's own `id`, which the c
     "summaryFields": ["retailer", "model"],
     "fields": [
       { "key": "name", "kind": "text", "label": "Item", "required": true },
-      { "key": "retailer", "kind": "text", "label": "Bought at", "required": true },
+      { "key": "retailer", "kind": "text", "label": "Bought at" },
       { "key": "bought", "kind": "date", "label": "Bought on", "required": true },
       { "key": "return_days", "kind": "number", "label": "Return window (days)", "min": 0, "max": 365, "step": 1 },
       { "key": "warranty_months", "kind": "number", "label": "Warranty (months)", "min": 0, "max": 120, "step": 1 },
@@ -296,7 +296,7 @@ export function nowFromClock(d: Date): Now;              // the only place the a
 2. `openStore(boneSpec, { newId, nowIso })` in the namespace `ossuary:warranty-wraith`. Purchases are evaluated against `boneSpec` directly, with no derived spec.
 3. Home: headline (voice from DESIGN.md), the recall line (`oss-banner variant="line"`), the `oss-list`, or `oss-empty`. The shell's primary pill "Add purchase" opens `oss-sheet` with `bought` today, `return_days` and `warranty_months` from `defaults`. The sheet's live preview shows both countdowns (core C5.13).
 4. Headline: for every live lifespan with `remaining.days` of 7 or less, count by lifespan id. "N return windows close this week", "N warranties end this week", both joined with "and" in one sentence when both exist, "Nothing closes this week" otherwise.
-5. Detail (`#item-<id>`): a title and meta line (retailer, bought date, price when set, model when set), the recall banners, a two-column card row, the trace, the calendar button and the Edit button. The primary pill in the shell is "Done with it".
+5. Detail (`#item-<id>`): a title and meta line (retailer when set, bought date, price when set, model when set), the recall banners, a two-column card row, the trace, the calendar button and the Edit button. The primary pill in the shell is "Done with it".
    - Cards: `orderLifespans(evaluation)` then one `oss-lifespan` each with `motif` `ghost`.
    - Layout (tokens only): a 12-column grid at 900 px and wider with the cards in columns 1 to 4 and 5 to 8 and `oss-trace` in 9 to 12; below 900 px a two-column row for the cards (each 171 px at 390 px), then the trace link (`oss-trace` is a drawer there), then the calendar and edit buttons.
 6. Recalls: `matchRecalls({ name, model }, recalls)` per purchase, filtered by the ids in `recalls_dismissed` (split on whitespace). One `oss-banner` per remaining match on the detail view with a "Read notice" `<a href=url target=_blank rel="noopener noreferrer">` and an `oss-button` "Not my model". Dismissing calls `store.update` with the id appended to `recalls_dismissed` (a space-separated list), reloads, and shows the toast "Recall notice hidden" with Undo. The home line counts matches over all purchases the same way.
@@ -317,7 +317,7 @@ No custom elements are defined. CSS in `app.ts` is page layout only and uses cor
 
 ```ts
 type Purchase = {
-  name: string; retailer: string; bought: IsoDay;
+  name: string; retailer?: string; bought: IsoDay;
   return_days?: number; warranty_months?: number; price?: number; model?: string;
   recalls_dismissed?: string;   // recall ids separated by a space, e.g. "24-117 23-902"
 };

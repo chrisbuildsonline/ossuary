@@ -203,7 +203,7 @@ Terms:
 
 5.17 WHEN the item list is empty THE SYSTEM SHALL render `oss-empty` with the spec's `emptyArt`, one title line, one primary action and an optional import link.
 
-5.18 WHEN `oss-import` opens THE SYSTEM SHALL offer paste CSV, upload file and restore backup, show the column mapping, a preview of the first five rows with computed countdowns, the ready and skipped counts, and import only after the user confirms. WHILE the viewport is narrower than 900px it SHALL present three steps with a "2 of 3" caption.
+5.18 WHEN `oss-import` opens THE SYSTEM SHALL offer paste CSV, upload file and restore backup, show the column mapping, a preview of the first five rows with computed countdowns, the ready and skipped counts, and import only after the user confirms. WHILE the viewport is narrower than 900px it SHALL present three steps with a "2 of 3" caption. IF a file or pasted text cannot be read, or an import fails, THEN it SHALL show the problem inline in the dialog body as an `oss-note` with `tone="error"` (`role="alert"`) on every step at any width, with the action "Try again" that clears the input and, for upload file, opens the file picker again.
 
 5.19 IF an import yields skipped rows THEN THE SYSTEM SHALL show an urgent pill and the reason on each skipped row in the preview.
 
