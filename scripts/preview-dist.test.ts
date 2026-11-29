@@ -62,6 +62,12 @@ describe('serveDist', () => {
     expect(r.headers.get('location')).toBe('/app/');
   });
 
+  it('never redirects to another host: leading slashes collapse to one', async () => {
+    const r = await fetch(`${base}//app`, { redirect: 'manual' });
+    expect(r.status).toBe(301);
+    expect(r.headers.get('location')).toBe('/app/');
+  });
+
   it('answers 404 for anything else', async () => {
     expect((await fetch(`${base}/missing.js`)).status).toBe(404);
   });

@@ -59,7 +59,8 @@ export function serveDist(root: string, port: number, host = HOST): Server {
     const full = inside(resolve(root), url);
     // A folder without its slash would resolve relative links one level up.
     if (full && !path.endsWith('/') && existsSync(full) && statSync(full).isDirectory()) {
-      res.writeHead(301, { location: `${path}/` }).end();
+      // One leading slash only: "//name/" would send the browser to another host.
+      res.writeHead(301, { location: `/${path.replace(/^\/+/, '')}/` }).end();
       return;
     }
     const file = fileFor(root, url);
