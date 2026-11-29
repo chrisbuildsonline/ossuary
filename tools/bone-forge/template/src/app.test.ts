@@ -108,6 +108,51 @@ describe('template app: home and add', () => {
   });
 });
 
+/** Remembers the first visit in memory, as localStorage would. */
+function memory(): Pick<Storage, 'getItem' | 'setItem'> {
+  const kept = new Map<string, string>();
+  return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
+}
+const note = () => document.querySelector('oss-note');
+const twoSamples = () => [sample, { name: 'Late one', started: '2026-10-22' }];
+
+describe('template app: first-visit samples', () => {
+  it('adds the samples for today to an empty store once, named in a note above the list, not a toast', async () => {
+    const indexedDB = new IDBFactory();
+    const storage = memory();
+    const samples = vi.fn(twoSamples);
+    app = await mountApp(document.body, deps(indexedDB, { samples, storage }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    expect(samples).toHaveBeenCalledWith('2026-11-18');
+    expect(note()?.getAttribute('text')).toMatch(/^These are sample items/);
+    expect(note()?.getAttribute('action')).toBe('Clear samples');
+    expect(note()?.nextElementSibling).toBe(list());
+    expect(toastText()).toBeUndefined();
+
+    app.close();
+    document.body.replaceChildren();
+    app = await mountApp(document.body, deps(indexedDB, { samples, storage }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    expect(note()).toBeNull();
+  });
+
+  it('Clear samples removes them and the note, and leaves the empty state', async () => {
+    app = await mountApp(document.body, deps(new IDBFactory(), { samples: twoSamples, storage: memory() }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    note()?.dispatchEvent(new CustomEvent('oss-action'));
+    await waitFor(() => shadow(list(), 'oss-empty'));
+    expect(list()?.entries).toHaveLength(0);
+    expect(note()).toBeNull();
+  });
+
+  it('adds nothing to a store that already holds items', async () => {
+    app = await mountApp(document.body, deps(await seeded(sample), { samples: twoSamples, storage: memory() }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(list()?.entries.map((e) => e.values.name)).toEqual(['Blue box']);
+    expect(note()).toBeNull();
+  });
+});
+
 describe('template app: backup', () => {
   it('opens from the shell nav and saves a backup file named from the spec id', async () => {
     const d = deps(await seeded(sample));

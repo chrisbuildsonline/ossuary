@@ -1,6 +1,6 @@
 // The app glue: store, evaluation and the core elements, driven only by bone.json.
 // No engine, schema, store or ICS logic here, and no words of any one domain: every label comes from the spec.
-import { type Evaluation, type Item, type LifespanEvaluation, type Now, evaluate } from '@ossuary/core';
+import { type Evaluation, type IsoDay, type Item, type LifespanEvaluation, type Now, evaluate } from '@ossuary/core';
 import { type Store, openStore } from '@ossuary/core/store';
 import {
   type Download,
@@ -18,6 +18,7 @@ import {
   loadDisplayFont,
   orderLifespans,
   saveCalendar,
+  seedFirstVisit,
   shortLine,
   titleOf,
 } from '@ossuary/core/ui';
@@ -28,6 +29,10 @@ export interface AppDeps {
   newId(): string;
   indexedDB?: IDBFactory;
   download?: Download;
+  /** Sample items for the very first visit to an empty store (main.ts passes them; tests opt in). */
+  samples?: (today: IsoDay) => Item[];
+  /** Where the first visit is remembered; localStorage by default. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
 export interface App {
@@ -42,6 +47,7 @@ h1:focus { outline: none; }
 .bone-hero { display: grid; gap: var(--s-2); margin: var(--s-6) 0 var(--s-8); }
 .bone-hero h1, .bone-detail h1 { margin: 0; font: var(--t-display); letter-spacing: -0.02em; color: var(--text); }
 .bone-hero p { margin: 0; font: var(--t-body); color: var(--text-2); max-width: 60ch; }
+.bone-sample { margin-bottom: var(--s-8); max-width: 720px; }
 .bone-back { margin: var(--s-2) 0 var(--s-2) calc(-1 * var(--s-2)); }
 .bone-detail header { display: grid; gap: var(--s-1); margin-bottom: var(--s-6); }
 .bone-meta { margin: 0; font: var(--t-body); color: var(--text-2); }
@@ -117,6 +123,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
 
   const headline = el('h1', { tabindex: '-1' });
   const support = el('p');
+  // First visit: the samples are named in the page flow above the list, so nothing floats over the cards.
+  const sampleNote = el('oss-note', { class: 'bone-sample', text: 'These are sample items, so you can watch them count down. Add your own any time.', action: 'Clear samples' });
   const list = el('oss-list', { layout: 'auto' }) as OssList;
   Object.assign(list, { spec: boneSpec, now: now() });
   const home = el('div', { class: 'bone-home' }, el('section', { class: 'bone-hero' }, headline, support), list);
@@ -128,7 +136,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   importer.spec = boneSpec;
 
   // Backup: the core store export as a file and the core store import from a chosen file. Import a list sits here too,
-  // because the phone bottom bar has only Items and Backup.
+  // next to the Import tab, so both ways in are on one screen (the phone tab bar is Items, Import, Add, Backup).
   const saveBackup = el('oss-button', { variant: 'primary', icon: 'archive', 'data-action': 'backup' }, 'Download backup');
   const restoreFile = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
   const restore = el('oss-button', { variant: 'ghost', icon: 'upload', 'data-action': 'restore' }, 'Restore from file');
@@ -281,8 +289,17 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
       const evaluation = evaluateItem(item.values, today);
       return evaluation ? [{ id: item.id, values: item.values, evaluation }] : [];
     });
+    if (!entries.some((e) => samples.includes(e.id))) sampleNote.remove();
     render();
   }
+
+  /** Ids of the samples added on this visit; the note goes once none of them is left. */
+  let samples: string[] = [];
+  sampleNote.addEventListener('oss-action', async () => {
+    for (const id of samples) await store?.remove(id);
+    samples = [];
+    await reload();
+  });
 
   async function start(): Promise<void> {
     const opened = await openStore(boneSpec, { newId: deps.newId, nowIso: () => deps.clock().toISOString(), indexedDB: deps.indexedDB });
@@ -290,6 +307,9 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     store = opened.value;
     importer.store = store;
     selected = /^#item-(.+)$/.exec(location.hash)?.[1];
+    const added = deps.samples ? await seedFirstVisit({ specId: boneSpec.id, store, samples: deps.samples(now().day), storage: deps.storage }) : [];
+    samples = added;
+    if (added.length > 0) list.before(sampleNote);
     await reload();
   }
 
