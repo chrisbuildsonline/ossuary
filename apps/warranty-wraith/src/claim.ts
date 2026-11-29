@@ -4,7 +4,7 @@ import type { Item } from '@ossuary/core';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "2026-11-05" -> "5 November 2026", read from the string so no time zone moves the day. */
-const longDay = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+export const longDay = (iso: string): string => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 export function claimNote(values: Item, warrantyEnds: string): string {

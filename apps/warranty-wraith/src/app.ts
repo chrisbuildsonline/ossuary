@@ -23,11 +23,13 @@ import {
   shortDay,
   titleOf,
 } from '@ossuary/core/ui';
-import { claimNote } from './claim';
+import { claimNote, longDay } from './claim';
 import type { Recall } from './data/cpsc';
 import { type RecallMatch, matchRecalls } from './data/match';
-import bundledRecalls from './data/recalls.json';
 import { boneSpec, defaults, nowFromClock } from './spec';
+
+/** The bundled CPSC snapshot, a script of its own that the service worker precaches. */
+const bundledRecalls = async (): Promise<readonly Recall[]> => (await import('./data/recalls.json')).default as readonly Recall[];
 
 export interface AppDeps {
   clock(): Date;
@@ -38,8 +40,10 @@ export interface AppDeps {
   samples?: (today: IsoDay) => Item[];
   /** Where the first visit is remembered; localStorage by default. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
-  /** The recall list to match against; the bundled CPSC snapshot by default. */
+  /** The recall list to match against; when absent, `loadRecalls` loads it. */
   recalls?: readonly Recall[];
+  /** Loads the recall list; the bundled CPSC snapshot by default. */
+  loadRecalls?: () => Promise<readonly Recall[]>;
 }
 
 export interface App {
@@ -54,6 +58,7 @@ h1:focus { outline: none; }
 .ww-hero { display: grid; gap: var(--s-2); margin: var(--s-6) 0 var(--s-8); }
 .ww-hero h1, .ww-detail h1 { margin: 0; font: var(--t-display); letter-spacing: -0.02em; color: var(--text); }
 .ww-hero p { margin: 0; font: var(--t-body); color: var(--text-2); max-width: 60ch; }
+.ww-hero .ww-source { font: var(--t-caption); color: var(--text-3); }
 .ww-back { margin: var(--s-2) 0 var(--s-2) calc(-1 * var(--s-2)); }
 .ww-detail header { display: grid; gap: var(--s-1); margin-bottom: var(--s-6); }
 .ww-meta { margin: 0; font: var(--t-body); color: var(--text-2); }
@@ -148,15 +153,25 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const addButton = el('oss-button', { variant: 'primary', slot: 'primary', hidden: '' }, boneSpec.copy?.addLabel ?? 'Add purchase');
   const doneButton = el('oss-button', { variant: 'primary', slot: 'primary', hidden: '' }, DONE_LABEL);
 
-  const recalls = deps.recalls ?? (bundledRecalls as readonly Recall[]);
+  let recalls: readonly Recall[] = deps.recalls ?? [];
+  let recallsFailed = false;
   const headline = el('h1', { tabindex: '-1' });
   const support = el('p');
+  const snapshotDay = boneSpec.sources?.find((s) => s.id === 'cpsc_recalls')?.retrievedOn;
+  const source = el('p', { class: 'ww-source' }, snapshotDay ? `Checked against the US CPSC recall list of ${longDay(snapshotDay)}.` : '');
   const recallLine = el('oss-banner', { variant: 'line', tone: 'urgent', class: 'ww-line', hidden: '' }) as OssBanner;
+  // Only in the page while the recall list failed to load, so it is never a stale alert.
+  const recallError = el('oss-note', {
+    tone: 'error',
+    class: 'ww-line',
+    text: 'Recall notices could not be loaded, so purchases are not checked for recalls.',
+    action: 'Try again',
+  });
   // First visit: the samples are named in the page flow above the list, so nothing floats over the cards.
   const sampleNote = el('oss-note', { class: 'ww-sample', text: 'These are sample items, so you can watch the ghosts fade. Add your own purchases any time.', action: 'Clear samples' });
   const list = el('oss-list', { layout: 'auto' }) as OssList;
   Object.assign(list, { spec: boneSpec, now: now() });
-  const home = el('div', { class: 'ww-home' }, el('section', { class: 'ww-hero' }, headline, support), recallLine, list);
+  const home = el('div', { class: 'ww-home' }, el('section', { class: 'ww-hero' }, headline, support, source), recallLine, list);
   const detail = el('div', { class: 'ww-detail', hidden: '' });
 
   const sheet = el('oss-sheet') as OssSheet;
@@ -169,6 +184,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const saveBackup = el('oss-button', { variant: 'primary', icon: 'archive', 'data-action': 'backup' }, 'Download backup');
   const restoreFile = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
   const restore = el('oss-button', { variant: 'ghost', icon: 'upload', 'data-action': 'restore' }, 'Restore from file');
+  const restoreError = el('oss-note', { tone: 'error', action: 'Choose another file' });
   const importList = el('oss-button', { variant: 'ghost', icon: 'import', 'data-action': 'import' }, 'Import a list');
   const option = (icon: GlyphName, title: string, text: string, ...actions: Node[]) => {
     const tile = el('span', { class: 'ww-tile', 'aria-hidden': 'true' });
@@ -227,6 +243,9 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     recallLine.hidden = total === 0;
     recallLine.text = total ? `${count(total, 'possible recall', 'possible recalls')} · ${affected.map((e) => titleOf(boneSpec, e.values)).join(', ')}` : '';
     recallLine.dataset.open = affected[0]?.id ?? '';
+    source.hidden = recallsFailed || !snapshotDay;
+    if (recallsFailed) recallLine.before(recallError);
+    else recallError.remove();
     if (entries.length === 0) {
       headline.textContent = 'What did you buy?';
       support.textContent = 'Add a purchase to watch its return window and warranty count down, and to check it against US CPSC recalls.';
@@ -362,6 +381,21 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     await reload();
   });
 
+  /** Loads the recall list unless the caller gave one; a failure leaves the list empty and shows the error note. */
+  async function loadRecalls(): Promise<void> {
+    if (deps.recalls) return;
+    try {
+      recalls = await (deps.loadRecalls ?? bundledRecalls)();
+      recallsFailed = false;
+    } catch {
+      recallsFailed = true;
+    }
+  }
+  recallError.addEventListener('oss-action', async () => {
+    await loadRecalls();
+    await reload();
+  });
+
   async function start(): Promise<void> {
     const opened = await openStore(boneSpec, { newId: deps.newId, nowIso: () => deps.clock().toISOString(), indexedDB: deps.indexedDB });
     if (!opened.ok) return showError('message' in opened.error ? opened.error.message : 'Storage is not available. Try again.');
@@ -371,6 +405,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     const added = deps.samples ? await seedFirstVisit({ specId: boneSpec.id, store, samples: deps.samples(now().day), storage: deps.storage }) : [];
     samples = added;
     if (added.length > 0) list.before(sampleNote);
+    await loadRecalls();
     await reload();
   }
 
@@ -410,12 +445,21 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     say('Backup file saved');
   });
   restore.addEventListener('click', () => restoreFile.click());
+  restoreError.addEventListener('oss-action', () => {
+    restoreError.remove();
+    restoreFile.click();
+  });
   restoreFile.addEventListener('change', async () => {
     const file = restoreFile.files?.[0];
     restoreFile.value = '';
     if (!file || !store) return;
     const r = await store.importBackup(await file.text(), 'merge');
-    if (!r.ok) return say(r.error.code === 'invalid' ? (r.error.issues[0]?.message ?? 'This backup cannot be read.') : 'This backup cannot be read.');
+    if (!r.ok) {
+      // Inline, beside the button, so the reason stays while the user picks another file.
+      restoreError.setAttribute('text', r.error.code === 'invalid' ? (r.error.issues[0]?.message ?? 'This backup cannot be read.') : 'This backup cannot be read.');
+      return void restore.parentElement?.after(restoreError);
+    }
+    restoreError.remove();
     await reload();
     say(`Restored ${count(r.value.added + r.value.updated, 'purchase', 'purchases')}`);
   });

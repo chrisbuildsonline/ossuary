@@ -563,15 +563,22 @@ describe('warranty wraith app: import and backup', () => {
     expect(list()?.entries.map((e) => e.values)).toEqual([{ ...kettle, recalls_dismissed: '27054' }]);
   });
 
-  it('says so when the chosen file is not a backup', async () => {
+  it('says inline, as an alert with a retry, when the chosen file is not a backup', async () => {
     app = await mountApp(document.body, deps());
     await waitFor(() => shadow(list(), 'oss-empty'));
     tab('Backup').click();
     const input = backupView()?.querySelector('input[type="file"]') as HTMLInputElement;
     Object.defineProperty(input, 'files', { value: [new File(['not json'], 'notes.txt')], configurable: true });
     input.dispatchEvent(new Event('change'));
-    await vi.waitFor(() => expect(toastText()).toBeTruthy());
-    expect(toastText()).not.toMatch(/^Restored/);
+    const note = await waitFor(() => backupView()?.querySelector('oss-note[tone="error"]'), 'restore error');
+    expect(note.getAttribute('text')).toBeTruthy();
+    expect(note.getAttribute('action')).toBe('Choose another file');
+    expect(shadow(note, '[role="alert"]')).not.toBeNull();
+    expect(toastText()).toBeFalsy();
+    const click = vi.spyOn(input, 'click').mockImplementation(() => undefined);
+    note.dispatchEvent(new CustomEvent('oss-action'));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(backupView()?.querySelector('oss-note[tone="error"]')).toBeNull();
   });
 
   it('goes back to the purchases from the Items tab', async () => {
@@ -592,6 +599,56 @@ describe('warranty wraith app: import and backup', () => {
     (shadow(sheet(), '.foot oss-button') as HTMLElement).click();
     const name = sheetFields().find((f) => f.field?.key === 'name');
     expect(name?.shadowRoot?.textContent).toContain('Required.');
+  });
+});
+
+describe('warranty wraith app: the recall list', () => {
+  const recall: Recall = {
+    id: '27054',
+    date: '2026-10-29',
+    title: 'DREO Recalls DR-HSH015 Space Heaters',
+    hazard: 'The recalled space heaters can overheat.',
+    url: 'https://www.cpsc.gov/Recalls/2027/DREO',
+    names: ['DREO Space Heaters, model DR-HSH015'],
+    brands: ['DREO'],
+    models: [],
+  };
+  const heater: Values = { name: 'DREO space heater', bought: '2026-11-06' };
+  const source = () => document.querySelector<HTMLElement>('.ww-hero .ww-source');
+  const recallError = () => document.querySelector('.ww-home oss-note[tone="error"]');
+  const line = () => document.querySelector<OssBanner>('.ww-home oss-banner[variant="line"]');
+
+  it('names the day of the CPSC snapshot in the home hero, read from bone.json', async () => {
+    app = await mountApp(document.body, deps(await seeded(heater)));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(boneSpec.sources?.find((s) => s.id === 'cpsc_recalls')?.retrievedOn).toBe('2026-11-17');
+    expect(source()?.textContent).toBe('Checked against the US CPSC recall list of 17 November 2026.');
+    expect(source()?.hidden).toBe(false);
+  });
+
+  it('loads the bundled list on its own, and matches against it', async () => {
+    app = await mountApp(document.body, deps(await seeded({ name: 'DREO Space Heater', model: 'DR-HSH015', bought: '2026-11-06' })));
+    await vi.waitFor(() => expect(line()?.hidden).toBe(false));
+    expect(recallError()).toBeNull();
+  });
+
+  it('says inline, as an alert with a retry, when the list cannot be loaded, and Try again matches again', async () => {
+    const loadRecalls = vi.fn<() => Promise<readonly Recall[]>>().mockRejectedValueOnce(new Error('chunk failed')).mockResolvedValue([recall]);
+    app = await mountApp(document.body, deps(await seeded(heater), { loadRecalls }));
+    const note = await waitFor(recallError, 'recall error');
+    expect(note.getAttribute('text')).toBe('Recall notices could not be loaded, so purchases are not checked for recalls.');
+    expect(note.getAttribute('action')).toBe('Try again');
+    expect(shadow(note, '[role="alert"]')).not.toBeNull();
+    expect(source()?.hidden).toBe(true);
+    expect(line()?.hidden).toBe(true);
+    expect(shadowAll(list(), 'oss-item')).toHaveLength(1);
+
+    note.dispatchEvent(new CustomEvent('oss-action'));
+    await vi.waitFor(() => expect(line()?.hidden).toBe(false));
+    expect(loadRecalls).toHaveBeenCalledTimes(2);
+    expect(recallError()).toBeNull();
+    expect(source()?.hidden).toBe(false);
+    expect(line()?.text).toMatch(/^1 possible recall · DREO space heater$/);
   });
 });
 
