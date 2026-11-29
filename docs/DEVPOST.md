@@ -1,7 +1,8 @@
 # Devpost write-up: Ossuary
 
 Every claim below names the file that backs it. `scripts/docs.test.ts` fails if a named path is missing or a
-"fill in" placeholder is left. Numbers were measured on 2026-11-25 at commit ccc8cb8.
+"fill in" placeholder is left. Numbers were measured on 2026-11-25 at commit ccc8cb8, when there were two apps; the
+Library Lich scaffold times and the test counts were measured on 2026-11-29.
 
 ## Inspiration
 
@@ -13,7 +14,7 @@ Skeleton Crew category asks for a lean template proven by two distinct apps, and
 ## What it does
 
 Ossuary is a skeleton: a lifespan engine, a local-first store, a crypt-themed web-component UI and a calendar export,
-all driven by one declarative bone spec per app (`packages/ossuary-core`). Two apps prove it:
+all driven by one declarative bone spec per app (`packages/ossuary-core`). Three apps prove it:
 
 - **Pantry Reaper** (`apps/pantry-reaper`) tracks food. It maps 640 foods from the public USDA FoodKeeper data
   (`apps/pantry-reaper/SOURCE.md`, CC0) to a shelf life per storage method, counts down to spoilage, and explains each
@@ -24,8 +25,13 @@ all driven by one declarative bone spec per app (`packages/ossuary-core`). Two a
   public domain), and a **Claim reminder** button saves a calendar event on the warranty's last day, with alarms 90, 30
   and 7 days before and a ready-to-send claim message (item, model, shop, day, price, end of warranty) in the event
   text (`apps/warranty-wraith/src/claim.ts`, `.kiro/specs/claim-reminder/requirements.md`).
+- **Library Lich** (`apps/library-lich`) tracks library loans: on loan, due soon, due today, overdue. No code was
+  written for it by hand. bone-forge scaffolded it from one spec (`apps/library-lich/bone.json`); its source files are
+  the unchanged template. There is no public dataset for loans, so it ships none: a first visit shows six sample
+  books from `apps/library-lich/samples.json`, with a note on the page that says they are samples and a Clear samples
+  button.
 
-Both apps export calendar files, keep everything in IndexedDB on the device, work offline as installable PWAs, and fetch
+All three apps export calendar files, keep everything in IndexedDB on the device, work offline as installable PWAs, and fetch
 nothing over the network at run time (`apps/warranty-wraith/e2e/offline.spec.ts`). Neither uses AI at run time.
 
 ## How we built it
@@ -66,11 +72,13 @@ including the demo script in `docs/DEMO.md`.
 
 ## Accomplishments
 
-Two different apps on one core, differing in spec, data and screens rather than date logic. Every countdown can be
-explained by a plain-language trace of which rule set which date (`packages/ossuary-core/src/engine/trace.ts`). A third
-app takes one call: bone-forge's `scaffold_app` wrote the 11 files of a library-loan app from the spec in
-`docs/REMIX.md` in 16 to 25 ms (the bun one-liner in that guide, which calls the same handler as the MCP tool);
-wiring it in is three listed steps. The crypt UI is functional: candles burn down as time runs out and dead items turn
+Three different apps on one core, differing in spec, data and screens rather than date logic. Every countdown can be
+explained by a plain-language trace of which rule set which date (`packages/ossuary-core/src/engine/trace.ts`). The
+third app took one call: Kiro (kiro-cli) read the spec, called bone-forge's `validate_spec` and then `scaffold_app`,
+which wrote the 11 files of `apps/library-lich`. That call took 15.4 s by the wall clock (one run, timed with `time`;
+nearly all of it is the agent, not the tool). The `scaffold_app` handler alone took 8.0 to 9.0 ms (three runs, each in
+a fresh bun process writing to an empty scratch folder). Wiring it in was the three steps the tool prints, plus a
+launcher card. The crypt UI is functional: candles burn down as time runs out and dead items turn
 ghostly, always paired with text.
 
 ## What we learned
@@ -81,8 +89,7 @@ guardrails. Deterministic code plus a clear explanation trace is easier to trust
 
 ## What's next
 
-Publish the skeleton as a template repository, a gallery of shared bone specs (pet vaccinations, certificate renewals,
-library loans), encrypted backups (today's backup file is plain JSON), and opt-in reminders through the browser's
+Publish the skeleton as a template repository, a gallery of shared bone specs (pet vaccinations, certificate renewals), encrypted backups (today's backup file is plain JSON), and opt-in reminders through the browser's
 notification APIs.
 
 ## Data sources

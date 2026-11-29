@@ -49,7 +49,7 @@ fails if it ever says "food", "warranty" or a similar word. It holds:
 
 A live gallery of every component in every state runs with `bun run dev:gallery`.
 
-## The two apps
+## The three apps
 
 Pantry Reaper (`apps/pantry-reaper`) counts down food. Search 640 foods from a USDA FoodKeeper snapshot ("yogurt",
 "spinach"), and its shelf life fills in for pantry, fridge or freezer. Switch storage later and the date moves
@@ -60,7 +60,12 @@ It checks each item's name and model against a snapshot of 264 US CPSC recalls. 
 recall match" banner with a link to the notice and a "Not my model" button that hides it. Purchases fade like a
 ghost.
 
-Both apps give you:
+Library Lich (`apps/library-lich`) counts down library loans: on loan, due soon, due today, overdue. Nobody wrote
+code for it. bone-forge scaffolded it from its `bone.json`, and its source files are the template, unchanged. There
+is no public dataset for loans, so a first visit shows six sample books from `samples.json`, with a note on the page
+that says they are samples and a "Clear samples" button. Loans run out like an hourglass.
+
+All three apps give you:
 
 - a list grouped by stage
 - add and edit sheets generated from the spec
@@ -70,7 +75,7 @@ Both apps give you:
 - JSON backup and restore
 - undo on removal
 
-Neither app has accounts or makes any network call after load. Their only code is thin glue plus their data.
+No app has accounts or makes any network call after load. Their only code is thin glue plus their data.
 
 Launcher (`apps/launcher`) is the landing page. It has one card per app, built from each app's `bone.json`.
 
@@ -87,15 +92,16 @@ bun run playwright:install     # once, for the e2e tests: Chromium for Playwrigh
 |---|---|
 | `bun run dev` / `bun run dev:pantry` | Pantry Reaper on http://localhost:5173 |
 | `bun run dev:wraith` | Warranty Wraith on http://localhost:5174 |
+| `bun run dev:library-lich` | Library Lich on http://localhost:5175 |
 | `bun run dev:gallery` | Core component gallery on http://localhost:5180 |
-| `bun run build` | Launcher and both apps into one static `dist/` (apps under `/pantry-reaper/` and `/warranty-wraith/`) |
-| `bun run preview` | Serves `dist/` on http://localhost:4180 |
-| `bun run build:pantry`, `bun run build:wraith` | One app into `apps/<app>/dist` |
-| `bun run preview:pantry`, `bun run preview:wraith` | That build on port 4173 or 4174 |
+| `bun run build` | Launcher and the three apps into one static `dist/` (apps under `/pantry-reaper/`, `/warranty-wraith/` and `/library-lich/`) |
+| `bun run preview` | Serves `dist/` on port `$PORT` (default 4180) on every interface: http://localhost:4180 |
+| `bun run build:pantry`, `bun run build:wraith`, `bun run build:library-lich` | One app into `apps/<app>/dist` |
+| `bun run preview:pantry`, `bun run preview:wraith`, `bun run preview:library-lich` | That build on port 4173, 4174 or 4175 |
 | `bun run test` | Whole vitest suite, then the core suite again under UTC, America/New_York and Pacific/Auckland |
 | `bun run test:one <path>` | vitest on one file or folder |
 | `bun run typecheck` | `tsc -b` over every package, app, tool, the bone-forge template and the scripts |
-| `bun run e2e` | Playwright: both apps, offline runs, accessibility, the gallery and the launcher. It starts its own servers. |
+| `bun run e2e` | Playwright: the three apps, offline runs, accessibility, the gallery and the launcher. It starts its own servers. |
 | `bun run hook:boundary` | Core boundary check (see Kiro hooks below) |
 | `bun run hook:spec [file ...]` | Validates bone specs, by default every `apps/*/bone.json` |
 | `bun run hook:engine` | Engine and schema unit tests only |
@@ -103,11 +109,18 @@ bun run playwright:install     # once, for the e2e tests: Chromium for Playwrigh
 | `bun run data:pantry`, `bun run data:wraith` | Rebuild app data from the committed raw snapshots |
 
 The full gate is `bun run test`, `bun run typecheck`, `bun run e2e`, `bun run hook:boundary` and
-`bun run hook:spec`. To run it in a clean container:
+`bun run hook:spec`. To run it in a clean container, build the `test` target:
 
 ```sh
-docker build -t ossuary-gate .
+docker build --target test -t ossuary-gate .
 docker run --rm --ipc=host ossuary-gate
+```
+
+The default target builds `dist/` and serves it on `0.0.0.0:$PORT` (default 4180):
+
+```sh
+docker build -t ossuary .
+docker run --rm -p 4180:4180 ossuary    # http://localhost:4180
 ```
 
 ## The bone spec
@@ -168,7 +181,11 @@ and has three tools:
 - `preview_countdown`: runs the engine on one example item for a given day and returns every lifespan with its
   expiry, stage and trace.
 - `scaffold_app`: writes a new `apps/<name>` from a valid spec (11 files, create-only, never overwrites) and
-  prints the remaining wiring steps.
+  prints the remaining wiring steps. Library Lich was made this way: the kiro-cli call that validated the spec and
+  scaffolded the app took 15.4 s by the wall clock (one run, almost all of it the agent), and the `scaffold_app`
+  handler alone took 8.0 to 9.0 ms (three runs, each in a fresh bun process, writing to an empty scratch folder).
+  An optional `samples.json` next to `bone.json` gives the app its first-visit samples, with each date written as
+  `{ "daysAgo": n }`.
 
 Kiro picks it up from `.kiro/settings/mcp.json`. `validate_spec` and `preview_countdown` are auto-approved.
 `scaffold_app` asks first, because it writes files.
@@ -199,7 +216,7 @@ Everything in `.kiro/` was written with Kiro (kiro-cli) and is committed, as the
 
 ## Accessibility and offline
 
-- Every screen of both apps, the launcher and the gallery is checked with axe in the e2e suite, at desktop and
+- Every screen of the three apps, the launcher and the gallery is checked with axe in the e2e suite, at desktop and
   phone sizes.
 - Under `prefers-reduced-motion`, motion is off (all duration tokens drop to 0). The e2e suite tests this too.
 - Status always pairs colour with a word and a glyph. The decay art is decorative (`aria-hidden`), and the number

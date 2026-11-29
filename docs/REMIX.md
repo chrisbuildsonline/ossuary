@@ -38,10 +38,21 @@ Save this as `library-lich.json` in the repo root. Any path works; this one keep
       ]
     }
   ],
-  "theme": { "motif": "hourglass", "wordmark": "Library Lich" },
-  "copy": { "emptyTitle": "No books haunting you yet.", "addLabel": "Add book" }
+  "theme": {
+    "accent": "#0f6774",
+    "accentInk": "#0f6774",
+    "accentTint": "#ddeff1",
+    "canvas": "#ecf1f2",
+    "motif": "hourglass",
+    "emptyArt": "hourglass-side",
+    "wordmark": "Library Lich"
+  },
+  "copy": { "emptyTitle": "No books haunting you yet.", "emptyBody": "Add a book you borrowed to see the day it is due back.", "addLabel": "Add book" }
 }
 ```
+
+This is the spec `apps/library-lich` in this repo was made from, so here `scaffold_app` refuses that name. Change
+the `id` (and the name) to make your own.
 
 Rules that trip people up:
 
@@ -89,6 +100,11 @@ Created apps/library-lich (11 files). Next:
 ```
 
 `scaffold_app` never overwrites. If `apps/library-lich` exists, it refuses and writes nothing.
+
+Measured on 2026-11-29 when Library Lich was made: the kiro-cli command above took 15.4 s by the wall clock (one run,
+timed with `time`; nearly all of it is the agent reading the spec and choosing the calls). The `scaffold_app` handler
+alone, the one-liner pointed at an empty scratch folder instead of the repo, took 8.0 to 9.0 ms (three runs, each in a
+fresh bun process).
 
 ## 2b. Or by hand (3 minutes)
 
@@ -177,7 +193,8 @@ In the root `tsconfig.json`, add to `references`:
 { "path": "apps/library-lich" },
 ```
 
-In the root `package.json`, add to `scripts`. Ports 5173, 5174 and 5180 are taken:
+In the root `package.json`, add to `scripts`. Ports 5173, 5174 and 5180 are taken (and 5175, by Library Lich itself,
+in this repo):
 
 ```json
 "dev:library-lich": "vite apps/library-lich --port 5175 --strictPort",
@@ -194,7 +211,7 @@ bunx pnpm@10 install
 
 ```sh
 bun run dev:library-lich            # http://localhost:5175
-bun run test:one apps/library-lich  # the generated spec test: 3 passing
+bun run test:one apps/library-lich  # the generated spec test: 6 passing
 bun run hook:spec                   # ok apps/library-lich/bone.json, and the other two
 bun run typecheck
 bun run build:library-lich          # apps/library-lich/dist with sw.js, works offline
@@ -206,6 +223,10 @@ comes from the core, so the new app holds no logic of its own.
 
 ## Where to go next
 
+- **First-visit samples.** Put a `samples.json` next to `bone.json`: an array of items, with each date field written
+  as `{ "daysAgo": n }`. On the first visit to an empty store the app adds them, says so in a note above the list and
+  offers "Clear samples". The generated `spec.test.ts` checks that every sample fits the spec. Library Lich's
+  `apps/library-lich/samples.json` is the example.
 - **Suggest durations from data.** Pantry Reaper fills the shelf life from a USDA FoodKeeper snapshot through a
   `lookup` rule. Warranty Wraith matches CPSC recalls. Both keep their data and its `SOURCE.md` in the app folder,
   never in the core.
