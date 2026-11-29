@@ -56,6 +56,8 @@ ${motifCss}
    flares, gutters in three dips and goes out, the wick glows and cools, then the smoke curls draw upward. */
 .last-flame, .last-ember, .last-spirit { opacity: 0; }
 .last-ember { fill: var(--motif-flame); }
+.last-flame .halo { opacity: calc(var(--halo) * 2.2); }
+:host([held]), :host([held]) * { animation-play-state: paused !important; }
 :host([gutter]) .last-flame { animation: gutter-out 1.5s linear both; }
 :host([gutter]) .last-flame .flame path { transform-box: fill-box; transform-origin: 50% 100%; animation: gutter-flame 1.5s var(--ease-out) both; }
 :host([gutter]) .last-flame .halo { transform-box: fill-box; transform-origin: 50% 50%; animation: gutter-halo 1.5s var(--ease-out) both; }
@@ -78,12 +80,17 @@ ${motifCss}
 @keyframes gutter-ember { from { opacity: 0; } 12% { opacity: 1; } to { opacity: 0; } }
 @keyframes gutter-curl { from { stroke-dashoffset: 40; opacity: 0; transform: translateY(5px); } 30% { opacity: 1; } }
 /* Ghost: the spirit lifts out of its dotted outline and thins into the stone. */
-:host([gutter]) .last-spirit { animation: gutter-spirit 1.9s var(--ease-in-out) both; }
-:host([gutter]) .motif-ghost .float .body { animation: gutter-shell 1.9s var(--ease-out) both; }
-@keyframes gutter-spirit { from { opacity: 1; transform: translateY(0); } 30% { opacity: .9; transform: translateY(-3px); } to { opacity: 0; transform: translateY(-18px); } }
+:host([gutter]) .last-spirit { transform-box: fill-box; transform-origin: 50% 100%; animation: gutter-spirit 2.2s var(--ease-in-out) both; }
+:host([gutter]) .motif-ghost .float .body { animation: gutter-shell 2.2s var(--ease-out) both; }
+@keyframes gutter-spirit {
+  from { opacity: 1; transform: translateY(0); }
+  20% { opacity: 1; transform: translateY(-3px); }
+  70% { opacity: .6; transform: translateY(-22px) scale(.94, 1.06); }
+  to { opacity: 0; transform: translateY(-34px) scale(.9, 1.1); }
+}
 @keyframes gutter-shell { from, 25% { stroke-opacity: 0; } }
-/* Hourglass: the last grain falls and the glass topples onto its side with a small settle. */
-:host([gutter]) .motif-hourglass { transform-origin: 50% 85%; animation: gutter-topple 1s .35s var(--ease-settle) both; }
+/* Hourglass: the glass topples onto its side, turning in place, with a small settle. */
+:host([gutter]) .motif-hourglass { transform-origin: 50% 50%; animation: gutter-topple 1s .35s var(--ease-settle) both; }
 @keyframes gutter-topple { from { transform: rotate(-90deg); } }
 `;
 

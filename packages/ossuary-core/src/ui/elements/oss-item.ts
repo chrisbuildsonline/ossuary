@@ -13,9 +13,9 @@ import { toneCss } from './oss-pill';
 
 /** Two strands of smoke (or spirit) that rise from the motif while a card gutters out. Drawn in code, no asset. */
 const WISP =
-  '<svg class="wisp" viewBox="0 0 60 150" aria-hidden="true" focusable="false">' +
-  '<path d="M30 150c-7-12 7-20 1-33s-11-19-1-32 11-21 1-34-8-17-1-29"/>' +
-  '<path d="M31 146c6-11-5-19 0-30s9-18 0-30-9-17 0-29"/></svg>';
+  '<svg class="wisp" viewBox="0 0 40 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
+  '<path d="M20 80c-5-8 5-13 1-21s-8-12-1-20 8-13 1-21-5-9 0-15"/>' +
+  '<path d="M21 77c4-7-4-12 0-19s7-11 0-19-6-10 0-17"/></svg>';
 
 export class OssItem extends OssElement {
   static observedAttributes = ['variant', 'href'];
@@ -60,11 +60,12 @@ ${toneCss}
    with the last flame and goes out, the ember glow fades, a wisp rises from the motif, then the slab drains to the
    ghost outline and the motif greys. Only decoration moves: no word on the card changes colour or opacity, so the
    end state is the still ghost card and its AA pairs. Each from-state is given, so no animation means the still card. */
-.motif-candle { --wisp: var(--text-3); --wisp-y: 50px; --wisp-delay: 1.05s; }
-.motif-ghost { --wisp: var(--motif-spirit); --wisp-y: 12px; --wisp-delay: .35s; }
-.motif-hourglass { --wisp: var(--accent); --wisp-y: 26px; --wisp-delay: .6s; }
-.card { --wisp-x: calc(var(--s-6) - 1.5px + 24px); --wisp-top: calc(var(--s-6) - 1.5px + var(--wisp-y)); --wisp-w: 60px; --wisp-h: 150px; }
-.row { --wisp-x: calc(var(--s-4) + 16px); --wisp-top: calc(50% - 20px + var(--wisp-y) * .625); --wisp-w: 36px; --wisp-h: 90px; }
+/* Where the motif's light sits (the flame, the spirit's head, the glass), measured from the top of the motif. */
+.motif-candle { --wisp-y: 50px; }
+.motif-ghost { --wisp-y: 20px; }
+.motif-hourglass { --wisp-y: 32px; }
+.card { --wisp-x: calc(var(--s-6) - 1.5px + 24px); --wisp-top: calc(var(--s-6) - 1.5px + var(--wisp-y)); --wisp-w: 40px; }
+.row { --wisp-x: calc(var(--s-4) + 16px); --wisp-top: calc(50% - 20px + var(--wisp-y) * .625); --wisp-w: 26px; }
 .gutter::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
   background: radial-gradient(circle at var(--wisp-x) var(--wisp-top), color-mix(in srgb, var(--motif-light) calc(var(--atmosphere) * 32%), transparent), transparent 130px);
@@ -78,20 +79,29 @@ ${toneCss}
 .card.gutter { animation: gutter-drain 1.5s 1.15s var(--ease-in-out) both; }
 .row.gutter { animation: gutter-bar 1.6s .9s var(--ease-in-out) both; }
 .gutter oss-decay { animation: gutter-grey 1.3s 1.25s var(--ease-in-out) both; }
+/* The wisp rises from the flame to just under the top edge of the card, never over the words or the group heading. */
 .wisp {
-  position: absolute; left: calc(var(--wisp-x) - var(--wisp-w) / 2); top: calc(var(--wisp-top) - var(--wisp-h));
-  width: var(--wisp-w); height: var(--wisp-h); overflow: visible; pointer-events: none; opacity: 0;
-  animation: gutter-wisp 2.4s var(--wisp-delay) var(--ease-out) both;
+  position: absolute; left: calc(var(--wisp-x) - var(--wisp-w) / 2); top: 4px;
+  width: var(--wisp-w); height: calc(var(--wisp-top) - 4px); overflow: visible; pointer-events: none; opacity: 0;
+  transform-origin: 50% 100%; filter: blur(.7px);
+  /* Smoke thins as it rises: full at the source, gone at the top. */
+  mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+  animation: gutter-wisp 2.6s 1.05s var(--ease-out) both;
 }
-.wisp path { fill: none; stroke: var(--wisp); stroke-linecap: round; stroke-width: 2.4; stroke-dasharray: 52 300; filter: blur(.5px); animation: gutter-trail 2.4s var(--wisp-delay) var(--ease-out) both; }
-.wisp path + path { stroke-width: 1.4; animation-delay: calc(var(--wisp-delay) + .18s); }
+.wisp path {
+  fill: none; stroke: var(--text-3); stroke-linecap: round; stroke-width: 3; vector-effect: non-scaling-stroke;
+  stroke-dasharray: 40 200; animation: gutter-trail 2.6s 1.05s var(--ease-out) both;
+}
+.wisp path + path { stroke-width: 1.75; animation-delay: 1.25s; }
+/* Off screen the gutter waits on its first frame (see #holdUntilSeen). */
+.held, .held::before, .held::after, .held oss-decay, .held .wisp, .held .wisp path { animation-play-state: paused; }
 @keyframes gutter-flare { from { opacity: .6; } 12% { opacity: 1; } 26% { opacity: .45; } 38% { opacity: .8; } 54% { opacity: .3; } 66% { opacity: .5; } to { opacity: 0; } }
 @keyframes gutter-embers { from, 14% { opacity: 1; } 30% { opacity: .6; } 42% { opacity: .9; } to { opacity: 0; } }
 @keyframes gutter-drain { from { background-color: color-mix(in srgb, var(--surface) 60%, transparent); border-color: transparent; box-shadow: var(--shadow-1); } }
-@keyframes gutter-bar { from { box-shadow: inset 3px 0 0 var(--tone-urgent-fg); background-color: var(--glow-urgent); } }
+@keyframes gutter-bar { from { box-shadow: inset 3px 0 0 var(--tone-urgent-fg); background-color: color-mix(in srgb, var(--glow-urgent) 35%, transparent); } }
 @keyframes gutter-grey { from { opacity: 1; filter: grayscale(0); } }
-@keyframes gutter-wisp { from { opacity: 0; transform: translateY(6px); } 18% { opacity: .8; } 60% { opacity: .5; } to { opacity: 0; transform: translate(5px, -18px); } }
-@keyframes gutter-trail { from { stroke-dashoffset: 52; } to { stroke-dashoffset: -170; } }
+@keyframes gutter-wisp { from { opacity: 0; transform: translateY(6px) scale(.8, .9); } 16% { opacity: .8; } 60% { opacity: .5; } to { opacity: 0; transform: translate(4px, -4px) scale(1.3, 1); } }
+@keyframes gutter-trail { from { stroke-dashoffset: 40; } to { stroke-dashoffset: -100; } }
 .card:active { transform: scale(.99); }
 .card oss-decay { grid-area: decay; }
 .card .count { grid-area: count; align-self: end; }
@@ -219,12 +229,44 @@ a:focus-visible { outline: var(--focus); outline-offset: 2px; }
       link.append(decay, count, h('oss-pill', { tone: primary.stage.tone, label: primary.stage.label }), date, titleEl, meta);
       if (others) link.append(others);
     }
-    if (gutter) link.append(svg(WISP));
+    // A candle leaves a wisp of smoke; a ghost's spirit and a toppling glass are drawn by the motif itself.
+    if (gutter && spec.theme?.motif === 'candle') link.append(svg(WISP));
     // The link is named from its content: one plain sentence for screen readers, and the visible parts (the same
     // facts) for the eye only. No aria-label, so the name never contradicts the text inside (WCAG 2.5.3).
     for (const part of Array.from(link.children)) part.setAttribute('aria-hidden', 'true');
     link.append(h('span', { class: 'sr-only said' }, accessibleName(title, e, now)));
     this.root.replaceChildren(link);
+    this.#holdUntilSeen(gutter ? link : undefined, decay);
+  }
+
+  #seen?: IntersectionObserver;
+
+  /**
+   * The dead sink to the bottom of the list, often below the fold. The gutter waits on its first frame (`held`
+   * pauses every part) until most of the card is on screen, then plays, so the death is seen rather than missed.
+   */
+  #holdUntilSeen(link: HTMLElement | undefined, decay: HTMLElement): void {
+    this.#seen?.disconnect();
+    this.#seen = undefined;
+    if (!link || typeof IntersectionObserver !== 'function') return;
+    link.classList.add('held');
+    decay.setAttribute('held', '');
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((x) => x.isIntersecting && x.intersectionRatio >= 0.6)) return;
+        link.classList.remove('held');
+        decay.removeAttribute('held');
+        seen.disconnect();
+      },
+      // The phone tab bar covers the bottom of the screen, so a card behind it does not count as seen.
+      { threshold: [0.6, 1], rootMargin: '0px 0px -96px 0px' },
+    );
+    seen.observe(link);
+    this.#seen = seen;
+  }
+
+  disconnectedCallback(): void {
+    this.#seen?.disconnect();
   }
 
   #otherLine(l: LifespanEvaluation, now: Now): HTMLLIElement {

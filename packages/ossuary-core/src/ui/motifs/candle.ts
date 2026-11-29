@@ -13,9 +13,9 @@ export const waxHeight = (fraction: number, tone: Tone): number => (tone === 'de
 /** The last flame on the stub while a candle gutters out (DESIGN.md section 5). Hidden unless it is animating. */
 const lastFlame = (top: number) =>
   '<g class="last-flame">' +
-  `<circle class="halo" cx="24" cy="${n(top - 9)}" r="8"/>` +
+  `<circle class="halo" cx="24" cy="${n(top - 12)}" r="13"/>` +
   `<rect class="wick" x="23" y="${n(top - 5)}" width="2" height="6" rx="1"/>` +
-  `<g class="flame" transform="translate(24 ${n(top - 5)}) scale(.6)">` +
+  `<g class="flame" transform="translate(24 ${n(top - 5)}) scale(1.05)">` +
   '<path class="flame-outer" d="M0 0C-5.2-3.4-5-8.1.1-13.1 5-8 5.1-3.6 0 0Z"/>' +
   '<path class="flame-inner" d="M0-1.6C-2.4-3.4-2.6-6 0-8.6 2.5-6 2.4-3.5 0-1.6Z"/></g>' +
   '</g>' +

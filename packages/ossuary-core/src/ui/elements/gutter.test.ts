@@ -183,11 +183,55 @@ describe('oss-item: the gutter', () => {
     expect(dyingSaid).toBe(still);
   });
 
+  it('holds on its first frame until the card is on screen, so a death below the fold is not missed', () => {
+    const observers: { cb: IntersectionObserverCallback; options?: IntersectionObserverInit; targets: Element[]; off: boolean }[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        o: (typeof observers)[number];
+        constructor(cb: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+          this.o = { cb, options, targets: [], off: false };
+          observers.push(this.o);
+        }
+        observe(t: Element) {
+          this.o.targets.push(t);
+        }
+        disconnect() {
+          this.o.off = true;
+        }
+      },
+    );
+    const el = item(red(later), true);
+    const a = el.shadowRoot?.querySelector('a') as HTMLElement;
+    const decay = el.shadowRoot?.querySelector('oss-decay');
+    expect(a.classList.contains('held')).toBe(true);
+    expect(decay?.hasAttribute('held')).toBe(true);
+    const [o] = observers;
+    expect(o?.targets).toEqual([a]);
+    const fire = (ratio: number) =>
+      o?.cb([{ isIntersecting: ratio > 0, intersectionRatio: ratio, target: a } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+    fire(0.2);
+    expect(a.classList.contains('held')).toBe(true);
+    fire(0.8);
+    expect(a.classList.contains('held')).toBe(false);
+    expect(decay?.hasAttribute('held')).toBe(false);
+    expect(o?.off).toBe(true);
+  });
+
+  it('plays at once where IntersectionObserver is missing', () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const el = item(red(later), true);
+    expect(el.shadowRoot?.querySelector('a')?.classList.contains('held')).toBe(false);
+    expect(el.shadowRoot?.querySelector('oss-decay')?.hasAttribute('held')).toBe(false);
+  });
+
   it('works for every motif', () => {
     const lapsed = entry(gizmo, 'g9', { name: 'Old gizmo', maker: 'Acme', bought: '2020-01-01' }, later);
     const el = item(lapsed, true, gizmo);
     expect(el.shadowRoot?.querySelector('a')?.classList.contains('gutter')).toBe(true);
-    expect(el.shadowRoot?.querySelector('oss-decay')?.getAttribute('motif')).toBe(gizmo.theme?.motif ?? 'hourglass');
+    expect(el.shadowRoot?.querySelector('oss-decay')?.getAttribute('motif')).toBe('ghost');
+    // Only a candle smokes; the ghost's spirit rises inside its own motif.
+    expect(el.shadowRoot?.querySelector('.wisp')).toBeNull();
   });
 });
 
