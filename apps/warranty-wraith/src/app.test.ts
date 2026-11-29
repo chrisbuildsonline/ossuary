@@ -312,7 +312,13 @@ describe('warranty wraith app: detail view and calendar', () => {
     expect(String(event?.getFirstPropertyValue('summary'))).toBe('Warranty claim: Acme kettle');
     expect(String(event?.getFirstPropertyValue('dtstart'))).toBe('2027-10-08');
     expect(event?.getAllSubcomponents('valarm').map((a) => String(a.getFirstPropertyValue('trigger')))).toEqual(['-P89DT15H', '-P29DT15H', '-P6DT15H']);
+    expect(event?.getAllSubcomponents('valarm').map((a) => String(a.getFirstPropertyValue('description')))).toEqual([
+      'Warranty claim: Acme kettle: 90 days left to claim',
+      'Warranty claim: Acme kettle: 30 days left to claim',
+      'Warranty claim: Acme kettle: 7 days left to claim',
+    ]);
     const note = String(event?.getFirstPropertyValue('description'));
+    expect(note).not.toContain('The fault');
     expect(note).toContain('warranty claim for my Acme kettle (model AK-2), bought at Corner Shop on 8 October 2026 for $69.99.');
     expect(note).toContain('Its warranty runs until 8 October 2027.');
   });

@@ -18,8 +18,7 @@ export function claimNote(values: Item, warrantyEnds: string): string {
     `I would like to make a warranty claim for my ${text(values.name)}${model ? ` (model ${model})` : ''}, bought ${bought.join(' ')}.`,
     `Its warranty runs until ${longDay(warrantyEnds)}.`,
     '',
-    'The fault: ',
-    '',
+    'Please let me know how to get it repaired or replaced.',
     'My receipt is attached.',
   ].join('\n');
 }

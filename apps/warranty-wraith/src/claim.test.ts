@@ -12,8 +12,7 @@ describe('claimNote', () => {
         'I would like to make a warranty claim for my DREO space heater (model DR-HSH015), bought at Corner shop on 5 November 2026 for $49.90.',
         'Its warranty runs until 5 November 2027.',
         '',
-        'The fault: ',
-        '',
+        'Please let me know how to get it repaired or replaced.',
         'My receipt is attached.',
       ].join('\n'),
     );

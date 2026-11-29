@@ -257,7 +257,11 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     const warranty = entry.evaluation.lifespans.find((l) => l.lifespanId === 'warranty');
     const claim = el('oss-button', { variant: 'ghost', icon: 'calendar', 'data-action': 'claim' }, 'Claim reminder');
     claim.addEventListener('click', () => {
-      const spec = { ...boneSpec, lifespans: boneSpec.lifespans.filter((l) => l.id === 'warranty') };
+      // The alarms say what they are for: "Warranty claim: Acme kettle: 30 days left to claim".
+      const lifespans = boneSpec.lifespans
+        .filter((l) => l.id === 'warranty')
+        .map((l) => ({ ...l, stages: l.stages.map((s) => (s.enterAtDays === undefined ? s : { ...s, label: `${s.enterAtDays} days left to claim` })) }));
+      const spec = { ...boneSpec, lifespans };
       const values = { ...v, [boneSpec.entity.titleField]: `Warranty claim: ${titleOf(boneSpec, v)}` };
       const { ics } = exportIcs(spec, [{ id: entry.id, values }], { now: now(), describe: (_, l) => claimNote(v, l.expiresAt) });
       (deps.download ?? downloadText)(`${boneSpec.id}-claim.ics`, ics, 'text/calendar');
