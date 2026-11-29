@@ -43,7 +43,9 @@ describe('oss-shell', () => {
     const nav = qa(el, 'nav.top-nav button');
     expect(nav.map((b) => b.textContent)).toEqual(['Items', 'Import', 'Backup']);
     expect(nav[0]?.getAttribute('aria-current')).toBe('page');
-    expect(qa(el, 'nav.bottom button')).toHaveLength(2);
+    // The phone tab bar carries all three: Items and Import left of the primary pill, Backup right of it.
+    expect(qa(el, 'nav.bottom button').map((b) => b.textContent)).toEqual(['Items', 'Import', 'Backup']);
+    expect(qa(el, 'nav.bottom .tabs-start button')).toHaveLength(2);
     const seen: unknown[] = [];
     el.addEventListener('oss-nav', (e) => seen.push((e as CustomEvent).detail));
     (nav[2] as HTMLButtonElement).click();

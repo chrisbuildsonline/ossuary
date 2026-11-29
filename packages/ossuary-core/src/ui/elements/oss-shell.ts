@@ -42,10 +42,13 @@ main { display: block; max-width: 1120px; margin: 0 auto; padding: var(--s-4) va
   main { padding: var(--s-2) var(--s-4) calc(72px + var(--s-10) + env(safe-area-inset-bottom) + var(--oss-toast-space, 0px)); }
   .bottom {
     display: flex; justify-content: space-between; align-items: center; position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;
-    height: calc(72px + env(safe-area-inset-bottom)); padding: 0 var(--s-4) env(safe-area-inset-bottom);
+    height: calc(72px + env(safe-area-inset-bottom)); padding: 0 var(--s-2) env(safe-area-inset-bottom);
     background: var(--surface); box-shadow: var(--shadow-3); border-radius: var(--r-xl) var(--r-xl) 0 0;
   }
   .bottom button { display: grid; justify-items: center; gap: 2px; padding: var(--s-1) var(--s-3); font: var(--t-caption); }
+  /* Two tabs fit in the space left of the 160px pill at 390px only with tight padding; each stays 44px wide. */
+  .tabs-start { display: flex; }
+  .tabs-start button { padding-inline: 2px; }
   .bottom button[aria-current="page"] { color: var(--accent-ink); }
 }
 `;
@@ -84,7 +87,13 @@ main { display: block; max-width: 1120px; margin: 0 auto; padding: var(--s-4) va
         h('div', { class: 'actions' }, h('slot', { name: 'actions' }), h('oss-mode-toggle'), h('span', { class: 'primary' }, h('slot', { name: 'primary' }))),
       ),
       h('main', {}, h('slot')),
-      h('nav', { class: 'bottom', 'aria-label': 'Tabs' }, tab(nav[0] as (typeof nav)[number], true), tab(nav[2] as (typeof nav)[number], true)),
+      // Items and Import share the left of the centred primary pill, Backup takes the right.
+      h(
+        'nav',
+        { class: 'bottom', 'aria-label': 'Tabs' },
+        h('span', { class: 'tabs-start' }, tab(nav[0] as (typeof nav)[number], true), tab(nav[1] as (typeof nav)[number], true)),
+        tab(nav[2] as (typeof nav)[number], true),
+      ),
     );
   }
 }
