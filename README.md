@@ -21,7 +21,7 @@ the room. A candle burns down to a stub and leaves a dashed outline where the wa
 background as its time runs out. Anything that dies today gets an ember glow, and dead items become dashed outlines
 of a card. On first load the candles burn down from full height and the ghosts fade in.
 
-The first visit adds a few sample items so there is something to look at (the toast has a "Clear" button). The sun
+The first visit adds a few sample items so there is something to look at (a note above the list has a "Clear samples" button). The sun
 button in the top bar switches to the old light theme and remembers it. With reduced motion turned on you get the
 same end states and nothing moves. The dark colours are worked out from each spec's light theme by `cryptTheme` in
 `packages/ossuary-core/src/ui/crypt.ts`, so a third app gets its own crypt without extra work. A unit test checks

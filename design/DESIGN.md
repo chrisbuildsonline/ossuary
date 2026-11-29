@@ -234,21 +234,27 @@ For `dead` only a dotted outline remains at 0.35 opacity. On detail Wraith shows
 
 **Decaying cards (crypt and light).** The item card carries its life as `--life` (the fraction) and its tone:
 - *Ghost fade:* the card slab is `--surface` at `40% + 60% * life` over the canvas, so a card loses substance as
-  it nears death. Text stays on solid colour pairs, so contrast never drops.
+  it nears death. Text stays on solid colour pairs, so contrast never drops: `--text`, `--text-2` and `--text-3`
+  keep 4.5:1 on the most faded slab (unit-tested). **Fade the decoration, never the words:** only the slab, the
+  motif and its light dim. No text on a card takes `opacity`, and no card text drops a colour step for being low
+  on life or dead.
 - *Motif light:* behind the motif a soft pool of its own light (flame amber for the candle, spirit white for the
   ghost, the accent for the hourglass) at `--atmosphere * (6% + 14% * life)`, so a full candle warms its card and a
   dying one leaves it cold. In the crypt the shell also hangs a faint accent glow over the top of the page.
   `--atmosphere` is 1 in the crypt and 0 in light, which removes both.
 - *Glow near death:* `soon` cards get a faint amber edge glow (`--glow-soon`); `urgent` cards an ember glow
   (`--glow-urgent`) that breathes slowly (opacity .6→1, 2.8s, ≤0.4Hz). Rows get the same glow as a 3px left ember bar.
-- *Dead = a ghost of a card:* no slab, a 1.5px dashed `--line-strong` outline, motif at 55% opacity and greyscale,
-  name and number in `--text-2`.
+- *Dead = a ghost of a card:* no slab, a 1.5px dashed `--line-strong` outline, motif at 55% opacity and greyscale.
+  The name and number stay in `--text`, so the words read as clearly as on a living card.
 - *First load:* the first time a list renders with items, every candle burns down from full height to its
   fraction and every ghost fades from full to its opacity (1.2s `--ease-out`, 50ms stagger), and dead cards
-  fade from a slab to their ghost outline. Later re-renders are static.
+  fade from a slab to their ghost outline. Cards rise 8px into place; they never fade in, so the words are at
+  full strength from the first frame. Later re-renders are static.
 - *First visit:* an app may ship sample items (`samples` passed to `seedFirstVisit`). On the very first visit with
-  an empty store they are added once, a toast says "Sample items added" with a "Clear" action, and the crypt
-  shows living, dying and dead cards straight away. A later visit never re-adds them.
+  an empty store they are added once, an `<oss-note>` in the page flow just above the list says they are sample
+  items with a "Clear samples" action, and the crypt shows living, dying and dead cards straight away. The note
+  never floats over the cards (it is not a toast), and it goes away once Clear is pressed or no sample is left. A
+  later visit never re-adds the samples or shows the note.
 
 **Text pairing (mandatory).** A decay visual is never rendered without, in the same card: the number+unit,
 the stage pill and (on detail) the absolute date (`Fri 20 Nov`).
@@ -285,8 +291,8 @@ All are custom elements prefixed `oss-`. Every interactive target is ≥44x44px.
   primary pill. Content max-width is 1120px, centred, with 40px side padding.
 - *Phone <900px:* a 56px app bar holds the wordmark (or back + title on inner screens) and a 44px overflow
   icon button. The bottom bar is 72px + `env(safe-area-inset-bottom)`, a surface with `--shadow-3` and a top
-  radius of `--r-xl`. Its centre holds the primary pill (48px tall, 160px min) and its sides hold two 44px tab
-  buttons (icon 24 + caption).
+  radius of `--r-xl`. Its centre holds the primary pill (48px tall, 160px min). Its sides hold the three tabs as
+  44px tab buttons (icon 24 + caption): Items and Import left of the pill, Backup right of it, none touching the pill.
 - The page background is always `--canvas`. Nothing sticks to the top except the phone app bar.
 - **Theme toggle:** a 44px icon button in the top bar, left of the primary pill on desktop and at the right of
   the phone app bar (`aria-pressed`, label "Light theme", sun glyph in crypt, moon glyph in light). It is not a
@@ -313,9 +319,11 @@ card (desktop grid, min 320px, h ~168)           row (phone, inside a group card
   `--t-caption --text-3`. Name `--t-heading`. Short line = kind · location/field · one spec-chosen fact, in
   `--t-caption --text-2` on one line with ellipsis.
 - *Row:* 16px padding, decay `s` left, name + short line in the middle, `--t-num-m` number over its unit on the
-  right. No pill, because the group header carries the stage. Dividers are 1px `--line` inset 64px.
+  right. No pill, because the group header carries the stage. Dividers are 1px `--line` inset 64px. A long name
+  wraps onto more lines (the row grows past 76px) and is never cut off; the short line keeps one line with ellipsis.
 - The whole card/row is one link to detail. States: hover (lift), focus-visible (ring around the card),
-  pressed (`scale(.99)`), `dead` (name `--text-2`, number shows "3" + "days ago").
+  pressed (`scale(.99)`), `dead` (ghost outline and faded motif, name and number still `--text`, number shows
+  "3" + "days ago").
 - Countdown units: under 1 day "5 hrs"; 0 days shows the word "Today" in the number slot; under 60 days shows
   days; under 2 years "8 mo"; longer "1 yr 11 mo".
 
@@ -386,7 +394,13 @@ recall").
 **Toast `<oss-toast>`.** Bottom centre, 24px above the bottom bar on phone. `--ink` background, white
 `--t-label`, `--r-pill`, min height 48px, padding `0 8px 0 20px`, optional "Undo" text button (white,
 underlined). Auto-dismisses at 5s and pauses on hover/focus. `role="status"` `aria-live="polite"`. Enters
-translateY 12px + fade over `--dur-2`.
+translateY 12px + fade over `--dur-2`. A toast is for the result of an action. A message that stays while the user
+reads the list is an `<oss-note>`, never a toast.
+
+**Note `<oss-note text action>`.** A quiet status line in the page flow (never fixed, absolute or sticky, so it
+never covers content), e.g. the first-visit samples above the list. `--surface-sunken` with a 1px inset `--line`
+ring, `--r-md`, `--t-label` `--text-2` text, and at most one action as a 44px ghost-style pill (surface,
+`--shadow-1`, `--text` 600) that fires `oss-action`. `role="status"`. It wraps onto two lines on a phone.
 
 **ICS export button.** A ghost pill with a calendar glyph: "Add to calendar" (detail, per countdown) or
 "Calendar" (home, all upcoming). It downloads `.ics` with alarms at each spec warning stage and confirms with a
@@ -417,7 +431,7 @@ DESKTOP                                                               PHONE
 |  +-------------------+ +-------------------+                     |  | +------------------------+ |
 |  (~ Use soon)  3 items                                           |  | |[c] Greek yogurt     2  | |
 |  +-------------------+ +-------------------+ +-----------------+ |  |  ...                       |
-+------------------------------------------------------------------+  | [Items] (P + Add item) [Bk]|
++------------------------------------------------------------------+  | [Items][Imp] (P + Add) [Bk]|
                                                                       +----------------------------+
 ```
 The status headline is the title (`--t-display`) and comes from the spec's `copy.summary` template. The

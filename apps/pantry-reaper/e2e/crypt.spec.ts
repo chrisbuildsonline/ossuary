@@ -15,11 +15,26 @@ const bodyColour = (page: Page) => page.evaluate(() => getComputedStyle(document
 /** Rendered wax heights of the candles on screen, in view box units. */
 const waxHeights = (page: Page) => page.locator('rect.wax').evaluateAll((rects) => rects.filter((r) => r.getBoundingClientRect().height > 0).map((r) => Number(r.getAttribute('height'))));
 
+const note = (page: Page) => page.locator('oss-note');
+const BONE = 'rgb(239, 232, 218)';
+
 async function firstVisit(page: Page): Promise<void> {
   await page.goto('/');
   await expect(items(page)).toHaveCount(SAMPLES);
-  await expect(page.locator('oss-toast .toast span')).toHaveText('Sample items added');
+  // The samples are named in the page flow above the list, never in a toast over the cards.
+  await expect(note(page)).toContainText('sample items');
+  await expect(page.locator('oss-toast .toast')).toHaveCount(0);
 }
+
+/** Boxes of the item cards or rows on screen that overlap `box`. */
+const covered = (page: Page, box: { x: number; y: number; width: number; height: number }) =>
+  page.locator('oss-item').evaluateAll(
+    (els, b) =>
+      els
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.height > 0 && r.x < b.x + b.width && b.x < r.x + r.width && r.y < b.y + b.height && b.y < r.y + r.height).length,
+    box,
+  );
 
 for (const width of WIDTHS) {
   test.describe(`at ${width} px`, () => {
@@ -56,19 +71,64 @@ for (const width of WIDTHS) {
       await settle(page);
       await checkAxe(page);
 
-      // A second visit keeps what is there and adds nothing.
+      // A second visit keeps what is there, adds nothing and says nothing.
       await page.reload();
       await expect(items(page)).toHaveCount(SAMPLES);
+      await expect(note(page)).toHaveCount(0);
       await expect(page.locator('oss-toast .toast')).toHaveCount(0);
       guard.check();
+    });
+
+    test(`the sample note never covers a card, at any scroll, at ${width}`, async ({ page }) => {
+      await firstVisit(page);
+      const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      for (let y = 0; y <= max; y += 120) {
+        await page.evaluate((top) => scrollTo(0, top), y);
+        for (const floating of [note(page), page.locator('oss-toast .toast')]) {
+          for (const el of await floating.all()) {
+            const box = await el.boundingBox();
+            if (box) expect(await covered(page, box), `covers a card at scroll ${y}`).toBe(0);
+          }
+        }
+      }
+    });
+
+    test(`dimmed cards fade the motif, never the words, at ${width}`, async ({ page }) => {
+      await firstVisit(page);
+      await page.getByRole('button', { name: /Spoiled/ }).click();
+      await settle(page);
+      const looks = await page.locator('oss-item a.item').evaluateAll((links) =>
+        links.map((a) => {
+          const opacity = (e: Element | null) => {
+            let o = 1;
+            for (let n: Element | null = e; n; n = n.parentElement ?? ((n.getRootNode() as ShadowRoot).host ?? null)) o *= Number(getComputedStyle(n).opacity);
+            return Math.round(o * 100) / 100;
+          };
+          const title = a.querySelector('.title');
+          const value = a.querySelector('.value');
+          return {
+            tone: [...a.classList].find((c) => c.startsWith('tone-')),
+            title: title && getComputedStyle(title).color,
+            value: value && getComputedStyle(value).color,
+            textOpacity: Math.min(opacity(title), opacity(value)),
+            motif: Number(getComputedStyle(a.querySelector('oss-decay') as Element).opacity),
+          };
+        }),
+      );
+      expect(looks.length).toBe(SAMPLES);
+      for (const l of looks) {
+        expect([l.title, l.value, l.textOpacity], String(l.tone)).toEqual([BONE, BONE, 1]);
+        if (l.tone === 'tone-dead') expect(l.motif).toBeLessThan(1);
+      }
     });
   });
 }
 
 test('Clear takes the samples away and leaves the empty crypt', async ({ page }) => {
   await firstVisit(page);
-  await page.locator('oss-toast').getByRole('button', { name: 'Clear' }).click();
+  await note(page).getByRole('button', { name: 'Clear samples' }).click();
   await expect(items(page)).toHaveCount(0);
+  await expect(note(page)).toHaveCount(0);
   await expect(page.locator('oss-empty')).toBeVisible();
   await settle(page);
   await checkAxe(page);
@@ -76,7 +136,6 @@ test('Clear takes the samples away and leaves the empty crypt', async ({ page })
 
 test('the toggle switches to light, the choice survives a reload, and light is axe clean too', async ({ page }) => {
   await firstVisit(page);
-  await page.locator('oss-toast').evaluate((t) => (t as unknown as { hide(): void }).hide());
   const toggle = page.getByRole('button', { name: 'Light theme' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();

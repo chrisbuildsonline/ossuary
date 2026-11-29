@@ -627,11 +627,13 @@ describe('first visit', () => {
     app = await mountApp(document.body, { ...deps(indexedDB), samples, storage });
     await vi.waitFor(() => expect(listed().length).toBeGreaterThan(0));
     expect(listed().some((i) => i.shadowRoot?.textContent?.includes('Air fryer'))).toBe(true);
-    const toast = document.querySelector('oss-toast');
-    expect(shadow(toast, '.toast span')?.textContent).toBe('Sample items added');
-    expect(shadow(toast, '.toast button')?.textContent).toBe('Clear');
-    (shadow(toast, '.toast button') as HTMLElement).click();
+    // Named in the page flow above the list, not in a toast over the cards.
+    const note = document.querySelector('oss-note');
+    expect(note?.getAttribute('text')).toContain('sample items');
+    expect(shadow(document.querySelector('oss-toast'), '.toast')).toBeNull();
+    (shadow(note, 'button') as HTMLElement).click();
     await vi.waitFor(() => expect(listed()).toHaveLength(0));
+    expect(document.querySelector('oss-note')).toBeNull();
     app.close();
     document.body.replaceChildren();
     app = await mountApp(document.body, { ...deps(indexedDB), samples, storage });

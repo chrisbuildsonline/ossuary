@@ -57,6 +57,7 @@ h1:focus { outline: none; }
 .pr-hero p { margin: 0; font: var(--t-body); color: var(--text-2); max-width: 60ch; }
 pr-food-search { margin-bottom: var(--s-10); max-width: 640px; }
 .pr-notes:not(:empty) { display: grid; gap: var(--s-3); margin-bottom: var(--s-8); }
+.pr-sample { margin-bottom: var(--s-8); max-width: 720px; }
 .pr-note {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin: 0; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-5);
   background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); font: var(--t-label); color: var(--text-2);
@@ -134,6 +135,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const search = el('pr-food-search');
   search.foods = foods;
   const notes = el('div', { class: 'pr-notes' });
+  // First visit: the samples are named in the page flow above the list, so nothing floats over the cards.
+  const sampleNote = el('oss-note', { class: 'pr-sample', text: 'These are sample items, so you can watch the candles burn down. Add your own food any time.', action: 'Clear samples' });
   const list = el('oss-list', { layout: 'auto' }) as OssList;
   Object.assign(list, { spec: boneSpec, now: now() });
   const home = el('div', { class: 'pr-home' }, el('section', { class: 'pr-hero' }, headline, support), search, notes, list);
@@ -148,7 +151,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const download = el('oss-button', { variant: 'primary', icon: 'archive' }, 'Download backup');
   const restoreFile = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
   const restore = el('oss-button', { variant: 'ghost', icon: 'upload' }, 'Restore from file');
-  // Import also lives here: on a phone with items the bottom bar has only Items and Backup.
+  // Import also lives here, beside the backup it pairs with.
   const importList = el('oss-button', { variant: 'ghost', icon: 'import' }, 'Import a list');
   const option = (label: string, icon: GlyphName, title: string, text: string, ...actions: Node[]) => {
     const tile = el('span', { class: 'pr-tile' });
@@ -320,6 +323,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
       if (evaluation) entries.push({ id: item.id, values: item.values, evaluation });
       else notes.append(unreadable(item.id, titleOf(boneSpec, item.values)));
     }
+    if (!entries.some((e) => samples.includes(e.id))) sampleNote.remove();
     render();
   }
 
@@ -333,6 +337,14 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     return el('p', { class: 'pr-note' }, el('span', {}, `${name} is no longer in the USDA FoodKeeper list, so its date cannot be worked out.`), remove);
   }
 
+  /** Ids of the samples added on this visit; the note goes once none of them is left. */
+  let samples: string[] = [];
+  sampleNote.addEventListener('oss-action', async () => {
+    for (const id of samples) await store?.remove(id);
+    samples = [];
+    await reload();
+  });
+
   async function start(): Promise<void> {
     const opened = await openStore(boneSpec, { newId: deps.newId, nowIso: () => deps.clock().toISOString(), indexedDB: deps.indexedDB });
     if (!opened.ok) return showError('message' in opened.error ? opened.error.message : 'Storage is not available. Try again.');
@@ -340,17 +352,9 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     importer.store = store;
     selected = /^#item-(.+)$/.exec(location.hash)?.[1];
     const added = deps.samples ? await seedFirstVisit({ specId: boneSpec.id, store, samples: deps.samples(now().day), storage: deps.storage }) : [];
+    samples = added;
+    if (added.length > 0) list.before(sampleNote);
     await reload();
-    if (added.length > 0) {
-      say(
-        'Sample items added',
-        async () => {
-          for (const id of added) await store?.remove(id);
-          await reload();
-        },
-        'Clear',
-      );
-    }
   }
 
   const focusSearch = () => {

@@ -60,6 +60,7 @@ h1:focus { outline: none; }
 .ww-meta span { white-space: nowrap; }
 .ww-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); }
 .ww-line { margin: calc(-1 * var(--s-2)) 0 var(--s-8); max-width: 720px; }
+.ww-sample { margin-bottom: var(--s-8); max-width: 720px; }
 .ww-banners { display: grid; gap: var(--s-3); margin-bottom: var(--s-6); }
 .ww-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6); }
 .ww-option {
@@ -151,6 +152,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const headline = el('h1', { tabindex: '-1' });
   const support = el('p');
   const recallLine = el('oss-banner', { variant: 'line', tone: 'urgent', class: 'ww-line', hidden: '' }) as OssBanner;
+  // First visit: the samples are named in the page flow above the list, so nothing floats over the cards.
+  const sampleNote = el('oss-note', { class: 'ww-sample', text: 'These are sample items, so you can watch the ghosts fade. Add your own purchases any time.', action: 'Clear samples' });
   const list = el('oss-list', { layout: 'auto' }) as OssList;
   Object.assign(list, { spec: boneSpec, now: now() });
   const home = el('div', { class: 'ww-home' }, el('section', { class: 'ww-hero' }, headline, support), recallLine, list);
@@ -162,7 +165,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   importer.spec = boneSpec;
 
   // Backup: the core store export as a file and the core store import from a chosen file. Import a list sits here too,
-  // because the phone bottom bar has only Items and Backup.
+  // beside the backup it pairs with.
   const saveBackup = el('oss-button', { variant: 'primary', icon: 'archive', 'data-action': 'backup' }, 'Download backup');
   const restoreFile = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
   const restore = el('oss-button', { variant: 'ghost', icon: 'upload', 'data-action': 'restore' }, 'Restore from file');
@@ -343,8 +346,17 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
       entries.push({ id: item.id, values: item.values, evaluation: e.value });
       matches.set(item.id, openMatches(item.values));
     }
+    if (!entries.some((e) => samples.includes(e.id))) sampleNote.remove();
     render();
   }
+
+  /** Ids of the samples added on this visit; the note goes once none of them is left. */
+  let samples: string[] = [];
+  sampleNote.addEventListener('oss-action', async () => {
+    for (const id of samples) await store?.remove(id);
+    samples = [];
+    await reload();
+  });
 
   async function start(): Promise<void> {
     const opened = await openStore(boneSpec, { newId: deps.newId, nowIso: () => deps.clock().toISOString(), indexedDB: deps.indexedDB });
@@ -353,17 +365,9 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     importer.store = store;
     selected = /^#item-(.+)$/.exec(location.hash)?.[1];
     const added = deps.samples ? await seedFirstVisit({ specId: boneSpec.id, store, samples: deps.samples(now().day), storage: deps.storage }) : [];
+    samples = added;
+    if (added.length > 0) list.before(sampleNote);
     await reload();
-    if (added.length > 0) {
-      say(
-        'Sample items added',
-        async () => {
-          for (const id of added) await store?.remove(id);
-          await reload();
-        },
-        'Clear',
-      );
-    }
   }
 
   const openAdd = () => {

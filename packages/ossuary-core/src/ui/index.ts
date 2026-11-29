@@ -11,6 +11,7 @@ export { OssImport } from './elements/oss-import';
 export { OssItem } from './elements/oss-item';
 export { OssLifespan } from './elements/oss-lifespan';
 export { type ListEntry, OssList, groupEntries } from './elements/oss-list';
+export { OssNote } from './elements/oss-note';
 export { OssPill } from './elements/oss-pill';
 export { OssSheet } from './elements/oss-sheet';
 export { OssShell } from './elements/oss-shell';
