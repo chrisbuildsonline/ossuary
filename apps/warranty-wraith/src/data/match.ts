@@ -18,7 +18,20 @@ const STOP_WORDS = new Set([
 ]);
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const tokens = (s: string) => plain(s).split(/[^a-z0-9]+/).filter((t) => t.length >= MIN_TOKEN_LENGTH && !STOP_WORDS.has(t));
+/** A plural to its singular, the same on both sides: "batteries" -> "battery", "boxes" -> "box", "heaters" -> "heater". */
+const stem = (t: string) =>
+  t.length > 4 && t.endsWith('ies')
+    ? `${t.slice(0, -3)}y`
+    : /(ss|x|ch|sh)es$/.test(t)
+      ? t.slice(0, -2)
+      : t.length > 3 && /[^sui]s$/.test(t)
+        ? t.slice(0, -1)
+        : t;
+const tokens = (s: string) =>
+  plain(s)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= MIN_TOKEN_LENGTH && !STOP_WORDS.has(t))
+    .map(stem);
 const compact = (s: string) => plain(s).replace(/[^a-z0-9]/g, '');
 
 interface Prepared {

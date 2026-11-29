@@ -83,6 +83,26 @@ describe('matchRecalls', () => {
     expect(ids({ name: 'Nod baby sleeper' }, [baby, ...babyGoods, ...filler])).toEqual(['b-1']);
   });
 
+  it('matches plurals and singulars on either side', () => {
+    const fans = recall({ id: 'p-1', names: ['Tower Fans'], brands: ['Breezo'] });
+    const battery = recall({ id: 'p-2', names: ['Lithium Battery Pack'] });
+    const boxes = recall({ id: 'p-3', names: ['Toy Boxes', 'Sippy Glasses'] });
+    const list = [fans, battery, boxes, ...filler];
+    expect(ids({ name: 'tower fan' }, list)).toEqual(['p-1']);
+    expect(ids({ name: 'lithium batteries' }, list)).toEqual(['p-2']);
+    expect(ids({ name: 'toy box' }, list)).toEqual(['p-3']);
+    expect(ids({ name: 'sippy glass' }, list)).toEqual(['p-3']);
+    expect(ids({ name: 'Rock n Play sleepers' })).toEqual(['19-105']);
+  });
+
+  it('keeps words that only look plural', () => {
+    const glass = recall({ id: 'g-1', names: ['Glass Bus Lens'] });
+    const list = [glass, ...filler];
+    expect(ids({ name: 'glass bus' }, list)).toEqual(['g-1']);
+    // "gas" is too short to stem, so it never turns into "ga".
+    expect(ids({ name: 'gas grill' }, [recall({ id: 'g-2', names: ['Gas Grill'] }), ...filler])).toEqual(['g-2']);
+  });
+
   it('returns nothing for an empty list or an empty name', () => {
     expect(matchRecalls({ name: 'Acme kettle' }, [])).toEqual([]);
     expect(matchRecalls({ name: '', model: 'K2100' }, base)).toEqual([]);
