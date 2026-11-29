@@ -4,6 +4,7 @@ import type { BoneSpec } from '../../schema/bone-spec';
 import type { Item } from '../../schema/item';
 import type { Tone } from '../../schema/stages';
 import { glyph } from '../glyphs';
+import { type Seen, crossedIntoDead, deviceMemory, readSeen, reducedMotion, writeSeen } from '../haunt';
 import { OssElement, define, h, isDesktop, nextId, svg } from './base';
 import './oss-empty';
 import './oss-item';
@@ -78,6 +79,8 @@ h2 { margin: 0; display: flex; align-items: center; gap: var(--s-3); font: var(-
   #entered = false;
   #media?: MediaQueryList;
   #onMedia = () => this.update();
+  /** Where the tones last shown are kept (DESIGN.md section 5, the gutter); the device's localStorage by default. */
+  memory?: Pick<Storage, 'getItem' | 'setItem'>;
 
   get spec() {
     return this.#spec;
@@ -135,17 +138,45 @@ h2 { margin: 0; display: flex; align-items: center; gap: var(--s-3); font: var(-
     const rows = this.#rows();
     const enter = !this.#entered;
     this.#entered = true;
+    const dying = this.#crossings();
     let order = 0;
     const groups = groupEntries(this.#entries).map((g) => this.#group(g.tone, g.entries, rows));
+    for (const item of groups.flatMap((g) => Array.from(g.querySelectorAll('oss-item')))) {
+      if (dying.has(item.dataset.id ?? '')) item.setAttribute('dying', '');
+    }
     if (enter) {
-      // One after another, capped so the whole run ends within about 2.5s.
-      for (const item of groups.flatMap((g) => Array.from(g.querySelectorAll('oss-item')))) {
+      // One after another, capped so the whole run ends within about 2.5s. A dying card has its own choreography.
+      for (const item of groups.flatMap((g) => Array.from(g.querySelectorAll<OssItem>('oss-item:not([dying])')))) {
         item.setAttribute('entering', '');
         item.style.setProperty('--i', String(order));
         item.style.setProperty('--enter-delay', `${Math.min(order++, 20) * 50}ms`);
       }
     }
     this.root.replaceChildren(h('div', { class: rows ? 'groups' : 'groups cards', 'data-enter': enter }, groups));
+  }
+
+  /**
+   * The items that died since the list last showed them alive. Only a list on screen counts as showing: while the
+   * detail screen hides it, the crossing waits. The dead group opens so the death is seen; under reduced motion the
+   * card is simply drawn as a ghost (no mark), and the memory still moves on so nothing plays later.
+   */
+  #crossings(): Set<string> {
+    const spec = this.#spec;
+    if (!spec || !this.#shown()) return new Set();
+    const memory = this.memory ?? deviceMemory();
+    const seen: Seen = {};
+    for (const e of this.#entries) {
+      const tone = primaryOf(e)?.stage.tone;
+      if (tone) seen[e.id] = tone;
+    }
+    const died = crossedIntoDead(readSeen(memory, spec.id), seen);
+    writeSeen(memory, spec.id, seen);
+    if (died.length > 0) this.#openDead = true;
+    return reducedMotion() ? new Set() : new Set(died);
+  }
+
+  #shown(): boolean {
+    return !this.closest('[hidden]') && (typeof this.checkVisibility !== 'function' || this.checkVisibility());
   }
 
   #group(tone: Tone, entries: ListEntry[], rows: boolean): HTMLElement {

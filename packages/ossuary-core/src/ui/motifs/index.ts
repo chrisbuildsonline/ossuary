@@ -9,8 +9,9 @@ export { type Motif, type MotifSize, motifSizes, quantise } from './shared';
 
 const motifs = { candle, ghost, hourglass } as const;
 
-export function motifSvg(motif: Motif, fraction: number, tone: Tone, size: MotifSize): string {
-  return motifs[motif](fraction, tone, size);
+/** `gutter` adds the parts a dead motif needs for its last breath (DESIGN.md section 5); they are hidden at rest. */
+export function motifSvg(motif: Motif, fraction: number, tone: Tone, size: MotifSize, gutter = false): string {
+  return motif === 'hourglass' ? hourglass(fraction, tone, size) : motifs[motif](fraction, tone, size, gutter);
 }
 
 export { candle, ghost, hourglass };

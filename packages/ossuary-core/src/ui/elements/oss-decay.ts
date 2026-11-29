@@ -51,6 +51,40 @@ ${motifCss}
 @keyframes rise { from { transform: translateY(calc(-1px * var(--burn-dy, 0))); } }
 @keyframes late { from, 70% { opacity: 0; } }
 @keyframes haunt { from { fill-opacity: 1; stroke-opacity: 1; } }
+/* The gutter (DESIGN.md section 5): a motif that has just died takes its last breath once. The extra parts are
+   hidden at rest, so with no animation (reduced motion) only the still dead drawing is left. Candle: the last flame
+   flares, gutters in three dips and goes out, the wick glows and cools, then the smoke curls draw upward. */
+.last-flame, .last-ember, .last-spirit { opacity: 0; }
+.last-ember { fill: var(--motif-flame); }
+:host([gutter]) .last-flame { animation: gutter-out 1.5s linear both; }
+:host([gutter]) .last-flame .flame path { transform-box: fill-box; transform-origin: 50% 100%; animation: gutter-flame 1.5s var(--ease-out) both; }
+:host([gutter]) .last-flame .halo { transform-box: fill-box; transform-origin: 50% 50%; animation: gutter-halo 1.5s var(--ease-out) both; }
+:host([gutter]) .last-ember { animation: gutter-ember 1.6s 1s var(--ease-out) both; }
+:host([gutter]) .smoke { stroke-dasharray: 40; animation: gutter-curl 1.6s 1.25s var(--ease-out) both; }
+:host([gutter]) .smoke + .smoke { animation-delay: 1.4s; }
+:host([gutter]) .smoke + .smoke + .smoke { animation-delay: 1.55s; }
+@keyframes gutter-out { from, 82% { opacity: 1; } to { opacity: 0; } }
+@keyframes gutter-flame {
+  0% { transform: scale(1, 1); }
+  12% { transform: scale(.9, 1.22); }
+  26% { transform: scale(1, .6); }
+  38% { transform: scale(.92, .92) skewX(3deg); }
+  54% { transform: scale(.82, .38) skewX(-4deg); }
+  66% { transform: scale(.78, .6) skewX(2deg); }
+  82% { transform: scale(.55, .18); }
+  100% { transform: scale(.2, 0); }
+}
+@keyframes gutter-halo { 12% { transform: scale(1.45); } 26% { transform: scale(.9); } 38% { transform: scale(1.1); } to { transform: scale(.1); } }
+@keyframes gutter-ember { from { opacity: 0; } 12% { opacity: 1; } to { opacity: 0; } }
+@keyframes gutter-curl { from { stroke-dashoffset: 40; opacity: 0; transform: translateY(5px); } 30% { opacity: 1; } }
+/* Ghost: the spirit lifts out of its dotted outline and thins into the stone. */
+:host([gutter]) .last-spirit { animation: gutter-spirit 1.9s var(--ease-in-out) both; }
+:host([gutter]) .motif-ghost .float .body { animation: gutter-shell 1.9s var(--ease-out) both; }
+@keyframes gutter-spirit { from { opacity: 1; transform: translateY(0); } 30% { opacity: .9; transform: translateY(-3px); } to { opacity: 0; transform: translateY(-18px); } }
+@keyframes gutter-shell { from, 25% { stroke-opacity: 0; } }
+/* Hourglass: the last grain falls and the glass topples onto its side with a small settle. */
+:host([gutter]) .motif-hourglass { transform-origin: 50% 85%; animation: gutter-topple 1s .35s var(--ease-settle) both; }
+@keyframes gutter-topple { from { transform: rotate(-90deg); } }
 `;
 
   override connectedCallback(): void {
@@ -81,7 +115,8 @@ ${motifCss}
     const tone = asTone(this.tone);
     // How far the flame drops while the candle burns down on first load, in view box units.
     this.style.setProperty('--burn-dy', String(FULL_WAX - waxHeight(this.fraction, tone)));
-    this.root.replaceChildren(svg(motifSvg(this.motif, this.fraction, tone, asSize(this.getAttribute('size')))));
+    const gutter = this.hasAttribute('gutter') && tone === 'dead';
+    this.root.replaceChildren(svg(motifSvg(this.motif, this.fraction, tone, asSize(this.getAttribute('size')), gutter)));
   }
 }
 

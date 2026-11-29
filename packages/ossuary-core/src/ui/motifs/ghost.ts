@@ -15,7 +15,10 @@ const eyeParts: Record<Eyes, string> = {
   none: '',
 };
 
-export function ghost(fraction: number, tone: Tone, size: MotifSize): string {
+/** While a ghost gutters, its spirit (a filled body with worried eyes) rises out of the dotted outline and fades. */
+const lastSpirit = `<g class="last-spirit"><path class="body" d="${BODY}" fill-opacity=".4" stroke-opacity=".8"/>${eyeParts.worried}</g>`;
+
+export function ghost(fraction: number, tone: Tone, size: MotifSize, gutter = false): string {
   const f = quantise(fraction);
   const eyes = eyesFor[tone];
   const dead = tone === 'dead';
@@ -24,5 +27,6 @@ export function ghost(fraction: number, tone: Tone, size: MotifSize): string {
   const dotted = dead || f < 0.25 ? ' stroke-dasharray="2 4"' : '';
   const o = (v: number) => String(Math.round(v * 1000) / 1000);
   const body = `<path class="body" d="${BODY}" fill-opacity="${o(fill)}" stroke-opacity="${o(strokeOpacity)}"${dotted}/>`;
-  return frame('ghost', f, tone, size, '0 0 64 80', `<g class="float">${body}${eyeParts[eyes]}</g>`, ` data-eyes="${eyes}"`);
+  const spirit = gutter && dead ? lastSpirit : '';
+  return frame('ghost', f, tone, size, '0 0 64 80', `<g class="float">${body}${eyeParts[eyes]}</g>${spirit}`, ` data-eyes="${eyes}"`);
 }

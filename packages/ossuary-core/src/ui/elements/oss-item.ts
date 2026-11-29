@@ -11,6 +11,12 @@ import './oss-decay';
 import './oss-pill';
 import { toneCss } from './oss-pill';
 
+/** Two strands of smoke (or spirit) that rise from the motif while a card gutters out. Drawn in code, no asset. */
+const WISP =
+  '<svg class="wisp" viewBox="0 0 60 150" aria-hidden="true" focusable="false">' +
+  '<path d="M30 150c-7-12 7-20 1-33s-11-19-1-32 11-21 1-34-8-17-1-29"/>' +
+  '<path d="M31 146c6-11-5-19 0-30s9-18 0-30-9-17 0-29"/></svg>';
+
 export class OssItem extends OssElement {
   static observedAttributes = ['variant', 'href'];
   static override styles = `
@@ -50,6 +56,42 @@ ${toneCss}
 .card.enter.ghost { animation: arrive .5s var(--ease-out) both, to-ghost 1.4s var(--ease-out) both; animation-delay: var(--enter-delay, 0ms), calc(var(--enter-delay, 0ms) + 400ms); }
 @keyframes arrive { from { transform: translateY(8px); } } /* moves, never dims the words */
 @keyframes to-ghost { from { background-color: var(--surface); border-color: transparent; box-shadow: var(--shadow-1); } }
+/* The gutter (DESIGN.md section 5): a card that has just died takes its last breath, once. The motif light flickers
+   with the last flame and goes out, the ember glow fades, a wisp rises from the motif, then the slab drains to the
+   ghost outline and the motif greys. Only decoration moves: no word on the card changes colour or opacity, so the
+   end state is the still ghost card and its AA pairs. Each from-state is given, so no animation means the still card. */
+.motif-candle { --wisp: var(--text-3); --wisp-y: 50px; --wisp-delay: 1.05s; }
+.motif-ghost { --wisp: var(--motif-spirit); --wisp-y: 12px; --wisp-delay: .35s; }
+.motif-hourglass { --wisp: var(--accent); --wisp-y: 26px; --wisp-delay: .6s; }
+.card { --wisp-x: calc(var(--s-6) - 1.5px + 24px); --wisp-top: calc(var(--s-6) - 1.5px + var(--wisp-y)); --wisp-w: 60px; --wisp-h: 150px; }
+.row { --wisp-x: calc(var(--s-4) + 16px); --wisp-top: calc(50% - 20px + var(--wisp-y) * .625); --wisp-w: 36px; --wisp-h: 90px; }
+.gutter::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at var(--wisp-x) var(--wisp-top), color-mix(in srgb, var(--motif-light) calc(var(--atmosphere) * 32%), transparent), transparent 130px);
+  animation: gutter-flare 1.5s var(--ease-out) both;
+}
+.card.gutter::after {
+  content: ""; position: absolute; inset: -1.5px; border-radius: inherit; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 1px var(--glow-urgent), 0 0 40px -4px var(--glow-urgent), inset 0 0 28px -10px var(--glow-urgent);
+  animation: gutter-embers 1.7s var(--ease-out) both;
+}
+.card.gutter { animation: gutter-drain 1.5s 1.15s var(--ease-in-out) both; }
+.row.gutter { animation: gutter-bar 1.6s .9s var(--ease-in-out) both; }
+.gutter oss-decay { animation: gutter-grey 1.3s 1.25s var(--ease-in-out) both; }
+.wisp {
+  position: absolute; left: calc(var(--wisp-x) - var(--wisp-w) / 2); top: calc(var(--wisp-top) - var(--wisp-h));
+  width: var(--wisp-w); height: var(--wisp-h); overflow: visible; pointer-events: none; opacity: 0;
+  animation: gutter-wisp 2.4s var(--wisp-delay) var(--ease-out) both;
+}
+.wisp path { fill: none; stroke: var(--wisp); stroke-linecap: round; stroke-width: 2.4; stroke-dasharray: 52 300; filter: blur(.5px); animation: gutter-trail 2.4s var(--wisp-delay) var(--ease-out) both; }
+.wisp path + path { stroke-width: 1.4; animation-delay: calc(var(--wisp-delay) + .18s); }
+@keyframes gutter-flare { from { opacity: .6; } 12% { opacity: 1; } 26% { opacity: .45; } 38% { opacity: .8; } 54% { opacity: .3; } 66% { opacity: .5; } to { opacity: 0; } }
+@keyframes gutter-embers { from, 14% { opacity: 1; } 30% { opacity: .6; } 42% { opacity: .9; } to { opacity: 0; } }
+@keyframes gutter-drain { from { background-color: color-mix(in srgb, var(--surface) 60%, transparent); border-color: transparent; box-shadow: var(--shadow-1); } }
+@keyframes gutter-bar { from { box-shadow: inset 3px 0 0 var(--tone-urgent-fg); background-color: var(--glow-urgent); } }
+@keyframes gutter-grey { from { opacity: 1; filter: grayscale(0); } }
+@keyframes gutter-wisp { from { opacity: 0; transform: translateY(6px); } 18% { opacity: .8; } 60% { opacity: .5; } to { opacity: 0; transform: translate(5px, -18px); } }
+@keyframes gutter-trail { from { stroke-dashoffset: 52; } to { stroke-dashoffset: -170; } }
 .card:active { transform: scale(.99); }
 .card oss-decay { grid-area: decay; }
 .card .count { grid-area: count; align-self: end; }
@@ -90,7 +132,7 @@ ${toneCss}
 .row .others { grid-area: others; border: 0; margin: var(--s-1) 0 0; padding: 0; min-width: 0; }
 a:focus-visible { outline: var(--focus); outline-offset: 2px; }
 .row:focus-visible { outline-offset: -3px; border-radius: var(--r-md); }
-@media (max-width: 899px) { .card { padding: var(--s-4); } }
+@media (max-width: 899px) { .card { padding: var(--s-4); --wisp-x: calc(var(--s-4) + 24px); --wisp-top: calc(var(--s-4) + var(--wisp-y)); } }
 `;
 
   #spec?: BoneSpec;
@@ -151,7 +193,9 @@ a:focus-visible { outline: var(--focus); outline-offset: 2px; }
     // The list marks its items on first load only; the mark is used once, so later renders are static.
     const enter = this.hasAttribute('entering');
     this.removeAttribute('entering');
-    const decay = h('oss-decay', { motif: spec.theme?.motif ?? 'hourglass', fraction: primary.fraction, tone: primary.stage.tone, size: row ? 's' : 'm', enter });
+    // The list marks a card that has just died (DESIGN.md section 5, the gutter); only a dead card can take it.
+    const gutter = dead && this.hasAttribute('dying');
+    const decay = h('oss-decay', { motif: spec.theme?.motif ?? 'hourglass', fraction: primary.fraction, tone: primary.stage.tone, size: row ? 's' : 'm', enter, gutter });
     const time = h('time', { datetime: primary.expiresAt, class: row ? 'sr-only' : null }, shortDay(primary.expiresAt, now));
     const others = several
       ? h(
@@ -164,7 +208,7 @@ a:focus-visible { outline: var(--focus); outline-offset: 2px; }
     const meta = h('span', { class: 'meta' }, shortLine(spec, values, now));
 
     const link = h('a', {
-      class: `item ${row ? 'row' : 'card'} motif-${spec.theme?.motif ?? 'hourglass'} tone-${primary.stage.tone}${dead ? ' dead ghost' : ''}${enter ? ' enter' : ''}`,
+      class: `item ${row ? 'row' : 'card'} motif-${spec.theme?.motif ?? 'hourglass'} tone-${primary.stage.tone}${dead ? ' dead ghost' : ''}${enter ? ' enter' : ''}${gutter ? ' gutter' : ''}`,
       href: this.getAttribute('href') ?? '#',
     });
     link.style.setProperty('--life', String(quantise(primary.fraction)));
@@ -175,6 +219,7 @@ a:focus-visible { outline: var(--focus); outline-offset: 2px; }
       link.append(decay, count, h('oss-pill', { tone: primary.stage.tone, label: primary.stage.label }), date, titleEl, meta);
       if (others) link.append(others);
     }
+    if (gutter) link.append(svg(WISP));
     // The link is named from its content: one plain sentence for screen readers, and the visible parts (the same
     // facts) for the eye only. No aria-label, so the name never contradicts the text inside (WCAG 2.5.3).
     for (const part of Array.from(link.children)) part.setAttribute('aria-hidden', 'true');

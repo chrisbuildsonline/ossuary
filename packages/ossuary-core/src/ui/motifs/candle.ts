@@ -10,7 +10,18 @@ export const FULL_WAX = 72;
 /** Wax height in the 48x96 view box: `8 + 64 * fraction`, a stub when dead. */
 export const waxHeight = (fraction: number, tone: Tone): number => (tone === 'dead' ? 8 : 8 + 64 * quantise(fraction));
 
-export function candle(fraction: number, tone: Tone, size: MotifSize): string {
+/** The last flame on the stub while a candle gutters out (DESIGN.md section 5). Hidden unless it is animating. */
+const lastFlame = (top: number) =>
+  '<g class="last-flame">' +
+  `<circle class="halo" cx="24" cy="${n(top - 9)}" r="8"/>` +
+  `<rect class="wick" x="23" y="${n(top - 5)}" width="2" height="6" rx="1"/>` +
+  `<g class="flame" transform="translate(24 ${n(top - 5)}) scale(.6)">` +
+  '<path class="flame-outer" d="M0 0C-5.2-3.4-5-8.1.1-13.1 5-8 5.1-3.6 0 0Z"/>' +
+  '<path class="flame-inner" d="M0-1.6C-2.4-3.4-2.6-6 0-8.6 2.5-6 2.4-3.5 0-1.6Z"/></g>' +
+  '</g>' +
+  `<circle class="last-ember" cx="24" cy="${n(top - 4.6)}" r="1.5"/>`;
+
+export function candle(fraction: number, tone: Tone, size: MotifSize, gutter = false): string {
   const f = quantise(fraction);
   const dead = tone === 'dead';
   const h = waxHeight(f, tone);
@@ -32,6 +43,7 @@ export function candle(fraction: number, tone: Tone, size: MotifSize): string {
       `<path class="smoke" d="M24.4 ${n(top - 5)}c2.5-3.6-2.6-6.6-.1-10.4s-2.2-6 .3-9.8"/>`,
       `<path class="smoke" d="M28.8 ${n(top - 3)}c-2.4-3.1 2.2-5.7 0-9.1"/>`,
     );
+    if (gutter) parts.push(lastFlame(top));
   } else {
     const scale = flameScale[tone];
     // The wick, its halo of light and the flame ride the top of the wax together (the first-load burn-down moves them).
