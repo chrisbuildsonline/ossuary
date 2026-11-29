@@ -1,0 +1,8 @@
+[
+  { "title": "Dracula", "library": "Central Library", "borrowed": { "daysAgo": 21 }, "loan_days": 21 },
+  { "title": "Frankenstein", "library": "Riverside branch", "borrowed": { "daysAgo": 19 }, "loan_days": 21 },
+  { "title": "The Turn of the Screw", "library": "Central Library", "borrowed": { "daysAgo": 12 }, "loan_days": 14 },
+  { "title": "Jane Eyre", "library": "University library", "borrowed": { "daysAgo": 4 }, "loan_days": 21 },
+  { "title": "Moby-Dick", "library": "Riverside branch", "borrowed": { "daysAgo": 8 }, "loan_days": 28 },
+  { "title": "The Picture of Dorian Gray", "library": "Central Library", "borrowed": { "daysAgo": 30 }, "loan_days": 28 }
+]

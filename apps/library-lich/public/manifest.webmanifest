@@ -1,0 +1,17 @@
+{
+  "name": "Library Lich",
+  "short_name": "Library Lich",
+  "description": "Watch the loan of every item count down.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0f6774",
+  "background_color": "#ecf1f2",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "id": "library-lich",
+  "name": "Library Lich",
+  "version": 1,
+  "entity": {
+    "titleField": "title",
+    "summaryFields": [
+      "library"
+    ],
+    "fields": [
+      {
+        "key": "title",
+        "label": "Book",
+        "required": true,
+        "kind": "text"
+      },
+      {
+        "key": "library",
+        "label": "Library",
+        "kind": "text"
+      },
+      {
+        "key": "borrowed",
+        "label": "Borrowed on",
+        "required": true,
+        "kind": "date"
+      },
+      {
+        "key": "loan_days",
+        "label": "Loan (days)",
+        "kind": "number",
+        "min": 1,
+        "max": 90,
+        "step": 1
+      }
+    ]
+  },
+  "lifespans": [
+    {
+      "id": "loan",
+      "label": "Loan",
+      "startField": "borrowed",
+      "base": {
+        "label": "Loan period",
+        "type": "duration",
+        "amount": 21,
+        "unit": "day",
+        "amountField": "loan_days"
+      },
+      "stages": [
+        {
+          "id": "borrowed",
+          "label": "On loan",
+          "tone": "fresh"
+        },
+        {
+          "id": "due_soon",
+          "label": "Due soon",
+          "tone": "soon",
+          "enterAtDays": 3
+        },
+        {
+          "id": "due_today",
+          "label": "Due today",
+          "tone": "urgent",
+          "enterAtDays": 0
+        },
+        {
+          "id": "overdue",
+          "label": "Overdue",
+          "tone": "dead"
+        }
+      ]
+    }
+  ],
+  "theme": {
+    "accent": "#0f6774",
+    "accentInk": "#0f6774",
+    "accentTint": "#ddeff1",
+    "canvas": "#ecf1f2",
+    "motif": "hourglass",
+    "emptyArt": "hourglass-side",
+    "wordmark": "Library Lich"
+  },
+  "copy": {
+    "emptyTitle": "No books haunting you yet.",
+    "emptyBody": "Add a book you borrowed to see the day it is due back.",
+    "addLabel": "Add book"
+  }
+}
