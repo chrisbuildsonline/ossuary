@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { galleryThemes } from '../../gallery/themes';
 import { contrastRatio } from '../schema/contrast';
 import { tones } from '../schema/stages';
+import { mixHex } from './color';
 import { cryptTheme } from './crypt';
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
@@ -124,6 +125,16 @@ describe('contrast of the token sources', () => {
         [`${name} focus ring --accent on --surface`, t.accent, t.surface, 3],
         [`${name} focus ring --accent on canvas`, t.accent, t.canvas, 3],
       ];
+    });
+    expect(failing(pairs)).toEqual([]);
+  });
+
+  it.each(modes)('keeps card text at 4.5:1 on the most faded card slab in every theme (%s)', (mode) => {
+    // A card at zero life is --surface at 40% over the canvas (oss-item); the words stay solid on top of it.
+    const pairs = themes.flatMap(([name, theme]): Pair[] => {
+      const t = resolved(theme, mode);
+      const slab = mixHex(t.surface, t.canvas, 0.4);
+      return ['--text', '--text-2', '--text-3'].map((fg): Pair => [`${name} ${fg} on the faded slab ${slab}`, token(fg, mode), slab, 4.5]);
     });
     expect(failing(pairs)).toEqual([]);
   });
