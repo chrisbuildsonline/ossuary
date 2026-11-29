@@ -6,6 +6,7 @@ import { guardNetwork } from '../../../packages/ossuary-core/src/testing/network
 const apps = [
   { name: 'Pantry Reaper', path: '/pantry-reaper/' },
   { name: 'Warranty Wraith', path: '/warranty-wraith/' },
+  { name: 'Library Lich', path: '/library-lich/' },
 ];
 const remix = /^https:\/\/github\.com\/[\w.-]+\/ossuary\/blob\/main\/docs\/REMIX\.md$/;
 
@@ -43,10 +44,10 @@ async function open(page: Page): Promise<void> {
   await page.goto('/');
   // Fonts settle the layout before anything is measured.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await expect(page.locator('a.card oss-decay')).toHaveCount(2);
+  await expect(page.locator('a.card oss-decay')).toHaveCount(3);
 }
 
-test('one headline, one line, two large app cards and one primary pill', async ({ page }) => {
+test('one headline, one line, three large app cards and one primary pill', async ({ page }) => {
   await open(page);
   await expect(page).toHaveTitle('Ossuary');
   const h1 = page.getByRole('heading', { level: 1 });
@@ -59,11 +60,11 @@ test('one headline, one line, two large app cards and one primary pill', async (
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute('href', `.${app.path}`);
     const box = await card.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(280);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(160);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(isPhone(page) ? 340 : 200);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(isPhone(page) ? 120 : 380);
     if (box) boxes.push(box);
   }
-  const [a, b] = boxes;
+  const [a, b, c] = boxes;
   const pill = page.getByRole('link', { name: 'Make your own' });
   await expect(pill).toHaveAttribute('href', remix);
   await expect(pill).toBeInViewport();
@@ -76,17 +77,20 @@ test('one headline, one line, two large app cards and one primary pill', async (
     // Stacked under the headline, and the pill waits at the bottom of the screen.
     expect(a && head && a.y > head.y + head.height).toBe(true);
     expect(a && b && b.y >= a.y + a.height - 8).toBe(true);
-    await expect(cardFor(page, apps[0]?.name ?? '')).toBeInViewport();
+    expect(b && c && c.y >= b.y + b.height - 8).toBe(true);
+    // All three cards and the pill fit the first screen.
+    for (const app of apps) await expect(cardFor(page, app.name)).toBeInViewport({ ratio: 1 });
     expect(p && viewport && p.y + p.height > viewport.height - 48 && p.y + p.height <= viewport.height).toBe(true);
   } else {
-    // Side by side, right of the headline, both on the first screen.
+    // Side by side, right of the headline, all on the first screen.
     expect(a && b && b.x > a.x + a.width / 2).toBe(true);
+    expect(b && c && c.x > b.x + b.width / 2).toBe(true);
     expect(a && head && a.x > head.x + head.width / 2).toBe(true);
-    for (const app of apps) await expect(cardFor(page, app.name)).toBeInViewport();
+    for (const app of apps) await expect(cardFor(page, app.name)).toBeInViewport({ ratio: 1 });
     expect(p && head && p.y > head.y + head.height).toBe(true);
   }
-  // Tilted -3 and +2 degrees on desktop, straight on a phone.
-  expect(await tilts(page)).toEqual(isPhone(page) ? [0, 0] : [-3, 2]);
+  // Tilted -3, +2 and -2 degrees on desktop, straight on a phone.
+  expect(await tilts(page)).toEqual(isPhone(page) ? [0, 0, 0] : [-3, 2, -2]);
   await page.screenshot({ path: `${shots}launcher-${page.viewportSize()?.width}.png` });
 });
 
@@ -111,7 +115,7 @@ test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('the cards stand straight and no motif moves on hover', async ({ page }) => {
     await open(page);
-    expect(await tilts(page)).toEqual([0, 0]);
+    expect(await tilts(page)).toEqual([0, 0, 0]);
     await cardFor(page, apps[0]?.name ?? '').hover();
     const running = await page.evaluate(() =>
       [...document.querySelectorAll('oss-decay')].flatMap((d) => d.shadowRoot?.getAnimations() ?? []).filter((a) => a.playState === 'running').length,
@@ -133,7 +137,7 @@ test('no sideways scroll, 44px targets and a visible focus ring in reading order
   expect(m.small).toEqual([]);
 
   const stops = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab');
     stops.push(
       await page.evaluate(() => {
@@ -151,6 +155,7 @@ test('no sideways scroll, 44px targets and a visible focus ring in reading order
     expect.stringMatching(remix),
     './pantry-reaper/',
     './warranty-wraith/',
+    './library-lich/',
   ]);
   expect(stops.every((s) => s.ring)).toBe(true);
 });
@@ -175,7 +180,8 @@ for (const app of apps) {
     await page.goto('/');
     expect(await page.evaluate(() => navigator.serviceWorker.controller === null)).toBe(true);
     expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope))).toEqual([`${baseURL}${app.path}`]);
-    const other = apps.find((a) => a !== app)?.path ?? '';
-    expect(await page.evaluate(async (path) => (await navigator.serviceWorker.getRegistration(path)) === undefined, other)).toBe(true);
+    for (const other of apps.filter((a) => a !== app)) {
+      expect(await page.evaluate(async (path) => (await navigator.serviceWorker.getRegistration(path)) === undefined, other.path)).toBe(true);
+    }
   });
 }

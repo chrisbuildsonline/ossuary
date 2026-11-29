@@ -1,4 +1,4 @@
-// Builds the launcher and both apps into one dist/: the launcher at the root, each app in its own folder.
+// Builds the launcher and the three apps into one dist/: the launcher at the root, each app in its own folder.
 // The relative base keeps every asset, manifest and service worker working from any sub-path.
 // Usage: bun scripts/build-dist.ts. The launcher goes first, because it empties dist/.
 import { spawnSync } from 'node:child_process';
@@ -11,6 +11,7 @@ const targets = [
   { app: 'apps/launcher', out: 'dist' },
   { app: 'apps/pantry-reaper', out: 'dist/pantry-reaper' },
   { app: 'apps/warranty-wraith', out: 'dist/warranty-wraith' },
+  { app: 'apps/library-lich', out: 'dist/library-lich' },
 ];
 
 // Always a production build: an inherited NODE_ENV=test (vitest) would turn import.meta.env.PROD off and drop the worker.

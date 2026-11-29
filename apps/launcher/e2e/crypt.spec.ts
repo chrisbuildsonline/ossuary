@@ -9,7 +9,7 @@ const bodyColour = (page: Page) => page.evaluate(() => getComputedStyle(document
 test('opens in the crypt with lit cards, and the toggle brings light back', async ({ page }) => {
   const width = page.viewportSize()?.width ?? 0;
   await page.goto('/');
-  await expect(page.locator('a.card oss-decay')).toHaveCount(2);
+  await expect(page.locator('a.card oss-decay')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBe('crypt');
   expect(await bodyColour(page)).toBe('rgb(13, 15, 20)');
   // The candle on the Pantry card has its halo of light.

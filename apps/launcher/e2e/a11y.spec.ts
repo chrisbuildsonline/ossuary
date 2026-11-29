@@ -19,7 +19,7 @@ const cards = (page: Page) => page.locator('a.card');
 
 async function open(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.locator('a.card oss-decay')).toHaveCount(2);
+  await expect(page.locator('a.card oss-decay')).toHaveCount(3);
   await settle(page);
 }
 
@@ -42,7 +42,7 @@ test('axe finds no WCAG 2.1 A or AA violation', async ({ page }) => {
 test('Tab and Shift+Tab reach the theme toggle and every link, each with a focus ring', async ({ page }) => {
   await open(page);
   const walk = await tabThrough(page);
-  expect(walk.total).toBe(5);
+  expect(walk.total).toBe(6);
   expect(walk.missed).toEqual([]);
   expect(walk.noRing).toEqual([]);
 });
@@ -52,7 +52,7 @@ test.describe('reduced motion', () => {
 
   test('cards stand straight, hover and focus do not lift them, and no motif moves', async ({ page }) => {
     await open(page);
-    const still = ['0/0', '0/0'];
+    const still = ['0/0', '0/0', '0/0'];
     expect(await transforms(page)).toEqual(still);
     expect(await runningMotion(page)).toEqual([]);
     await cards(page).first().hover();
@@ -69,7 +69,7 @@ test.describe('no motion preference', () => {
   test('cards keep their tilt on desktop and a hovered card idles its motif', async ({ page }) => {
     await open(page);
     const t = await transforms(page);
-    expect(t).toEqual(isPhone(page) ? ['0/0', '0/0'] : ['-3/0', '2/0']);
+    expect(t).toEqual(isPhone(page) ? ['0/0', '0/0', '0/0'] : ['-3/0', '2/0', '-2/0']);
     await cards(page).first().hover();
     await expect.poll(async () => (await runningMotion(page)).join('\n')).toMatch(/oss-decay >> .*animation (sway|flicker|float) running/);
   });

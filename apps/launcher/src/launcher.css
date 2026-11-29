@@ -14,10 +14,10 @@ svg { flex: none; display: block; }
 }
 .link:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-/* Desktop: the words and the pill on the left, the two cards on the right. */
+/* Desktop: the words and the pill on the left, the three cards dealt out on the right. */
 .launcher {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 624px); grid-template-areas: "intro apps" "cta apps";
-  column-gap: var(--s-10); align-content: center; min-height: calc(100dvh - 72px); padding-block: var(--s-8) var(--s-18);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 696px); grid-template-areas: "intro apps" "cta apps";
+  column-gap: var(--s-8); align-content: center; min-height: calc(100dvh - 72px); padding-block: var(--s-8) var(--s-18);
 }
 .intro { grid-area: intro; align-self: end; }
 h1 { margin: 0; font: 700 64px/68px var(--font-display); letter-spacing: -0.03em; }
@@ -32,12 +32,15 @@ h1 span { display: block; }
 .pill:hover { background: var(--ink-hover); }
 .pill:active { transform: scale(.98); }
 
-.apps { grid-area: apps; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6); align-items: start; margin: 0; padding: 0; list-style: none; }
-.apps li:last-child { margin-top: var(--s-14); }
+.apps { grid-area: apps; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5); align-items: start; margin: 0; padding: 0; list-style: none; }
+/* Dealt like cards on a table: each sits at its own height. */
+.apps li:nth-child(2) { margin-top: var(--s-14); }
+.apps li:nth-child(3) { margin-top: var(--s-6); }
 /* The tilt is desktop only, and off for reduced motion. */
 @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
-  .apps li:first-child { --tilt: -3deg; }
-  .apps li:last-child { --tilt: 2deg; }
+  .apps li:nth-child(1) { --tilt: -3deg; }
+  .apps li:nth-child(2) { --tilt: 2deg; }
+  .apps li:nth-child(3) { --tilt: -2deg; }
 }
 .card {
   display: flex; flex-direction: column; gap: var(--s-5); padding: var(--s-3) var(--s-3) var(--s-6); border-radius: var(--r-lg);
@@ -46,14 +49,15 @@ h1 span { display: block; }
 }
 .card:hover, .card:focus-visible { transform: translateY(-4px); }
 .card:active { transform: scale(.99); }
-.art { display: grid; place-items: center; height: 288px; border-radius: var(--r-md); background: var(--accent-tint); }
+.art { display: grid; place-items: center; height: 248px; border-radius: var(--r-md); background: var(--accent-tint); }
+.art oss-decay { zoom: .85; }
 .text { display: grid; gap: var(--s-1); padding: 0 var(--s-3); }
 .eyebrow { font: var(--t-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-.name { margin-top: var(--s-1); font: 600 28px/34px var(--font-display); letter-spacing: -0.01em; }
+.name { margin-top: var(--s-1); font: 600 24px/30px var(--font-display); letter-spacing: -0.01em; }
 .blurb { color: var(--text-2); }
 .go { display: inline-flex; align-items: center; gap: var(--s-1); margin-top: var(--s-3); font: var(--t-label); font-weight: 600; color: var(--accent-ink); }
 
-/* Phone: headline, the two cards stacked, and the pill waiting at the bottom of the screen. */
+/* Phone: headline, the three cards stacked, and the pill waiting at the bottom of the screen. */
 @media (max-width: 899px) {
   .top, .launcher { padding-inline: var(--s-5); }
   .top { height: 56px; }
@@ -62,17 +66,19 @@ h1 span { display: block; }
     grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "apps" "cta"; grid-template-rows: auto auto 1fr;
     align-content: stretch; min-height: calc(100dvh - 56px); padding-block: var(--s-4) 0;
   }
-  h1 { font-size: 42px; line-height: 46px; }
+  h1 { font-size: 40px; line-height: 44px; }
   .lede { margin-top: var(--s-3); font: var(--t-body); }
-  .apps { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); margin-top: var(--s-8); }
-  .apps li:last-child { margin-top: 0; }
+  .apps { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); margin-top: var(--s-5); }
+  .apps li:nth-child(n) { margin-top: 0; }
   .card { flex-direction: row; align-items: stretch; gap: var(--s-4); padding: var(--s-3); }
-  .art { flex: none; width: 132px; height: auto; min-height: 168px; }
-  .art oss-decay { zoom: .6; }
+  .art { flex: none; width: 104px; height: auto; min-height: 112px; }
+  .art oss-decay { zoom: .46; }
   .text { align-content: center; padding: var(--s-1) 0; }
-  .name { font-size: 24px; line-height: 28px; }
-  .go { margin-top: var(--s-2); }
-  .cta { align-self: end; margin: var(--s-6) 0 0; padding: 0 0 calc(var(--s-4) + env(safe-area-inset-bottom)); }
+  .name { font-size: 22px; line-height: 26px; }
+  .blurb { font: var(--t-label); }
+  /* The whole card is the link; on a phone the arrow line would only make three cards too tall for one screen. */
+  .go { display: none; }
+  .cta { align-self: end; margin: var(--s-4) 0 0; padding: 0 0 calc(var(--s-4) + env(safe-area-inset-bottom)); }
   .pill { width: 100%; min-height: 56px; font-size: 16px; box-shadow: var(--shadow-3); }
 }
 

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cryptTheme } from '../../../packages/ossuary-core/src/ui/crypt.ts';
 import pantry from '../../pantry-reaper/bone.json';
+import lich from '../../library-lich/bone.json';
 import wraith from '../../warranty-wraith/bone.json';
 import { REMIX_URL, REPO_URL, cards } from './cards';
 import { renderLauncher } from './page';
@@ -18,10 +19,10 @@ beforeEach(() => {
 });
 
 describe('launcher page', () => {
-  it('has one headline, one supporting line, two app cards and one primary pill', () => {
+  it('has one headline, one supporting line, three app cards and one primary pill', () => {
     expect(all('h1').map((h) => h.textContent)).toEqual(['Everything expires. Know when.']);
     expect(all('.lede').map((p) => p.textContent)).toEqual([expect.stringMatching(/bone spec/)]);
-    expect(all('a.card')).toHaveLength(2);
+    expect(all('a.card')).toHaveLength(3);
     expect(all('a.pill')).toHaveLength(1);
   });
 
@@ -29,10 +30,15 @@ describe('launcher page', () => {
     expect(all('a.card').map((a) => [a.getAttribute('href'), nameOf(a)])).toEqual([
       ['./pantry-reaper/', pantry.name],
       ['./warranty-wraith/', wraith.name],
+      ['./library-lich/', lich.name],
     ]);
     for (const a of all('a.card')) {
       expect(document.getElementById(a.getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent).toMatch(/^Know when /);
     }
+  });
+
+  it('heads each card with its public data, or with the tool that made it when it has none', () => {
+    expect(all('a.card .eyebrow').map((e) => e.textContent)).toEqual([pantry.sources[0]?.name, wraith.sources[0]?.name, 'Made by bone-forge']);
   });
 
   it('links the pill to the remix guide in the repo, in a new tab', () => {
@@ -48,22 +54,26 @@ describe('launcher page', () => {
     for (const [folder, spec, face] of [
       ['pantry-reaper', pantry, 'Fraunces'],
       ['warranty-wraith', wraith, 'Space Grotesk'],
+      // No display face in its spec: the card keeps the launcher's own Inter.
+      ['library-lich', lich, ''],
     ] as const) {
       const a = card(folder);
       expect(a?.style.getPropertyValue('--light-accent')).toBe(spec.theme.accent);
       expect(a?.style.getPropertyValue('--light-accent-ink')).toBe(spec.theme.accentInk);
       expect(a?.style.getPropertyValue('--light-accent-tint')).toBe(spec.theme.accentTint);
       expect(a?.style.getPropertyValue('--crypt-accent')).toBe(cryptTheme(spec.theme).accent);
-      expect(a?.style.getPropertyValue('--font-display')).toContain(face);
+      if (face) expect(a?.style.getPropertyValue('--font-display')).toContain(face);
+      else expect(a?.style.getPropertyValue('--font-display')).toBe('');
       expect(a?.dataset.motif).toBe(spec.theme.motif);
     }
   });
 
-  it('draws the candle and the ghost live at xl, hidden from assistive technology', () => {
+  it('draws the candle, the ghost and the hourglass live at xl, hidden from assistive technology', () => {
     const decays = all('a.card oss-decay');
     expect(decays.map((d) => [d.getAttribute('motif'), d.getAttribute('size'), d.getAttribute('aria-hidden')])).toEqual([
       ['candle', 'xl', 'true'],
       ['ghost', 'xl', 'true'],
+      ['hourglass', 'xl', 'true'],
     ]);
     expect(decays.every((d) => d.shadowRoot?.querySelector('svg.motif'))).toBe(true);
   });

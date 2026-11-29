@@ -9,6 +9,6 @@
     "rootDir": "..",
     "outDir": "node_modules/.tmp/tsc"
   },
-  "include": ["src", "e2e", "../pantry-reaper/bone.json", "../warranty-wraith/bone.json"],
+  "include": ["src", "e2e", "../pantry-reaper/bone.json", "../warranty-wraith/bone.json", "../library-lich/bone.json"],
   "references": [{ "path": "../../packages/ossuary-core" }]
 }

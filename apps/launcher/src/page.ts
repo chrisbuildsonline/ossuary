@@ -1,4 +1,4 @@
-// The launcher: one headline, one line, the two apps as cards in their own themes, and one pill to the remix guide.
+// The launcher: one headline, one line, the three apps as cards in their own themes, and one pill to the remix guide.
 import { h, svg } from '../../../packages/ossuary-core/src/ui/elements/base.ts';
 import '../../../packages/ossuary-core/src/ui/elements/oss-decay.ts';
 import '../../../packages/ossuary-core/src/ui/elements/oss-mode-toggle.ts';
@@ -47,7 +47,7 @@ export function renderLauncher(root: ParentNode, cards: readonly CardData[]): vo
       'div',
       { class: 'intro' },
       h('h1', {}, h('span', {}, 'Everything expires.'), ' ', h('span', {}, 'Know when.')),
-      h('p', { class: 'lede' }, 'One JSON bone spec turns any lifespan into a local-first countdown app. These two share every bone.'),
+      h('p', { class: 'lede' }, 'One JSON bone spec turns any lifespan into a local-first countdown app. These three share every bone.'),
     ),
     h('div', { class: 'cta' }, h('a', { class: 'pill', href: REMIX_URL, ...newTab }, 'Make your own', svg(glyph('arrow')))),
     h('ul', { class: 'apps', 'aria-label': 'Apps' }, cards.map(appCard)),

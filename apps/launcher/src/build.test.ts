@@ -36,7 +36,7 @@ describe('bun run build', () => {
 
   it('links every asset of every page and stylesheet relatively, to a file that exists', () => {
     const sources = filesIn(dist).filter((f) => /\.(html|css)$/.test(f));
-    expect(sources).toEqual(expect.arrayContaining(['index.html', 'pantry-reaper/index.html', 'warranty-wraith/index.html']));
+    expect(sources).toEqual(expect.arrayContaining(['index.html', 'pantry-reaper/index.html', 'warranty-wraith/index.html', 'library-lich/index.html']));
     const bad: string[] = [];
     for (const file of sources) {
       for (const url of linksIn(read(file))) {

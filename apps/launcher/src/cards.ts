@@ -1,6 +1,7 @@
-// The two apps on the launcher, read from their bone specs at build time. The launcher imports no app code.
+// The three apps on the launcher, read from their bone specs at build time. The launcher imports no app code.
 import type { Theme } from '../../../packages/ossuary-core/src/schema/index.ts';
 import type { Motif } from '../../../packages/ossuary-core/src/ui/motifs/index.ts';
+import lich from '../../library-lich/bone.json';
 import pantry from '../../pantry-reaper/bone.json';
 import wraith from '../../warranty-wraith/bone.json';
 
@@ -13,7 +14,7 @@ export interface CardData {
   href: string;
   name: string;
   blurb: string;
-  /** The public data the app is built on, as an eyebrow. */
+  /** The public data the app is built on, as an eyebrow; for an app with none, how it was made. */
   source: string;
   theme: Theme;
   motif: Motif;
@@ -25,13 +26,15 @@ interface SpecJson {
   sources?: { name: string }[];
 }
 
-function card(folder: string, spec: SpecJson, blurb: string): CardData {
+function card(folder: string, spec: SpecJson, blurb: string, madeBy = ''): CardData {
   // hook:spec validates every bone.json against the schema, so the JSON theme is a Theme.
   const theme = spec.theme as Theme;
-  return { folder, href: `./${folder}/`, name: spec.name, blurb, source: spec.sources?.[0]?.name ?? '', theme, motif: theme.motif ?? 'hourglass' };
+  return { folder, href: `./${folder}/`, name: spec.name, blurb, source: spec.sources?.[0]?.name ?? madeBy, theme, motif: theme.motif ?? 'hourglass' };
 }
 
 export const cards: readonly CardData[] = [
   card('pantry-reaper', pantry, 'Know when the food in your kitchen dies.'),
   card('warranty-wraith', wraith, 'Know when a return window or warranty runs out.'),
+  // No public dataset for loans: this one is the bone spec alone, scaffolded by the MCP tool.
+  card('library-lich', lich, 'Know when a borrowed book is due back.', 'Made by bone-forge'),
 ];
