@@ -386,7 +386,10 @@ o  Clamp: max 90 days                      no change
 - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Expires Sat 21 Jan 2027                 = 67 days
 ```
-Each line is a 10px dot on a 2px `--line` vertical rail with the rule text in `--t-body`. The delta is
+A lookup rule (Pantry's storage table) sets the date from the start day, so the lines before it have no effect: the
+trace starts from the last lookup as the base ("Base: Storage is Freezer (USDA FoodKeeper) · 270 days"). Its days then
+equal the total, and moving between two options jumps the date by the difference of their two bases, the number the
+toast shows. Each line is a 10px dot on a 2px `--line` vertical rail with the rule text in `--t-body`. The delta is
 right-aligned, tabular and `--text-2` (`--accent-ink` when it changed the outcome). A dashed divider precedes a
 total in `--t-heading`. Desktop: a persistent card in the detail's right column. Phone: a bottom drawer opened
 by a "Why this date?" link. Lines fade/slide in 8px with a 40ms stagger over 200ms (none under reduced motion).
@@ -396,14 +399,22 @@ The markup is an `<ol>`.
 `--t-body --text-2` line (optional), one primary pill ("Add your first item") and an optional link ("or
 import a list").
 
+**Pantry add sheet `<pr-add-food>`.** "Add food" (the pill and the empty state) opens a side sheet (bottom sheet on a
+phone) titled "Add food" with the food search inside, focused, as a 52px sunken field. Before a word is typed it lists
+eight common foods under a "Common foods" eyebrow, each with its FoodKeeper times, so the first tap can add one. Picking a
+food closes it and opens the item sheet prefilled. The search on home stays as the fast path.
+
 **Import dialog `<oss-import>`.** Desktop: centred, 720px wide, `--r-xl`, `--shadow-3`. Phone: full screen in
 3 steps (Source → Map → Confirm) with a step caption "2 of 3".
 1. Source: a segmented control (Paste CSV · Upload file · Restore backup). Paste is a 200px monospace-free
    textarea. Upload is a dashed 2px `--line-strong` drop zone, `--r-lg`, 160px tall, with an upload glyph and
    "Drop a .csv or .json".
-2. Map: for each CSV column, a row "column name → [spec field select]", with confidence auto-matched by
-   header name. The preview shows the first 5 rows as `row` items with computed countdowns. Invalid rows show
-   an urgent pill + reason ("No date").
+2. Map: for each CSV column, a row "column name → [spec field select]", auto-matched by field key or label, then by
+   common spreadsheet names ("Item", "Date", "Expires" go to the title field, the start day and an end-date field). An
+   app may resolve each row (Pantry finds the FoodKeeper food and its first storage from the name, so "name,date" imports)
+   and count the preview with that row's own spec. On a phone the field select gets the wider column. The preview
+   shows the first 5 rows as `row` items with computed countdowns. A skipped row shows an urgent "Skipped" pill and
+   its reason below as wrapping text ("No date for Opened or bought"). Long source options wrap onto two lines.
 3. Confirm: summary "24 items ready, 2 skipped" and the primary pill "Import 24 items". JSON backup restore
    skips mapping and shows a diff count (new / updated).
 A file or text it cannot read, or a failed import, shows an error `<oss-note>` in the body, outside the steps so a
