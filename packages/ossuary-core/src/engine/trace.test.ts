@@ -27,7 +27,15 @@ describe('traceLines', () => {
     const { lines } = linesOf(widget, { name: 'Widget', place: 'shelf', made: '2026-11-14', opened: 'yes' });
     expect(lines).toStrictEqual([
       { ruleId: 'base', kind: 'base', text: 'Base: Base 14 days (Example reference)', deltaDays: 14, changed: true, sourceId: 'ref1' },
-      { ruleId: 'by_place', kind: 'lookup', text: 'Kept in is Shelf: 1 year (Example reference)', deltaDays: 351, changed: true, sourceId: 'ref1' },
+      {
+        ruleId: 'by_place',
+        kind: 'lookup',
+        text: 'Kept in is Shelf: 1 year (Example reference)',
+        asBase: 'Base: Kept in is Shelf (Example reference)',
+        deltaDays: 351,
+        changed: true,
+        sourceId: 'ref1',
+      },
       { ruleId: 'opened', kind: 'shorten', text: 'Opened shortens by 7 days', deltaDays: -7, changed: true },
       { ruleId: 'limit', kind: 'clamp', text: 'Limit: no change', deltaDays: 0, changed: false },
     ]);
@@ -81,6 +89,17 @@ describe('traceLines', () => {
     expect(linesOf(spec, item({ place: 'a' })).lines[1]?.text).toBe('Place is Shelf A: 5 days');
     expect(linesOf(spec, item({ place: 'b' })).lines[1]?.text).toBe('Place is Shelf B: 2 weeks (default)');
     expect(linesOf(spec, item()).lines[1]?.text).toBe('Place not set: 2 weeks (default)');
+  });
+
+  it('words a lookup as the base it becomes, since a lookup replaces everything before it', () => {
+    const spec = specWith({
+      base: { type: 'duration', amount: 3, unit: 'day' },
+      rules: [{ id: 'where', kind: 'lookup', field: 'place', table: { a: days(5) }, default: weeks(2) }],
+    });
+    expect(linesOf(spec, item({ place: 'a' })).lines[1]?.asBase).toBe('Base: Place is Shelf A');
+    expect(linesOf(spec, item({ place: 'b' })).lines[1]?.asBase).toBe('Base: Place is Shelf B (default)');
+    expect(linesOf(spec, item()).lines[1]?.asBase).toBe('Base: Place not set (default)');
+    expect(linesOf(spec, item()).lines[0]?.asBase).toBeUndefined();
   });
 
   it('quotes free text values in a lookup', () => {

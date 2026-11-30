@@ -157,15 +157,25 @@ function trace(e: Entry, mode: 'card' | 'drawer' = 'card'): OssTrace {
 }
 
 describe('oss-trace', () => {
-  it('lists one line per trace entry with signed deltas and a total', () => {
+  it('lists one line per step that counts, with signed deltas and a total', () => {
     const el = trace(widgets()[0] as Entry);
     expect(qa(el, 'ol')).toHaveLength(1);
     expect(q(el, 'h3')).toBeNull();
     const lines = qa(el, 'ol li');
-    expect(lines.map((l) => l.querySelector('.delta')?.textContent)).toEqual(['14 days', 'no change', 'no change']);
-    expect(lines[0]?.querySelector('.text')?.textContent).toBe('Base: Base 14 days (Example reference)');
+    expect(lines.map((l) => l.querySelector('.delta')?.textContent)).toEqual(['14 days', 'no change']);
+    expect(lines[0]?.querySelector('.text')?.textContent).toBe('Base: Kept in is Cold (Example reference)');
     expect(q(el, '.total')?.textContent).toBe('Expires Wed 18 Nov= 14 days');
     expect(q(el, '.eyebrow')?.textContent).toBe('Why this date');
+  });
+
+  it('starts from the lookup that replaced the base, so its days match the total and a move between options', () => {
+    // Shelf: a 14-day base, then the lookup sets 1 year. The first line is the year, never "+351 days".
+    const el = trace(widgets()[2] as Entry);
+    const lines = qa(el, 'ol li');
+    expect(lines[0]?.querySelector('.text')?.textContent).toBe('Base: Kept in is Shelf (Example reference)');
+    expect(lines[0]?.querySelector('.delta')?.textContent).toBe('365 days');
+    expect(el.shadowRoot?.textContent).not.toContain('+351');
+    expect(q(el, '.total')?.textContent).toContain('= 365 days');
   });
 
   it('heads one list per lifespan in declared order and marks the primary', () => {

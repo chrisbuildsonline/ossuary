@@ -157,13 +157,15 @@ describe('pantry reaper app', () => {
     await vi.waitFor(() => expect(expires()).toBe('2026-12-17'));
     const toast = document.querySelector('oss-toast');
     expect(shadow(toast, '.toast span')?.textContent).toBe('Moved to freezer: +23 days');
-    expect(document.querySelector('oss-trace')?.shadowRoot?.textContent).toContain('Storage is Freezer: 30 days (USDA FoodKeeper)');
+    // One baseline: the trace starts from the freezer's own 30 days, and the toast's +23 is 30 minus the fridge's 7.
+    const baseLine = () => document.querySelector('oss-trace')?.shadowRoot?.querySelector('li')?.textContent;
+    expect(baseLine()).toBe('Base: Storage is Freezer (USDA FoodKeeper)30 days');
     expect(list()?.entries[0]?.values.storage).toBe('freezer');
 
     (shadow(toast, '.toast button') as HTMLElement).click();
     await vi.waitFor(() => expect(expires()).toBe('2026-11-24'));
     expect(list()?.entries[0]?.values).toEqual({ name: 'Yogurt', food_id: yogurt.id, storage: 'fridge', bought: '2026-11-17' });
-    expect(document.querySelector('oss-trace')?.shadowRoot?.textContent).toContain('Storage is Fridge: 7 days (USDA FoodKeeper)');
+    expect(baseLine()).toBe('Base: Storage is Fridge (USDA FoodKeeper)7 days');
   });
 
   it('exports the selected item as a calendar file with the alarms still ahead', async () => {

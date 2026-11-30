@@ -35,7 +35,15 @@ describe('evaluate', () => {
             stage: { id: 'urgent', label: 'Urgent', tone: 'urgent', index: 2 },
             trace: [
               { ruleId: 'base', kind: 'base', text: 'Base: Base 14 days (Example reference)', deltaDays: 14, changed: true, sourceId: 'ref1' },
-              { ruleId: 'by_place', kind: 'lookup', text: 'Kept in is Cold: 14 days (Example reference)', deltaDays: 0, changed: false, sourceId: 'ref1' },
+              {
+                ruleId: 'by_place',
+                kind: 'lookup',
+                text: 'Kept in is Cold: 14 days (Example reference)',
+                asBase: 'Base: Kept in is Cold (Example reference)',
+                deltaDays: 0,
+                changed: false,
+                sourceId: 'ref1',
+              },
               { ruleId: 'opened', kind: 'shorten', text: 'Opened shortens by 7 days', deltaDays: -7, changed: true },
               { ruleId: 'limit', kind: 'clamp', text: 'Limit: no change', deltaDays: 0, changed: false },
             ],

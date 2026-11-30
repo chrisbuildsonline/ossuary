@@ -7,6 +7,19 @@ import { OssElement, define, h, isDesktop, nextId } from './base';
 import { dialogCss, openModal } from './dialog';
 import './oss-button';
 
+/**
+ * The lines a reader needs. A lookup sets the expiry from the start day, so every line before the last lookup has no
+ * effect: that lookup becomes the base, with its days counted from the start. Its days then match the total, and a
+ * move between two options changes the date by the difference of their two bases.
+ */
+export function readableTrace(lines: readonly TraceLine[]): TraceLine[] {
+  const last = lines.map((t) => t.kind).lastIndexOf('lookup');
+  if (last <= 0) return [...lines];
+  const lookup = lines[last] as TraceLine;
+  const fromStart = lines.slice(0, last + 1).reduce((sum, t) => sum + t.deltaDays, 0);
+  return [{ ...lookup, kind: 'base', text: lookup.asBase ?? lookup.text, deltaDays: fromStart, changed: fromStart !== 0 }, ...lines.slice(last + 1)];
+}
+
 const days = (n: number) => `${n} ${Math.abs(n) === 1 ? 'day' : 'days'}`;
 const delta = (t: TraceLine) => (t.kind === 'base' ? days(t.deltaDays) : t.deltaDays === 0 ? 'no change' : `${t.deltaDays > 0 ? '+' : '-'}${days(Math.abs(t.deltaDays))}`);
 
@@ -120,7 +133,7 @@ dialog[open] li:nth-child(2) { animation-delay: 40ms; } dialog[open] li:nth-chil
       h(
         'ol',
         {},
-        l.trace.map((t) =>
+        readableTrace(l.trace).map((t) =>
           h('li', { class: t.changed && t.kind !== 'base' ? 'changed' : null }, h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'text' }, t.text), h('span', { class: 'delta' }, delta(t))),
         ),
       ),
