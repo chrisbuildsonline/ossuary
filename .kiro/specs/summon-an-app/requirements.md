@@ -1,0 +1,209 @@
+# Requirements: summon-an-app
+
+## Introduction
+
+The launcher is the first page a judge opens. This feature lets a visitor raise a new countdown app from it in under a minute: name a thing that expires, set its lifespans, pick a motif and a palette, and watch a bone spec become a running app. The page shows the spec, validates it live with `parseBoneSpec` (the check behind bone-forge's `validate_spec`), runs the core boundary rules in the browser, and then runs the real, unchanged bone-forge template app in a frame. Nothing is uploaded. The same change gives the hourglass motif its own interaction, for Library Lich. The core stays free of domain words. The launcher gains pages and logic, not new dependencies.
+
+## Requirement 1: Entry from the launcher
+
+**User story:** As a judge, I want one obvious way from the gallery to making my own app.
+
+### Acceptance criteria
+
+1.1 THE SYSTEM SHALL label the launcher's one primary pill "Raise a new app" and link it to `summon.html`, in the same tab.
+
+1.2 THE SYSTEM SHALL keep the link to the remix guide as a quiet link ("How remixing works") that opens in a new tab, and SHALL NOT show a second primary pill on the launcher.
+
+1.3 THE SYSTEM SHALL keep the three app cards and the page headline as they are.
+
+## Requirement 2: The summon form
+
+**User story:** As a visitor, I want to describe my thing in plain words and get an app without writing JSON.
+
+### Acceptance criteria
+
+2.1 THE SYSTEM SHALL ask for the name of a thing that expires, in a text field with a visible label.
+
+2.2 THE SYSTEM SHALL offer preset chips: Passport, Gym pass, Sourdough starter and Car inspection. WHEN a chip is activated, THE SYSTEM SHALL fill the name and the lifespans from the preset and leave the motif and palette as chosen.
+
+2.3 THE SYSTEM SHALL let the visitor set 1 to 4 lifespans, each with a label, an amount (a whole number from 1 to 999) and a unit (days, weeks, months or years). It SHALL offer "Add a lifespan" up to 4 and a remove control down to 1.
+
+2.4 THE SYSTEM SHALL let the visitor pick one motif (candle, ghost or hourglass) and one of four palettes, each shown as a swatch with a visible name. Each palette SHALL be the theme of an existing app or of the launcher, so every palette is known to pass the contrast check in both modes.
+
+2.5 THE SYSTEM SHALL start with a valid default (a preset, a motif and a palette selected), so "Raise it" is enabled on first load.
+
+2.6 IF the name is empty, or a lifespan has no label, or an amount is outside 1 to 999, THEN THE SYSTEM SHALL show the reason next to the field with `aria-describedby`, and SHALL disable "Raise it".
+
+2.7 THE SYSTEM SHALL have exactly one primary pill on the page, "Raise it".
+
+## Requirement 3: The spec builder
+
+**User story:** As a developer, I want one pure function from form input to bone spec, so the page and the tests agree.
+
+### Acceptance criteria
+
+3.1 THE SYSTEM SHALL provide `buildSpec(input)` in the launcher. It SHALL be pure and deterministic, use no `Date`, DOM or storage, and return `{ spec, issues }`.
+
+3.2 THE SYSTEM SHALL set the spec `id` to a slug of the name (lower case, a to z, digits and `-`, starting with a letter, at most 40 characters). IF the name has no usable letters or digits, THEN THE SYSTEM SHALL use `thing`.
+
+3.3 THE SYSTEM SHALL reject an id equal to the folder of a built-in app, or to the launcher's own storage names, with an issue that asks for a different name. It SHALL do this so a summoned app never shares a database with Pantry Reaper, Warranty Wraith or Library Lich.
+
+3.4 THE SYSTEM SHALL build an entity with a required `name` text field, labelled with the name as typed, as `titleField`, and one required date field per lifespan, labelled "Started on" for one lifespan and "<label> started on" for more.
+
+3.5 THE SYSTEM SHALL build one lifespan per input lifespan, with a `duration` base of the given amount and unit (`day`, `week`, `month` or `year`), its `startField`, a slug id unique within the spec, and no rules.
+
+3.6 THE SYSTEM SHALL scale the stages to the duration in days (a week is 7, a month 30, a year 365): the first stage has no threshold, `soon` enters at the larger of 1 and 25% of the duration rounded up, `urgent` at the larger of 1 and 7% rounded up, and the last stage is `dead` with no threshold. THE SYSTEM SHALL drop a middle stage whose threshold is not strictly below the one before it, so every lifespan has at least two stages and thresholds always fall.
+
+3.7 THE SYSTEM SHALL write the theme from the chosen palette (accent, accent ink, accent tint, canvas, display font) and the chosen motif, and the copy (empty-state text and the add button label) from the name.
+
+3.8 THE SYSTEM SHALL return the same spec for the same input, and SHALL validate its output with `parseBoneSpec`, returning every problem as `path: message` in `issues`.
+
+3.9 IF the input has 0 or more than 4 lifespans, a blank label, a non-integer amount or an unknown unit, motif or palette, THEN THE SYSTEM SHALL return an issue for each and no spec.
+
+## Requirement 4: Live JSON and validation
+
+**User story:** As a visitor, I want to see the spec my choices make, and know it is valid.
+
+### Acceptance criteria
+
+4.1 WHEN any input changes, THE SYSTEM SHALL rebuild the spec and show it as formatted JSON, without a page reload.
+
+4.2 THE SYSTEM SHALL validate the spec with `parseBoneSpec` on every change and show "Valid bone spec" with a glyph, or each issue as `path: message`, in a region with `role="status"`.
+
+4.3 THE SYSTEM SHALL show the JSON as selectable text in a labelled region that can be scrolled with the keyboard.
+
+4.4 THE SYSTEM SHALL offer "Download bone.json", which saves the spec as `bone.json` and works with `bun run bone-forge`.
+
+## Requirement 5: The ritual
+
+**User story:** As a judge, I want the moment the app appears to be memorable and to explain itself.
+
+### Acceptance criteria
+
+5.1 WHEN "Raise it" is pressed with a valid spec, THE SYSTEM SHALL play the ritual: bones fly out of the JSON and snap into an app frame made of a top bar, a headline, cards and a pill.
+
+5.2 AFTER the frame is built, THE SYSTEM SHALL tick three checks in order: "The spec is valid", "The core boundary holds" and "The engine counted a first item". Each SHALL show a glyph and its words, and SHALL tick only after its check has passed.
+
+5.3 IF a check fails, THEN THE SYSTEM SHALL stop the ritual at that check, mark it failed with the reason in words and a glyph, keep the form editable and not start the app.
+
+5.4 THE SYSTEM SHALL finish the ritual in no more than 4 seconds, and SHALL keep the form and the JSON visible or reachable during it.
+
+5.5 WHERE `prefers-reduced-motion: reduce` is set, THE SYSTEM SHALL show the finished frame and the three checks at once, with no movement.
+
+5.6 THE SYSTEM SHALL carry every meaning in words, so the ritual is understood with no animation and by a screen reader. The bones are decorative (`aria-hidden`). The three checks SHALL be a list with `role="status"`.
+
+## Requirement 6: The checks
+
+**User story:** As a judge, I want the checks to be real, not painted.
+
+### Acceptance criteria
+
+6.1 THE SYSTEM SHALL run the check "The spec is valid" with `parseBoneSpec`, the same function bone-forge's `validate_spec` uses.
+
+6.2 THE SYSTEM SHALL move the boundary rules of `scripts/check-boundary.ts` into a pure function, `checkBoundaryFiles(files, words)`, that takes a map of relative path to source text and the word list and returns the same problem strings as today. It SHALL use no `node:` module, no `Date` and no DOM.
+
+6.3 THE SYSTEM SHALL make `scripts/check-boundary.ts` read the core files from disk and call `checkBoundaryFiles`, with the same output, exit code and message as before. `checkBoundary(coreDir)` SHALL keep its signature.
+
+6.4 THE SYSTEM SHALL run "The core boundary holds" in the browser: it SHALL call `checkBoundaryFiles` over the sources of `packages/ossuary-core` bundled into the launcher at build time (as raw text) and over the domain word list. It SHALL tick only when the result is empty and show the number of core files it checked.
+
+6.5 THE SYSTEM SHALL also count the core files that mention the new app's own words (the words of its name and lifespan labels, 3 letters or more, case-insensitive) and show "N core files mention <words>". The count SHALL be reported, not a failure, and SHALL be 0 for every preset.
+
+6.6 THE SYSTEM SHALL run "The engine counted a first item" with `evaluate` on an item started today, built from the spec, and show the first lifespan as its label and days left (for example "Passport: 3652 days left"). IF `evaluate` returns an error, THEN the check SHALL fail with that error.
+
+6.7 THE SYSTEM SHALL bundle the core sources as text only for these checks, and SHALL NOT upload, fetch or send them anywhere.
+
+## Requirement 7: The real app runs in the frame
+
+**User story:** As a visitor, I want to use the app I just made, not a mock.
+
+### Acceptance criteria
+
+7.1 WHEN the ritual ends, THE SYSTEM SHALL save the spec in `localStorage` under `ossuary:summoned:<id>` and load `summoned.html?app=<id>` in an iframe inside the frame, with a title that names the app.
+
+7.2 THE SYSTEM SHALL build `summoned.html` from the unchanged bone-forge template app: its `mountApp` receives the spec read from `localStorage`. The frame SHALL show the same screens as a scaffolded app: empty state, add sheet, list, detail with the trace, Add to calendar, import, backup and undo.
+
+7.3 THE SYSTEM SHALL validate the stored spec with `parseBoneSpec` before mounting. IF it is missing or invalid, THEN `summoned.html` SHALL show an error note ("This app could not be found on this device") with a link to `summon.html`, and SHALL NOT mount.
+
+7.4 THE SYSTEM SHALL store the items of a summoned app in IndexedDB on this device, keyed by the spec id, and SHALL make no network request from the page or its worker, after load.
+
+7.5 THE SYSTEM SHALL work offline after the first visit, with a service worker registered by `summoned.html`. The worker SHALL be scoped to `summoned.html` only, so the launcher and `summon.html` stay without a worker.
+
+7.6 THE SYSTEM SHALL offer "Open in its own tab", a link to `summoned.html?app=<id>` that opens in a new tab and shows the same app and the same items.
+
+7.7 THE SYSTEM SHALL keep "Download bone.json" next to the frame, with a line that names the command: `bun run bone-forge`.
+
+7.8 THE SYSTEM SHALL keep a second summon from losing the first: each id has its own spec and its own items. Raising the same name again SHALL reuse the id and replace only the stored spec, after saying so in the checks list ("Replaced the app saved under this name").
+
+## Requirement 8: The template takes a spec
+
+**User story:** As a developer, I want the template app to run any valid spec, so the same code serves a scaffolded app and a summoned one.
+
+### Acceptance criteria
+
+8.1 THE SYSTEM SHALL add an optional `spec` to the template's `AppDeps`. WHEN absent, `mountApp` SHALL use `bone.json` exactly as today.
+
+8.2 THE SYSTEM SHALL read the spec from `deps` in every function of `app.ts`, with no module-level state that depends on `bone.json` (the lifespan labels and the new-item prefill included), so two mounts with different specs do not share anything.
+
+8.3 THE SYSTEM SHALL leave the template's `main.ts`, `spec.ts` and `bone.json` unchanged, and SHALL keep every word in `app.ts` free of domain words.
+
+8.4 THE SYSTEM SHALL keep `apps/library-lich/src/app.ts` identical to the template's, as it was scaffolded from it, and SHALL keep the other files of that app as they are.
+
+## Requirement 9: Layout, accessibility and motion
+
+**User story:** As a visitor on any device, I want the page to be clear and usable.
+
+### Acceptance criteria
+
+9.1 THE SYSTEM SHALL follow `design/DESIGN.md` on `summon.html` and `summoned.html`: the crypt by default, the mode toggle, tokens only, one primary pill, status as a word and a glyph, targets of at least 44x44 px, a visible focus ring.
+
+9.2 THE SYSTEM SHALL show the form, the JSON and the frame side by side at 900 px and wider, and in one column at 390 px with no horizontal scroll, in the order form, ritual and frame, then JSON.
+
+9.3 THE SYSTEM SHALL pass axe with no violation at 1440 px and 390 px, in the crypt and in light, in the form state, mid-ritual (reduced motion) and with the app running.
+
+9.4 THE SYSTEM SHALL let the whole flow be done with the keyboard, and move focus to the frame's heading when the app starts.
+
+9.5 WHERE `prefers-reduced-motion: reduce` is set, THE SYSTEM SHALL animate nothing on either page.
+
+9.6 THE SYSTEM SHALL use the core's own wording rules: no domain words in core, plain words in the launcher, and no bats, skulls or other props.
+
+## Requirement 10: The hourglass interaction
+
+**User story:** As a Library Lich user, I want the hourglass to feel like sand.
+
+### Acceptance criteria
+
+10.1 WHILE an hourglass `oss-decay` is hovered or `idle` (the detail screen), THE SYSTEM SHALL show grains falling through the neck, in a loop.
+
+10.2 ON the first render of a list with items, THE SYSTEM SHALL drain the sand of each hourglass from full to its fraction, with the same timing and stagger as the candle burn-down.
+
+10.3 WHEN the glass is pressed (pointer or touch), THE SYSTEM SHALL turn it over (180 degrees) and replay the drain from full, once per press. The press SHALL NOT change any number, stage or stored data.
+
+10.4 THE SYSTEM SHALL keep the glass `aria-hidden`, out of the tab order and without a role. Its meaning stays in the number, unit and stage pill, so nothing depends on the pointer.
+
+10.5 WHERE `prefers-reduced-motion: reduce` is set, THE SYSTEM SHALL draw the hourglass still at its fraction: no falling grains, no drain, no turn.
+
+10.6 THE SYSTEM SHALL implement this in `ossuary-core` with tokens only and no domain words, and leave the candle and ghost motifs unchanged.
+
+10.7 THE SYSTEM SHALL keep the `dead` hourglass on its side and the sand of a dead glass unmoving.
+
+## Requirement 11: Tests and gate
+
+**User story:** As a judge, I want each behaviour covered by a test that failed first.
+
+### Acceptance criteria
+
+11.1 THE SYSTEM SHALL have unit tests, written first, for the spec builder: every preset builds a valid spec, the id slug rules and reserved ids, 1 to 4 lifespans, units, stage scaling with falling thresholds, determinism, and an issue for each kind of bad input.
+
+11.2 THE SYSTEM SHALL have unit tests, written first, for `checkBoundaryFiles` (clean files, an app import, `Date` and a DOM name in a pure layer, a domain word, a file with the word in a comment) and for `scripts/check-boundary.ts` giving the same results as before on the real core.
+
+11.3 THE SYSTEM SHALL have unit tests, written first, for the template app with a passed spec: it mounts with a spec that is not `bone.json`, uses its name, labels and add label, adds an item, and keeps two mounts apart. They SHALL also test that an absent spec still uses `bone.json`.
+
+11.4 THE SYSTEM SHALL have unit tests for the hourglass: falling grains on hover and idle, the first-load drain, the turn on press, and the still end state under reduced motion.
+
+11.5 THE SYSTEM SHALL have Playwright e2e tests in `apps/launcher/e2e` that open the launcher, follow "Raise a new app", summon an app from a preset, see the three checks tick, add an item inside the frame, reload and still see it, open it in its own tab, and reload it offline. They SHALL save screenshots at 1440 px and 390 px to `docs/screenshots`.
+
+11.6 THE SYSTEM SHALL have a Playwright test that makes the same flow under `prefers-reduced-motion`, and a network guard that fails if any request leaves the machine.
+
+11.7 THE SYSTEM SHALL update the launcher tests and the build test for the new pages, the new pill and the summoned worker, and keep the check that no worker sits at the root of `dist/`.
+
+11.8 THE SYSTEM SHALL pass `bun run test`, `bun run typecheck`, `bun run e2e`, `bun run hook:boundary` and `bun run hook:spec` before the spec is closed.
