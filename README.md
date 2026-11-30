@@ -90,7 +90,7 @@ bun run playwright:install     # once, for the e2e tests: Chromium for Playwrigh
 
 | Command | What it does |
 |---|---|
-| `bun run dev` / `bun run dev:pantry` | Pantry Reaper on http://localhost:5173 |
+| `bun run dev` / `bun run dev:pantry` | Pantry Reaper on http://localhost:5176 |
 | `bun run dev:wraith` | Warranty Wraith on http://localhost:5174 |
 | `bun run dev:library-lich` | Library Lich on http://localhost:5175 |
 | `bun run dev:gallery` | Core component gallery on http://localhost:5180 |

@@ -17,7 +17,7 @@
     "shots:forge": "playwright test -c tools/bone-forge/scripts/shots.config.ts",
     "e2e": "playwright test",
     "dev": "bun run dev:pantry",
-    "dev:pantry": "vite apps/pantry-reaper --port 5173 --strictPort",
+    "dev:pantry": "vite apps/pantry-reaper --port 5176 --strictPort",
     "data:pantry": "bun apps/pantry-reaper/scripts/build-foods.ts",
     "build:pantry": "vite build apps/pantry-reaper",
     "preview:pantry": "vite preview apps/pantry-reaper --port 4173 --strictPort",

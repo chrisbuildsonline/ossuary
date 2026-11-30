@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const apps = [
-  { name: 'pantry-reaper', script: 'dev:pantry', port: 5173 },
+  { name: 'pantry-reaper', script: 'dev:pantry', port: 5176 },
   { name: 'warranty-wraith', script: 'dev:wraith', port: 5174 },
   { name: 'library-lich', script: 'dev:library-lich', port: 5175 },
 ];
@@ -17,7 +17,7 @@ const launcher = { testDir: 'apps/launcher/e2e', script: 'bun run build && bun r
 // storage state (the crypt specs do).
 const visited = {
   cookies: [],
-  origins: [5173, 5174, 5175, 4173, 4174, 4175, 4180, 5180].map((port) => ({
+  origins: [5176, 5174, 5175, 4173, 4174, 4175, 4180, 5180].map((port) => ({
     origin: `http://localhost:${port}`,
     localStorage: ['pantry-reaper', 'warranty-wraith', 'library-lich'].map((id) => ({ name: `ossuary:${id}:visited`, value: '1' })),
   })),

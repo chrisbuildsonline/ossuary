@@ -67,7 +67,7 @@ describe('pantry-reaper boundaries', () => {
   it('is run from the root scripts', () => {
     const scripts = readJson(join(repo, 'package.json')).scripts ?? {};
     expect(scripts).toMatchObject({
-      'dev:pantry': 'vite apps/pantry-reaper --port 5173 --strictPort',
+      'dev:pantry': 'vite apps/pantry-reaper --port 5176 --strictPort',
       'data:pantry': 'bun apps/pantry-reaper/scripts/build-foods.ts',
       'build:pantry': 'vite build apps/pantry-reaper',
       'preview:pantry': 'vite preview apps/pantry-reaper --port 4173 --strictPort',

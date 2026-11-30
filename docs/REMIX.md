@@ -193,7 +193,7 @@ In the root `tsconfig.json`, add to `references`:
 { "path": "apps/library-lich" },
 ```
 
-In the root `package.json`, add to `scripts`. Ports 5173, 5174 and 5180 are taken (and 5175, by Library Lich itself,
+In the root `package.json`, add to `scripts`. Ports 5176, 5174 and 5180 are taken (and 5175, by Library Lich itself,
 in this repo):
 
 ```json
