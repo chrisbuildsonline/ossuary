@@ -72,6 +72,8 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
 @media (min-width: 900px) { .back { display: none; } }
 @media (max-width: 899px) {
   .steps { display: block; }
+  /* The field name gets the room: a column header is short, "Opened or bought" is not. */
+  .map label { grid-template-columns: minmax(0, .8fr) auto minmax(0, 2fr); gap: var(--s-2); }
   section[data-step]:not([data-step="current"]) { display: none; }
 }
 `;

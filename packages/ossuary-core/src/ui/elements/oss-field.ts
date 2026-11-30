@@ -37,11 +37,13 @@ select { padding-right: 40px; cursor: pointer; }
 .seg { display: flex; gap: 4px; padding: 4px; min-height: 52px; border-radius: var(--r-pill); background: var(--track); }
 .seg button {
   flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-pill); background: none;
-  font: var(--t-label); color: var(--text-2); cursor: pointer; white-space: nowrap;
+  font: var(--t-label); line-height: 1.2; color: var(--text-2); cursor: pointer; text-wrap: balance;
   transition: background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
 }
 .seg button[aria-checked="true"] { background: var(--surface); color: var(--accent-ink); font-weight: 600; box-shadow: var(--shadow-1), inset 0 0 0 1.5px var(--accent); }
 .seg button:focus-visible { outline: var(--focus); outline-offset: 2px; }
+/* A long option ("Restore backup") wraps onto two lines on a phone instead of being cut off. */
+@media (max-width: 899px) { .seg button { padding: var(--s-1) var(--s-2); } }
 `;
 
 export class OssField extends OssElement {
