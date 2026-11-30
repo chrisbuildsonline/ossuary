@@ -1,0 +1,43 @@
+I'll start with the reference spec, the steering files and the code you named.
+[tool] Finding .kiro/specs/remove-friction/* in ossuary
+[tool] Reading listing launcher, app.ts:1, check-boundary.ts:1, DESIGN.md:1
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading requirements.md:1, design.md:1, tasks.md:1, index.html:1, page.ts:1, cards.ts:1, main.ts:1, build.test.ts:1
+[tool] Finding tools/bone-forge/template/**/* in ossuary
+[tool] Finding scripts/* in ossuary
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading spec.ts:1, main.ts:1, domain-words.ts:1, build-dist.ts:1, check-boundary.test.ts:1-40
+[tool] Finding {packages/ossuary-core/src/ui/motifs/*,vite.config.*,apps... in ossuary
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'unit|enterAtDays|motif|display' in schema
+[tool] Searching for 'library-lich|template' in src
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for ''day'|"day"|unit|enterAtDays' in schema
+[tool] Searching for 'it\(|describe\(' in template.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating requirements.md
+[tool] Creating design.md
+[tool] Creating tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+I created `.kiro/specs/summon-an-app/` with `requirements.md`, `design.md` and `tasks.md`, in the style of `remove-friction`. I touched no other files. Nothing has been run, since these are spec files only.
+
+The spec has 11 requirements, written in the same EARS style, with a design section and ten test-first tasks that cite requirement numbers.
+
+I made decisions the spec doesn't spell out, so check these:
+
+- **Offline worker:** `build.test.ts` forbids any service worker at the root of `dist/`. The design registers `summoned-sw.js` with scope `./summoned.html`, so it controls only that page and the iframe. Task 8.1 first checks whether the existing PWA plugin can write that file and scope.
+- **Shared boundary function:** `check-boundary.ts` imports `node:fs`, so the browser can't use it. The design adds `scripts/boundary-rules.ts` with `checkBoundaryFiles(files, words)`, which takes a map of path to text. The script and the browser page both call it. The core sources go into the `summon.html` bundle as raw text through `import.meta.glob(?raw)`.
+- **Reserved ids:** an id that matches a built-in app, such as `pantry-reaper`, is an issue. Otherwise a summoned app would share an IndexedDB database with the real app on the same origin.
+- **Library Lich copy:** changing the template's `app.ts` means copying it to `apps/library-lich/src/app.ts` again, so it stays identical to the template. Task 4.2 covers that.
+- **Hourglass press:** it works by pointer or touch only. The glass stays decorative, with no tab stop and no role.
+- **Mention count:** the count of core files that mention the new app's words is reported but never fails the check. It should be 0 for every preset.
+- **Stage thresholds:** the design sets `soon` at 25% of the duration and `urgent` at 7%, each at least 1 day and strictly falling. I picked these numbers, so change them if you want different ones.
+- **Tasks that go beyond the feature:** task 10.1 adds a README paragraph and a line in `docs/REMIX.md`. Task 5.2 adds hourglass cases to Library Lich's e2e and the gallery. Drop either if you want the scope tighter.
