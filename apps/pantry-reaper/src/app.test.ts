@@ -112,7 +112,7 @@ describe('pantry reaper app', () => {
     // Before a word is typed, the sheet offers common foods, so the first tap can already add something.
     const common = Array.from(search?.shadowRoot?.querySelectorAll('[role="option"] .name') ?? []).map((n) => n.textContent);
     expect(common.length).toBeGreaterThanOrEqual(4);
-    expect(common).toContain('Milk');
+    expect(common).toContain('Eggs');
 
     input.value = 'spinach';
     input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -122,6 +122,28 @@ describe('pantry reaper app', () => {
     const fields = Array.from(sheet?.shadowRoot?.querySelectorAll('oss-field') ?? []) as OssField[];
     expect(fields[0]?.value).toBe(searchFoods(foods, 'spinach')[0]?.name);
     expect((shadow(sheet, 'dialog') as HTMLDialogElement).open).toBe(true);
+  });
+
+  it('imports a minimal name,date CSV, matching each food and counting the preview with its own shelf life', async () => {
+    app = await mountApp(document.body, deps());
+    document.querySelector('oss-shell')?.dispatchEvent(new CustomEvent('oss-import-open', { bubbles: true }));
+    const importer = document.querySelector('oss-import');
+    const area = shadow(importer, 'textarea') as HTMLTextAreaElement;
+    area.value = 'item,date\nYogurt,2026-11-15\nBananas,2026-11-16\nUnicorn steak,2026-11-16\n';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(Array.from(importer?.shadowRoot?.querySelectorAll('.map select') ?? []).map((s) => (s as HTMLSelectElement).value)).toEqual(['name', 'bought']);
+    expect(shadow(importer, '.summary')?.textContent).toBe('2 items ready, 1 skipped');
+    expect(shadow(importer, '.skipped .reason')?.textContent).toBe('No USDA FoodKeeper food matches “Unicorn steak”');
+    // Yogurt bought on the 15th keeps 7 days in the fridge: the preview uses the food's own FoodKeeper days.
+    const first = shadow(importer, '.preview oss-item') as HTMLElement & { evaluation?: { lifespans: { expiresAt: string }[] } };
+    expect(first.evaluation?.lifespans[0]?.expiresAt).toBe('2026-11-22');
+
+    (shadow(importer, '.foot oss-button[variant="primary"]') as HTMLElement).click();
+    await vi.waitFor(() => expect(list()?.entries).toHaveLength(2));
+    expect(list()?.entries.map((e) => [e.values.name, e.values.storage, e.evaluation.lifespans[0]?.expiresAt])).toEqual([
+      ['Yogurt', 'fridge', '2026-11-22'],
+      ['Bananas', 'fridge', '2026-11-19'],
+    ]);
   });
 
   it('the empty state button opens the same add sheet', async () => {

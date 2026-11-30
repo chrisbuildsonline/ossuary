@@ -25,6 +25,7 @@ import {
 } from '@ossuary/core/ui';
 import type { Food } from './data/foodkeeper';
 import { foods } from './data/foods';
+import { resolveRow } from './data/match-food';
 import './elements/pr-add-food';
 import './elements/pr-food-search';
 import './elements/pr-storage-switch';
@@ -113,8 +114,8 @@ function evaluateItem(values: Item, now: Now): Evaluation | undefined {
   return r.ok ? r.value : undefined;
 }
 
-/** Offered in the add sheet before a word is typed: milk, eggs, yogurt, butter, hard cheese, bananas, apples, leafy greens. */
-const commonFoods = ['27', '21', '33', '1', '3', '251', '248', '291'].flatMap((id) => byId.get(id) ?? []);
+/** Offered in the add sheet before a word is typed: eggs, yogurt, butter, hard cheese, chicken, bananas, apples, leafy greens. */
+const commonFoods = ['21', '33', '1', '3', '113', '251', '248', '291'].flatMap((id) => byId.get(id) ?? []);
 
 const firstMethod = (food: Food) => (food.days.fridge !== undefined ? 'fridge' : (['pantry', 'freezer'] as const).find((m) => food.days[m] !== undefined));
 
@@ -151,7 +152,16 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const sheet = el('oss-sheet') as OssSheet;
   const toast = el('oss-toast') as OssToast;
   const importer = el('oss-import') as OssImport;
-  importer.spec = boneSpec;
+  // A plain "name,date" list imports: each name finds its FoodKeeper food and first storage, and the preview counts
+  // every row with that food's own days.
+  Object.assign(importer, {
+    spec: boneSpec,
+    resolve: resolveRow(foods, commonFoods),
+    specFor: (values: Item) => {
+      const food = foodOf(values);
+      return food ? specForFood(food) : boneSpec;
+    },
+  });
 
   // Backup: the core store export as a file, and the core store import from a chosen file.
   const download = el('oss-button', { variant: 'primary', icon: 'archive' }, 'Download backup');
