@@ -163,4 +163,29 @@ describe('oss-import', () => {
     q(el, 'dialog')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect((q(el, 'dialog') as HTMLDialogElement).open).toBe(false);
   });
+
+  it('shows a skipped reason as wrapping text beside a short Skipped pill', () => {
+    const { el } = setup();
+    paste(el, csv);
+    const skipped = qa(el, '.preview .skipped')[0];
+    expect(skipped?.querySelector('oss-pill')?.getAttribute('label')).toBe('Skipped');
+    expect(skipped?.querySelector('.reason')?.textContent).toBe('No date for Made');
+  });
+
+  it('lets the app resolve rows and pick the spec each preview row is counted with', () => {
+    const { el } = setup();
+    const longer = structuredClone(widget);
+    const main = longer.lifespans[0];
+    if (main) main.rules = [];
+    Object.assign(main?.base ?? {}, { amount: 40 });
+    Object.assign(el, {
+      resolve: (values: Record<string, unknown>) => ({ ok: true, values: { ...values, place: 'cold' } }),
+      specFor: () => longer,
+    });
+    paste(el, 'item,date\nBlue widget,2026-11-04\n');
+    expect((qa(el, '.map select') as HTMLSelectElement[]).map((s) => s.value)).toEqual(['name', 'made']);
+    expect(q(el, '.summary')?.textContent).toBe('1 item ready, 0 skipped');
+    const item = q(el, '.preview oss-item') as HTMLElement & { evaluation?: { lifespans: { expiresAt: string }[] } };
+    expect(item.evaluation?.lifespans[0]?.expiresAt).toBe('2026-12-14');
+  });
 });

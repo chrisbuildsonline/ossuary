@@ -20,18 +20,47 @@ const normalise = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
 
-/** Proposes a field for each header by comparing normalised header text with field keys and labels. */
+/** Spreadsheet headers people use for the three roles every spec has: what it is, when it started, when it ends. */
+const commonHeaders = {
+  title: ['name', 'item', 'title', 'product', 'thing', 'description', 'what'],
+  start: ['date', 'day', 'start', 'startdate', 'started', 'bought', 'purchased', 'purchasedate', 'opened', 'added', 'since', 'from'],
+  end: ['expires', 'expiry', 'expirydate', 'expiration', 'expirationdate', 'expireson', 'ends', 'enddate', 'due', 'duedate', 'until', 'bestby', 'useby'],
+};
+
+/** The field each role maps to in this spec: the title field, the first lifespan's start day and its end-date field. */
+function roleFields(spec: BoneSpec): Record<keyof typeof commonHeaders, string | undefined> {
+  const isDate = (key: string) => spec.entity.fields.some((f) => f.key === key && f.kind === 'date');
+  const ends = spec.lifespans.flatMap((l) => (l.base.type === 'field' ? [l.base.field] : []));
+  return { title: spec.entity.titleField, start: spec.lifespans.map((l) => l.startField).find(isDate), end: ends.find(isDate) };
+}
+
+/**
+ * Proposes a field for each header. First by normalised field key or label; then, for headers still free, by common
+ * spreadsheet names for the title, the start day and the end day ("Item", "Date", "Expires"). Each field is used once.
+ */
 export function suggestMapping(spec: BoneSpec, headers: string[]): Mapping {
   const used = new Set<string>();
   const mapping: Mapping = {};
-  headers.forEach((header, column) => {
-    const h = normalise(header);
+  const normalised = headers.map(normalise);
+  normalised.forEach((h, column) => {
     const field = h ? spec.entity.fields.find((f) => !used.has(f.key) && (normalise(f.key) === h || normalise(f.label) === h)) : undefined;
     if (field) used.add(field.key);
     mapping[column] = field?.key ?? null;
   });
+  const roles = roleFields(spec);
+  normalised.forEach((h, column) => {
+    if (mapping[column] !== null || !h) return;
+    const role = (Object.keys(commonHeaders) as (keyof typeof commonHeaders)[]).find((r) => commonHeaders[r].includes(h));
+    const key = role && roles[role];
+    if (!key || used.has(key)) return;
+    used.add(key);
+    mapping[column] = key;
+  });
   return mapping;
 }
+
+/** An app's last word on a row: fill in what the sheet did not have (a lookup id, a default), or skip it with a reason. */
+export type Resolve = (values: Item) => { ok: true; values: Item } | { ok: false; reason: string };
 
 const isoDayShape = /^\d{4}-\d{2}-\d{2}$/;
 const decimal = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
@@ -56,7 +85,7 @@ function convert(field: Field, cell: string): Converted {
   }
 }
 
-function previewRow(spec: BoneSpec, cells: string[], mapping: Mapping): { ok: true; values: Item } | { ok: false; reason: string } {
+function previewRow(spec: BoneSpec, cells: string[], mapping: Mapping, resolve?: Resolve): { ok: true; values: Item } | { ok: false; reason: string } {
   const raw = new Map<string, string>();
   cells.forEach((cell, column) => {
     const key = mapping[column];
@@ -64,17 +93,24 @@ function previewRow(spec: BoneSpec, cells: string[], mapping: Mapping): { ok: tr
     if (key && value && !raw.has(key)) raw.set(key, value);
   });
 
-  const values: Item = {};
+  let values: Item = {};
   const problems = new Map<string, string>();
   for (const field of spec.entity.fields) {
     const cell = raw.get(field.key);
-    if (cell === undefined) {
-      if (field.required) problems.set(field.key, `No ${field.kind === 'date' ? 'date' : 'value'} for ${field.label}`);
-      continue;
-    }
+    if (cell === undefined) continue;
     const c = convert(field, cell);
     if (c.ok) values[field.key] = c.value;
     else problems.set(field.key, c.reason);
+  }
+  if (resolve && problems.size === 0) {
+    const r = resolve(values);
+    if (!r.ok) return r;
+    values = r.values;
+  }
+  for (const field of spec.entity.fields) {
+    if (field.required && values[field.key] === undefined && !problems.has(field.key)) {
+      problems.set(field.key, `No ${field.kind === 'date' ? 'date' : 'value'} for ${field.label}`);
+    }
   }
 
   const checked = validateItem(spec, values);
@@ -94,13 +130,14 @@ function previewRow(spec: BoneSpec, cells: string[], mapping: Mapping): { ok: tr
 /**
  * Converts parsed CSV rows (the first row is the header) into item values. Row numbers count the header as row 1.
  * Dates must be `YYYY-MM-DD`; enum cells match an option's value or label, ignoring case. Blank rows are ignored.
+ * `resolve`, when given, sees each row whose cells all converted, before required fields are checked.
  */
-export function previewCsvImport(spec: BoneSpec, rows: string[][], mapping: Mapping): CsvPreview {
+export function previewCsvImport(spec: BoneSpec, rows: string[][], mapping: Mapping, resolve?: Resolve): CsvPreview {
   const preview: CsvPreview = { valid: [], skipped: [] };
   rows.forEach((cells, index) => {
     if (index === 0 || cells.every((c) => c.trim() === '')) return;
     const row = index + 1;
-    const r = previewRow(spec, cells, mapping);
+    const r = previewRow(spec, cells, mapping, resolve);
     if (r.ok) preview.valid.push({ row, values: r.values });
     else preview.skipped.push({ row, reason: r.reason });
   });

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aGizmo, aWidget, gizmo, must, testDeps, widget } from '../testing/store-harness';
 import { type CsvPreview, commitCsvImport, previewCsvImport, suggestMapping } from './csv-import';
 import { openStore } from './repo';
+import { specWith } from '../testing/lifespan-spec';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -30,6 +31,43 @@ describe('suggestMapping', () => {
 
   it('matches labels with more than one word', () => {
     expect(suggestMapping(gizmo, ['Bought on', 'maker', 'PLAN'])).toEqual({ 0: 'bought', 1: 'maker', 2: 'plan' });
+  });
+});
+
+describe('suggestMapping with common spreadsheet headers', () => {
+  it('maps a name-like header to the title field and a plain date header to the start day', () => {
+    expect(suggestMapping(widget, ['Item', 'Date'])).toEqual({ 0: 'name', 1: 'made' });
+    expect(suggestMapping(gizmo, ['product', 'Purchased'])).toEqual({ 0: 'name', 1: 'bought' });
+    expect(suggestMapping(widget, ['title', 'bought', 'opened'])).toEqual({ 0: 'name', 1: 'made', 2: 'opened' });
+  });
+
+  it('maps an expiry header to the end-date field when a lifespan ends on one, and ignores it otherwise', () => {
+    const ending = specWith({ base: { type: 'field', field: 'ends' } });
+    expect(suggestMapping(ending, ['thing', 'start date', 'Expires'])).toEqual({ 0: 'name', 1: 'start', 2: 'ends' });
+    expect(suggestMapping(ending, ['name', 'date', 'expiry date'])).toEqual({ 0: 'name', 1: 'start', 2: 'ends' });
+    expect(suggestMapping(widget, ['name', 'date', 'expires'])).toEqual({ 0: 'name', 1: 'made', 2: null });
+  });
+
+  it('prefers an exact key or label over a common header', () => {
+    expect(suggestMapping(gizmo, ['date', 'bought'])).toEqual({ 0: null, 1: 'bought' });
+  });
+});
+
+describe('previewCsvImport with an app resolver', () => {
+  const rows = [['name', 'date'], ['Blue', '2026-11-09'], ['Nobody', '2026-11-09']];
+  const mapping = suggestMapping(widget, rows[0] as string[]);
+  const resolve = (values: Record<string, unknown>) =>
+    values.name === 'Blue' ? { ok: true as const, values: { ...values, place: 'cold' } } : { ok: false as const, reason: `No match for “${String(values.name)}”` };
+
+  it('lets the app fill in required fields the sheet did not have, before the required check', () => {
+    expect(previewCsvImport(widget, rows, mapping, resolve)).toEqual({
+      valid: [{ row: 2, values: { name: 'Blue', made: '2026-11-09', place: 'cold' } }],
+      skipped: [{ row: 3, reason: 'No match for “Nobody”' }],
+    });
+  });
+
+  it('still skips without a resolver', () => {
+    expect(previewCsvImport(widget, rows, mapping).valid).toEqual([]);
   });
 });
 

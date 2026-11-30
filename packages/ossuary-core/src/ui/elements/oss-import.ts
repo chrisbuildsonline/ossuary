@@ -2,9 +2,10 @@
 import { type Now, evaluate } from '../../engine/evaluate';
 import type { BoneSpec } from '../../schema/bone-spec';
 import type { Field } from '../../schema/fields';
+import type { Item } from '../../schema/item';
 import { parseBackup } from '../../store/backup';
 import { parseCsv } from '../../store/csv';
-import { type CsvPreview, type Mapping, commitCsvImport, previewCsvImport, suggestMapping } from '../../store/csv-import';
+import { type CsvPreview, type Mapping, type Resolve, commitCsvImport, previewCsvImport, suggestMapping } from '../../store/csv-import';
 import type { Store } from '../../store/repo';
 import { glyph } from '../glyphs';
 import { OssElement, define, h, isDesktop, nextId, svg } from './base';
@@ -29,6 +30,10 @@ const sourceField: Field = {
   ],
 };
 const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
+
+/** A skipped preview row: a short pill, and the reason below it as text that wraps on a phone. */
+const skippedRow = (row: number, reason: string) =>
+  h('div', { class: 'skipped' }, h('span', {}, `Row ${row}`), h('oss-pill', { tone: 'urgent', label: 'Skipped' }), h('p', { class: 'reason' }, reason));
 
 export class OssImport extends OssElement {
   static override styles = `
@@ -55,7 +60,12 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
 .map label { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr); align-items: center; gap: var(--s-3); font: var(--t-label); }
 .map .col { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview { display: grid; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); overflow: hidden; }
-.skipped { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 76px; padding: var(--s-3) var(--s-4); font: var(--t-label); color: var(--text-2); }
+.skipped {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s-1) var(--s-3); min-height: 76px; padding: var(--s-3) var(--s-4);
+  font: var(--t-label); color: var(--text-2);
+}
+.skipped oss-pill { justify-self: end; }
+.skipped .reason { grid-column: 1 / -1; margin: 0; font: var(--t-caption); color: var(--text); overflow-wrap: anywhere; }
 .summary { margin: 0; font: var(--t-heading); }
 .problem { margin-bottom: var(--s-6); }
 .foot .back { margin-right: auto; }
@@ -78,6 +88,10 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
   #preview: CsvPreview | undefined;
   #backup: { count: number; added: number; updated: number } | undefined;
   #problem = '';
+  /** The app's last word on each CSV row (see `Resolve`). */
+  resolve: Resolve | undefined;
+  /** The spec a preview row is counted with, when an app derives one per item. Defaults to `spec`. */
+  specFor: ((values: Item) => BoneSpec) | undefined;
 
   get spec() {
     return this.#spec;
@@ -289,7 +303,7 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
     }
     this.#rows = parsed.value;
     this.#mapping = suggestMapping(spec, this.#rows[0] ?? []);
-    this.#preview = previewCsvImport(spec, this.#rows, this.#mapping);
+    this.#preview = previewCsvImport(spec, this.#rows, this.#mapping, this.resolve);
     this.#draw(true);
   }
 
@@ -309,7 +323,7 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
         select.value = this.#mapping[i] ?? '';
         select.addEventListener('change', () => {
           this.#mapping = { ...this.#mapping, [i]: select.value === '' ? null : select.value };
-          this.#preview = previewCsvImport(spec, this.#rows, this.#mapping);
+          this.#preview = previewCsvImport(spec, this.#rows, this.#mapping, this.resolve);
           this.#draw(true);
         });
         return h('label', {}, h('span', { class: 'col' }, header || `Column ${i + 1}`), svg(glyph('arrow')), h('span', { class: 'control' }, select, h('span', { class: 'chev' }, svg(glyph('chevron')))));
@@ -326,13 +340,14 @@ textarea:focus-visible { outline: var(--focus); outline-offset: 2px; }
       { class: 'preview' },
       rows.map((r) => {
         if ('skipped' in r && r.skipped) {
-          return h('div', { class: 'skipped' }, h('span', {}, `Row ${r.row}`), h('oss-pill', { tone: 'urgent', label: r.skipped.reason }));
+          return skippedRow(r.row, r.skipped.reason);
         }
         const values = 'valid' in r ? r.valid.values : {};
-        const e = evaluate(spec, values, this.#now);
-        if (!e.ok) return h('div', { class: 'skipped' }, h('span', {}, `Row ${r.row}`), h('oss-pill', { tone: 'urgent', label: 'Cannot evaluate' }));
+        const counted = this.specFor?.(values) ?? spec;
+        const e = evaluate(counted, values, this.#now);
+        if (!e.ok) return skippedRow(r.row, 'This row cannot be counted.');
         const item = h('oss-item', { variant: 'row' });
-        Object.assign(item, { spec, now: this.#now, values, evaluation: e.value });
+        Object.assign(item, { spec: counted, now: this.#now, values, evaluation: e.value });
         return item;
       }),
     );
