@@ -25,6 +25,7 @@ import {
 } from '@ossuary/core/ui';
 import type { Food } from './data/foodkeeper';
 import { foods } from './data/foods';
+import './elements/pr-add-food';
 import './elements/pr-food-search';
 import './elements/pr-storage-switch';
 import { boneSpec, nowFromClock, specForFood } from './spec';
@@ -112,6 +113,9 @@ function evaluateItem(values: Item, now: Now): Evaluation | undefined {
   return r.ok ? r.value : undefined;
 }
 
+/** Offered in the add sheet before a word is typed: milk, eggs, yogurt, butter, hard cheese, bananas, apples, leafy greens. */
+const commonFoods = ['27', '21', '33', '1', '3', '251', '248', '291'].flatMap((id) => byId.get(id) ?? []);
+
 const firstMethod = (food: Food) => (food.days.fridge !== undefined ? 'fridge' : (['pantry', 'freezer'] as const).find((m) => food.days[m] !== undefined));
 
 export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
@@ -142,6 +146,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const home = el('div', { class: 'pr-home' }, el('section', { class: 'pr-hero' }, headline, support), search, notes, list);
   const detail = el('div', { class: 'pr-detail', hidden: '' });
 
+  const adder = el('pr-add-food');
+  Object.assign(adder, { foods, suggestions: commonFoods, heading: boneSpec.copy?.addLabel ?? 'Add food' });
   const sheet = el('oss-sheet') as OssSheet;
   const toast = el('oss-toast') as OssToast;
   const importer = el('oss-import') as OssImport;
@@ -174,7 +180,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
       option('Import', 'import', 'From a spreadsheet', 'Paste a CSV or upload a file. You see a preview before anything is added.', importList),
     ),
   );
-  shell.append(addButton, usedButton, home, detail, backup, sheet, toast, importer);
+  shell.append(addButton, usedButton, home, detail, backup, adder, sheet, toast, importer);
   root.append(shell);
 
   let store: Store | undefined;
@@ -357,13 +363,9 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     await reload();
   }
 
-  const focusSearch = () => {
-    go(undefined);
-    search.scrollIntoView?.({ block: 'center' });
-    search.focus();
-  };
-  addButton.addEventListener('click', focusSearch);
-  shell.addEventListener('oss-add', focusSearch);
+  const openAdd = () => adder.show();
+  addButton.addEventListener('click', openAdd);
+  shell.addEventListener('oss-add', openAdd);
   shell.addEventListener('oss-retry', () => void start());
 
   const openImport = () => {
@@ -409,7 +411,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     render();
   });
 
-  search.addEventListener('pr-pick', (e) => {
+  // From the search on home or the one in the add sheet (which closes itself first).
+  shell.addEventListener('pr-pick', (e) => {
     const food = (e as CustomEvent<{ food: Food }>).detail.food;
     const today = now();
     Object.assign(sheet, { spec: specForFood(food), now: today });

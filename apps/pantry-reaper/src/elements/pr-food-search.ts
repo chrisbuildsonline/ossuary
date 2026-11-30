@@ -1,4 +1,6 @@
-// <pr-food-search>: a search field with a keyboard listbox over the bundled foods. Emits pr-pick { food }.
+// <pr-food-search inline?>: a search field with a keyboard listbox over the bundled foods. Emits pr-pick { food }.
+// `inline` (inside the add sheet): the list sits in the flow below the field, stays open, and shows `suggestions`
+// while nothing is typed.
 import type { Food, StorageMethod } from '../data/foodkeeper';
 import { searchFoods } from '../data/search';
 
@@ -69,6 +71,14 @@ li[aria-selected="true"] .keeps { color: var(--text-2); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
 @media (max-width: 899px) { .foot { display: none; } }
+:host([inline]) .field {
+  height: 52px; background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--line-strong); border-radius: var(--r-md);
+}
+:host([inline]) .field:focus-within { background: var(--surface); }
+:host([inline]) .panel { position: static; margin-top: var(--s-4); padding: 0; background: none; box-shadow: none; max-height: none; overflow: visible; animation: none; }
+:host([inline]) .foot { display: none; }
+.label { margin: 0 0 var(--s-2); padding: 0 var(--s-3); font: var(--t-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.label[hidden] { display: none; }
 /* This shadow root does not adopt the core tokens sheet, so it carries the reduced-motion rule itself. */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 `;
@@ -80,10 +90,13 @@ let styles: CSSStyleSheet | undefined;
 
 export class PrFoodSearch extends HTMLElement {
   foods: readonly Food[] = [];
+  /** Shown in an inline search while nothing is typed. */
+  suggestions: readonly Food[] = [];
   readonly #input: HTMLInputElement;
   readonly #panel: HTMLElement;
   readonly #list: HTMLUListElement;
   readonly #status: HTMLElement;
+  readonly #label: HTMLElement;
   #results: Food[] = [];
   #active = -1;
 
@@ -95,14 +108,17 @@ export class PrFoodSearch extends HTMLElement {
       styles.replaceSync(css);
     }
     root.adoptedStyleSheets = [styles];
-    root.innerHTML = `<div class="field">${searchIcon}<input type="search" role="combobox" aria-label="Search foods" aria-autocomplete="list" aria-expanded="false" aria-controls="results" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search foods, like yogurt or spinach"></div><div class="panel" hidden><ul id="results" role="listbox" aria-label="Foods"></ul><p class="foot">Use ↑ ↓ to choose and Enter to add</p></div><p class="sr-only" role="status" aria-live="polite"></p>`;
+    root.innerHTML = `<div class="field">${searchIcon}<input type="search" role="combobox" aria-label="Search foods" aria-autocomplete="list" aria-expanded="false" aria-controls="results" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search foods, like yogurt or spinach"></div><div class="panel" hidden><p class="label" id="label" hidden>Common foods</p><ul id="results" role="listbox" aria-label="Foods"></ul><p class="foot">Use ↑ ↓ to choose and Enter to add</p></div><p class="sr-only" role="status" aria-live="polite"></p>`;
     this.#input = root.querySelector('input') as HTMLInputElement;
     this.#panel = root.querySelector('.panel') as HTMLElement;
     this.#list = root.querySelector('ul') as HTMLUListElement;
     this.#status = root.querySelector('[role="status"]') as HTMLElement;
+    this.#label = root.querySelector('.label') as HTMLElement;
     this.#input.addEventListener('input', () => this.#search());
     this.#input.addEventListener('focus', () => this.#search());
-    this.#input.addEventListener('blur', () => this.#close());
+    this.#input.addEventListener('blur', () => {
+      if (!this.#inline) this.#close();
+    });
     this.#input.addEventListener('keydown', (e) => this.#key(e));
     // Keep focus in the input while an option is clicked.
     this.#list.addEventListener('mousedown', (e) => e.preventDefault());
@@ -112,11 +128,17 @@ export class PrFoodSearch extends HTMLElement {
     this.#input.focus(options);
   }
 
+  get #inline(): boolean {
+    return this.hasAttribute('inline');
+  }
+
   #search(): void {
     const query = this.#input.value;
-    this.#results = searchFoods(this.foods, query);
+    const typed = query.trim() !== '';
+    this.#results = typed ? searchFoods(this.foods, query) : this.#inline ? [...this.suggestions] : [];
     this.#active = -1;
-    if (!query.trim()) return this.#close();
+    if (this.#results.length === 0 && !typed) return this.#close();
+    this.#label.hidden = typed;
     this.#list.replaceChildren(...this.#results.map((food, i) => this.#option(food, i)));
     const none = this.#panel.querySelector('.none');
     if (this.#results.length === 0) {
@@ -125,7 +147,7 @@ export class PrFoodSearch extends HTMLElement {
       p.textContent = `No food matches “${query.trim()}”. Try one word, like “milk”.`;
       if (!none) this.#list.after(p);
     } else none?.remove();
-    this.#status.textContent = this.#results.length ? `${this.#results.length} foods found` : 'No food found';
+    this.#status.textContent = !typed ? 'Common foods' : this.#results.length ? `${this.#results.length} foods found` : 'No food found';
     this.#panel.hidden = false;
     this.#input.setAttribute('aria-expanded', 'true');
     this.#input.removeAttribute('aria-activedescendant');
@@ -167,6 +189,7 @@ export class PrFoodSearch extends HTMLElement {
       e.preventDefault();
       this.#pick(Math.max(this.#active, 0));
     } else if (e.key === 'Escape') {
+      if (this.#inline) return; // the sheet around it closes
       if (this.#panel.hidden) this.#input.value = '';
       this.#close();
     }

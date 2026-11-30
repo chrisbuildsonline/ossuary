@@ -96,6 +96,40 @@ describe('pantry reaper app', () => {
     expect(shadow(list(), 'oss-empty')).not.toBeNull();
   });
 
+  it('Add food opens the add sheet with the search inside it, and a pick fills in the item', async () => {
+    app = await mountApp(document.body, deps(await seeded({ name: 'Yogurt', food_id: yogurt.id, storage: 'fridge', bought: '2026-11-17' })));
+    await vi.waitFor(() => expect(shadow(list(), 'oss-item')).not.toBeNull());
+    const add = Array.from(document.querySelectorAll('oss-button[slot="primary"]')).find((b) => b.textContent === 'Add food') as HTMLElement;
+    add.click();
+
+    const adder = document.querySelector('pr-add-food');
+    const dialog = shadow(adder, 'dialog') as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(shadow(adder, 'h2')?.textContent).toBe('Add food');
+    const search = dialog.querySelector('pr-food-search');
+    const input = shadow(search, 'input') as HTMLInputElement;
+    expect(search?.shadowRoot?.activeElement).toBe(input);
+    // Before a word is typed, the sheet offers common foods, so the first tap can already add something.
+    const common = Array.from(search?.shadowRoot?.querySelectorAll('[role="option"] .name') ?? []).map((n) => n.textContent);
+    expect(common.length).toBeGreaterThanOrEqual(4);
+    expect(common).toContain('Milk');
+
+    input.value = 'spinach';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    press(input, 'Enter');
+    expect(dialog.open).toBe(false);
+    const sheet = document.querySelector('oss-sheet');
+    const fields = Array.from(sheet?.shadowRoot?.querySelectorAll('oss-field') ?? []) as OssField[];
+    expect(fields[0]?.value).toBe(searchFoods(foods, 'spinach')[0]?.name);
+    expect((shadow(sheet, 'dialog') as HTMLDialogElement).open).toBe(true);
+  });
+
+  it('the empty state button opens the same add sheet', async () => {
+    app = await mountApp(document.body, deps());
+    shadow(list(), 'oss-empty')?.dispatchEvent(new CustomEvent('oss-add', { bubbles: true, composed: true }));
+    expect((shadow(document.querySelector('pr-add-food'), 'dialog') as HTMLDialogElement).open).toBe(true);
+  });
+
   it('finds a food with the keyboard, opens the sheet prefilled and saves the item', async () => {
     app = await mountApp(document.body, deps());
     const search = document.querySelector('pr-food-search');

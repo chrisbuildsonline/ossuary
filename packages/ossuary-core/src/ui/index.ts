@@ -2,6 +2,7 @@
 export { deepActiveElement, tabbables, trapFocus } from './a11y/focus-trap';
 export { type Countdown, accessibleName, expirySentence, formatCountdown, longDay, shortDay } from './countdown';
 export { type Download, downloadText, saveCalendar } from './download';
+export { dialogCss, openModal } from './elements/dialog';
 export { OssBanner } from './elements/oss-banner';
 export { OssButton } from './elements/oss-button';
 export { OssDecay } from './elements/oss-decay';
