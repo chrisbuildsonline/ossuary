@@ -13,6 +13,7 @@
     "hook:spec": "bun scripts/check-specs.ts",
     "typecheck": "tsc -b",
     "bone-forge": "bun tools/bone-forge/src/main.ts",
+    "kiro:run": "bun scripts/kiro-run.ts",
     "preview:forge": "bun tools/bone-forge/scripts/preview.ts",
     "shots:forge": "playwright test -c tools/bone-forge/scripts/shots.config.ts",
     "e2e": "playwright test",
