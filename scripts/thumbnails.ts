@@ -26,7 +26,6 @@ const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 /** The gallery window holds 1340 x 726, so desktop captures use the same shape. */
 const WINDOW = { width: 1200, height: 650 };
-const WIDE_WINDOW = { width: 1440, height: 780 };
 
 /** Waits for fonts and every finite animation, in the page and in every shadow root. */
 async function settle(page: Page): Promise<void> {
@@ -95,20 +94,34 @@ async function capture(browser: Browser, base: string): Promise<void> {
     console.warn('no summon.html in the build yet: skipping the summon captures');
     return;
   }
-  for (const [label, size] of [['desktop', WIDE_WINDOW], ['phone', PHONE]] as const) {
+  // A fourth costume: the sourdough preset with a candle on the launcher's slate palette, and one starter added in the frame.
+  for (const [label, size] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
     const { context, page } = await fresh(size);
     await page.goto(`${base}summon.html`);
-    await page.getByRole('button', { name: 'Passport' }).click();
+    await page.getByRole('button', { name: 'Sourdough starter' }).click();
+    await page.getByRole('radio', { name: 'Candle' }).check();
+    await page.getByRole('radio', { name: 'Slate' }).check();
+    await page.evaluate(() => scrollTo(0, 0));
+    // The panels without the page title: the frame and its three checks fill the gallery window.
+    const panels = { x: 0, y: 160, width: DESKTOP.width, height: 740 };
     await page.getByRole('button', { name: 'Raise it' }).click();
     if (label === 'desktop') {
-      await page.waitForTimeout(700);
-      await page.screenshot({ path: join(shots, 'summon-ritual.png') });
+      await page.waitForTimeout(650);
+      await page.screenshot({ path: join(shots, 'summon-ritual.png'), clip: panels });
     }
-    const frame = page.frameLocator('iframe');
-    await frame.locator('body').waitFor();
-    await page.waitForTimeout(1500);
+    await page.locator('.frame[data-state="running"]').waitFor({ timeout: 15_000 });
+    const app = page.frameLocator('.frame iframe');
+    await app.getByRole('button', { name: 'Add Sourdough starter' }).filter({ visible: true }).first().click();
+    const sheet = app.locator('oss-sheet dialog');
+    await sheet.getByLabel('Sourdough starter', { exact: true }).fill('Rye starter');
+    await sheet.getByRole('button', { name: 'Save item' }).click();
+    // The "Added" toast leaves before the picture, so it never covers the list.
+    await app.locator('oss-toast .toast').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => undefined);
+    await page.locator('.checks').scrollIntoViewIfNeeded();
+    if (label === 'desktop') await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(1600);
     await settle(page);
-    await page.screenshot({ path: join(shots, `summon-${label}.png`) });
+    await page.screenshot({ path: join(shots, `summon-${label}.png`), ...(label === 'desktop' ? { clip: panels } : {}) });
     await context.close();
   }
 }
@@ -278,7 +291,7 @@ const gallery: GalleryCard[] = [
   {
     file: 'summon',
     title: 'Raise a new app in four seconds',
-    line: 'Name a thing that expires. The bone spec, the checks and the running app appear in the browser.',
+    line: 'A sourdough starter, from a form to a running app with three checks, all in the browser.',
     body: windowed('summon-desktop.png', 'Ossuary · Raise a new app'),
   },
   {
@@ -314,7 +327,7 @@ const gallery: GalleryCard[] = [
   {
     file: 'ritual',
     title: 'Bones snap into the frame',
-    line: 'The spec is validated, the core boundary is checked and the engine counts a first item, live.',
+    line: 'Then three real checks tick: the spec, the core boundary over 181 core files, the engine.',
     body: windowed('summon-ritual.png', 'Ossuary · the ritual'),
   },
 ];
