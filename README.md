@@ -213,6 +213,9 @@ Everything in `.kiro/` was written with Kiro (kiro-cli) and is committed, as the
   - Saving an `apps/*/bone.json` runs `bun run hook:spec`.
 - MCP (`.kiro/settings/mcp.json`): registers bone-forge, so Kiro can validate specs, preview countdowns and
   scaffold apps in chat.
+- Custom agent (`.kiro/agents/bone-builder.json`): builds a spec's tasks test first. It may run five exact commands
+  and write only under the app, core, tool and spec folders, never the scripts or test configs those commands run.
+  The agent runs locally on the developer's machine, and the allowlists are guard rails, not a sandbox.
 
 ## Accessibility and offline
 
