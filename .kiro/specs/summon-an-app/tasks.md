@@ -14,16 +14,16 @@ Build order: 1 to 6, then 11 (the effects that 7 and 8.2 use), then 7 and 8, the
 - [x] 3. The checks
   - [x] 3.1 Test first in `checks.test.ts` (each check passes for every preset; the engine check fails on a broken spec; the boundary check fails on a doctored source map; the mention count is 0 for every preset and nonzero for a doctored source). Then add `checks.ts` and `core-sources.ts` (the raw core text through `import.meta.glob`). _Requirements: 6.1, 6.4, 6.5, 6.6, 6.7_
 
-- [ ] 4. The template takes a spec
-  - [ ] 4.1 Test first in `tools/bone-forge/template/src/app.test.ts` (a passed spec shows its name, labels and add label; adding an item lists it; two mounts stay apart; no spec still uses `bone.json`). Then add `spec?` to `AppDeps` and move the module-level spec state into `mountApp`. Leave `main.ts`, `spec.ts` and `bone.json` as they are. _Requirements: 8.1, 8.2, 8.3, 11.3_
-  - [ ] 4.2 Copy the template's `app.ts` to `apps/library-lich/src/app.ts` and run both app suites and the bone-forge `template.test.ts` and `files.test.ts`. _Requirements: 8.4_
+- [x] 4. The template takes a spec
+  - [x] 4.1 Test first in `tools/bone-forge/template/src/app.test.ts` (a passed spec shows its name, labels and add label; adding an item lists it; two mounts stay apart; no spec still uses `bone.json`). Then add `spec?` to `AppDeps` and move the module-level spec state into `mountApp`. Leave `main.ts`, `spec.ts` and `bone.json` as they are. _Requirements: 8.1, 8.2, 8.3, 11.3_
+  - [x] 4.2 Copy the template's `app.ts` to `apps/library-lich/src/app.ts` and run both app suites and the bone-forge `template.test.ts` and `files.test.ts`. _Requirements: 8.4_
 
-- [ ] 5. Hourglass interaction
-  - [ ] 5.1 Test first in `oss-decay` and `motifs` tests (grains on hover and `idle`, none for `dead`; the first-load drain; a press turns the glass, replays the drain and changes no value; reduced motion draws it still; `aria-hidden`, no tab stop). Then update `hourglass.ts` and `oss-decay.ts` with tokens only. Check the candle and ghost snapshots are unchanged. _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 11.4_
+- [x] 5. Hourglass interaction
+  - [x] 5.1 Test first in `oss-decay` and `motifs` tests (grains on hover and `idle`, none for `dead`; the first-load drain; a press turns the glass, replays the drain and changes no value; reduced motion draws it still; `aria-hidden`, no tab stop). Then update `hourglass.ts` and `oss-decay.ts` with tokens only. Check the candle and ghost snapshots are unchanged. _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 11.4_
   - [ ] 5.2 Add the Library Lich cases to its e2e (the drain on first load, a press on the detail glass, reduced motion) and add the hourglass states to the gallery. _Requirements: 10.1, 10.2, 10.3, 10.5_
 
-- [ ] 6. Saved specs and the summoned page
-  - [ ] 6.1 Test first in `saved.test.ts` and `summoned.test.ts` (write and read back; an invalid or missing spec gives the error note and no mount; blocked storage keeps the spec in memory; `?app=` picks the spec; the template mounts with it). Then add `saved.ts`, `summoned.ts` and `summoned.html`. _Requirements: 7.1, 7.2, 7.3, 7.4, 7.8_
+- [x] 6. Saved specs and the summoned page
+  - [x] 6.1 Test first in `saved.test.ts` and `summoned.test.ts` (write and read back; an invalid or missing spec gives the error note and no mount; blocked storage keeps the spec in memory; `?app=` picks the spec; the template mounts with it). Then add `saved.ts`, `summoned.ts` and `summoned.html`. _Requirements: 7.1, 7.2, 7.3, 7.4, 7.8_
 
 - [ ] 11. Ported effects (core). Each sub-task starts with its unit test, which fails first. Each ported file starts with the Magic UI credit comment. Port to plain TypeScript and CSS, with no new dependency and no domain word, tokens only.
   - [ ] 11.1 Add `effects/motion.ts` (`reducedMotion()`, `isCrypt()`, `onModeChange`), `effects/effects.css` and `effects/index.ts`, and `effects/credits.test.ts` (every ported `.ts` starts with the credit comment of 12.1; no domain word, no colour literal in `effects/`). The credits test fails until each effect below exists. _Requirements: 12.1, 12.2, 12.10, 12.12_
