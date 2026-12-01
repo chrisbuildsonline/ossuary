@@ -321,6 +321,64 @@ test.describe('short phone', () => {
 
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
+  test('effects show their end state and nothing moves', async ({ page }) => {
+    await open(page, 'theme=core');
+    const fx = page.locator('#effects');
+    // Border beam, shimmer, spotlight and dust draw nothing at all.
+    await expect(fx.locator('.fx-border-beam')).toHaveCount(0);
+    await expect(fx.locator('.fx-shimmer')).toHaveCount(0);
+    await expect(fx.locator('.fx-spotlight, .fx-spotlight-edge')).toHaveCount(0);
+    await expect(fx.locator('canvas')).toHaveCount(0);
+    // The beam is a still path: no gradient pulse, no SMIL.
+    await expect(fx.locator('[data-effect="beam"] svg path')).toHaveCount(1);
+    await expect(fx.locator('[data-effect="beam"] animate')).toHaveCount(0);
+    // The ticker already holds its final value, and the blur-fade content is fully visible.
+    await expect(fx.locator('oss-ticker')).toContainText('3,652');
+    expect(await fx.locator('oss-ticker').evaluate((e) => e.shadowRoot?.querySelector('[aria-hidden="true"]')?.textContent)).toBe('3,652');
+    for (const panel of await fx.locator('[data-effect="blur-fade"]').all()) {
+      expect(await panel.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+      expect(await panel.evaluate((e) => e.getAnimations().length)).toBe(0);
+    }
+    await axe(page);
+  });
+});
+
+test.describe('effects', () => {
+  test('the sweep, beam, dust and ticker run in the crypt, are decoration and never take a pointer event', async ({ page }) => {
+    await open(page, 'theme=core');
+    const fx = page.locator('#effects');
+    await expect(fx.locator('.fx-border-beam')).toHaveCount(1);
+    await expect(fx.locator('.fx-shimmer')).toHaveCount(1);
+    await expect(fx.locator('.fx-spotlight')).toHaveCount(1);
+    await expect(fx.locator('[data-effect="beam"] svg animate')).not.toHaveCount(0);
+    await expect(fx.locator('canvas')).toHaveCount(1);
+    expect(await fx.locator('canvas').evaluate((c) => getComputedStyle(c).pointerEvents)).toBe('none');
+    for (const layer of await fx.locator('.fx-layer, canvas').all()) expect(await layer.getAttribute('aria-hidden')).toBe('true');
+    // The count lands on the exact value, and a screen reader is given only the final one.
+    await expect(fx.locator('oss-ticker')).toHaveText(/3,652/);
+    await expect.poll(() => fx.locator('oss-ticker').evaluate((e) => e.shadowRoot?.querySelector('[aria-hidden="true"]')?.textContent)).toBe('3,652');
+    // The label of the sweeping pill is still on the pill's own colours.
+    expect(await fx.locator('.fx-pill').evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    await axe(page);
+  });
+
+  test('the dust leaves in light and comes back in the crypt', async ({ page }) => {
+    await open(page, 'theme=core');
+    await expect(page.locator('#effects canvas')).toHaveCount(1);
+    await page.evaluate(() => {
+      document.documentElement.dataset.mode = 'light';
+    });
+    await expect(page.locator('#effects canvas')).toHaveCount(0);
+    await axe(page);
+    await page.evaluate(() => {
+      document.documentElement.dataset.mode = 'crypt';
+    });
+    await expect(page.locator('#effects canvas')).toHaveCount(1);
+  });
+});
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
   test('no running animations, the sheet opens without sliding', async ({ page }) => {
     await open(page, 'theme=warm');
     await page.locator('oss-button[data-action="add"]').click();

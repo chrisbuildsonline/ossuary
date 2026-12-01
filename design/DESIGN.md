@@ -249,7 +249,7 @@ For `dead` only a dotted outline remains at 0.35 opacity. On detail Wraith shows
 - *First load:* the first time a list renders with items, every candle burns down from full height to its
   fraction and every ghost fades from full to its opacity (1.2s `--ease-out`, 50ms stagger), and dead cards
   fade from a slab to their ghost outline. Cards rise 8px into place; they never fade in, so the words are at
-  full strength from the first frame. Later re-renders are static.
+  full strength from the first frame (page chrome is the one exception, section 11). Later re-renders are static.
 - *First visit:* an app may ship sample items (`samples` passed to `seedFirstVisit`). On the very first visit with
   an empty store they are added once, an `<oss-note>` in the page flow just above the list says they are sample
   items with a "Clear samples" action, and the crypt shows living, dying and dead cards straight away. The note
@@ -612,3 +612,37 @@ own" opens the remix guide.
 13. A judge sees a haunting at a glance: candles visibly burnt down, ghosts fading, a glow on what is about to die,
     dead items as ghost cards. Still no props (bats, skulls, cobwebs, drip fonts) and nothing cheesy.
 14. Empty, loading, error and dead states exist for the feature, and each has one line + one action.
+
+## 11. Effects
+
+Seven effects are ported from [Magic UI](https://magicui.design) (MIT, (c) Magic UI) to plain TypeScript and CSS in
+`packages/ossuary-core/src/ui/effects/`. No Magic UI, React, Tailwind or motion package is installed and no source is
+copied: each file starts with a credit comment naming the component it ports, and a test checks it. Colours, radii and
+durations come from the tokens in section 2. The look is bone (`--text`), ember (`--motif-flame`, `--glow-urgent`,
+`--accent` in the crypt) and sand (`--motif-moon`), never a stock neon or rainbow glow.
+
+| Effect | Ported from | What it does | Reduced motion |
+|---|---|---|---|
+| `border-beam` | BorderBeam | A short light runs round the border of a rounded box and follows its radius (`offset-path: rect(... round r)` on a masked 1.5px ring). Ember to accent. | No layer |
+| `shimmer` | ShimmerButton | A slow sweep at the edge of a pill, drawn behind the label in `--ink-hover`. The pill keeps its colours and label. | No sweep |
+| `beam` | AnimatedBeam | An SVG path between two elements with a gradient pulse (`--motif-flame-core` to `--accent`). Endpoints are measured from the elements and recomputed on any resize. | The still path only, in `--line-strong` |
+| `ticker` | NumberTicker | `<oss-ticker>` counts up with a spring. The final value is hidden text from the first frame; the moving digits are `aria-hidden`. | The final value at once |
+| `blur-fade` | BlurFade | Opacity, a 6px blur and a 6px rise, staggered. | Content in place |
+| `spotlight` | MagicCard | A soft light in the card's own accent follows a mouse, under the text. Touch is ignored. | No light |
+| `dust` | Particles | At most 60 specks of bone dust at alpha 0.35 or less, behind a page. | No canvas |
+
+**Rules.**
+- Every layer an effect adds is `aria-hidden`, has no role or tab stop and takes no pointer events. The only text an
+  effect adds is the hidden final value of `ticker`.
+- **Dust is crypt only.** It is removed in light mode (canvas and frame request), made again when the crypt returns,
+  and its loop pauses while the tab is hidden.
+- **The sweep never costs contrast.** `shimmer` only ever lightens the pill to `--ink-hover`, the colour the hover state
+  already has, so the label is never below the hover contrast (checked in both modes).
+- **Beams, sweeps and the spotlight are light, not art.** Section 8 bans gradients inside art; these are blurred or
+  travelling light on the page, like the halos in section 5, and they are never part of a motif.
+- **Exception to "cards never fade in" (section 5).** `blur-fade` is for page chrome: the launcher intro and cards and
+  the summon panels. It never runs on the item cards of an app, whose words are at full strength from the first frame.
+  It uses `fill: backwards` and no style of its own, so content is visible without script and after the entrance.
+- Under `prefers-reduced-motion: reduce` each effect is in its end state (right column). Effects check this in script
+  as well as relying on the token rule, because frames, SMIL and canvas are not stopped by CSS.
+- Every effect returns `{ stop() }`, which removes its nodes, listeners, observers and frame requests and is safe to call twice.

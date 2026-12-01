@@ -6,6 +6,7 @@ import { tones } from '../src/schema/stages';
 import type { Store } from '../src/store/repo';
 import { openStore } from '../src/store/repo';
 import { downloadText, ensureDocumentTokens, orderLifespans, saveCalendar, titleOf } from '../src/ui/index';
+import { blurFade, borderBeam, createBeam, shimmer, spotlight, startDust } from '../src/ui/effects/index';
 import type { ListEntry, OssImport, OssList, OssSheet, OssToast } from '../src/ui/index';
 import core from './fixtures/core.json';
 import multi from './fixtures/multi.json';
@@ -67,6 +68,14 @@ body { margin: 0; background: var(--canvas); font: var(--t-body); color: var(--t
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-5); }
 .notices { display: grid; gap: var(--s-3); }
 .end { justify-content: center; margin-top: var(--s-10); }
+.fx-pill { height: 52px; padding: 0 var(--s-6); border: 0; border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font: var(--t-label); font-weight: 600; cursor: pointer; }
+.fx-pill:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.panel[data-effect] strong { font: var(--t-heading); }
+.panel[data-effect] span { color: var(--text-2); }
+.fx-beam-box { display: flex; justify-content: space-between; align-items: flex-end; min-height: 180px; padding: var(--s-6); background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.fx-chip { padding: var(--s-3) var(--s-4); border-radius: var(--r-pill); background: var(--surface-sunken); color: var(--text); font: var(--t-label); }
+.fx-line { margin: 0; font: var(--t-heading); }
+.fx-dust-host { display: grid; place-items: center; min-height: 160px; background: var(--surface); border-radius: var(--r-lg); color: var(--text-2); }
 .lifespans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-5); }
 @media (max-width: 899px) { .lifespans { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); } }
 .detail { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s-6); align-items: start; }
@@ -300,6 +309,18 @@ toTop.addEventListener('click', () => window.scrollTo({ top: 0 }));
 
 const block = (title: string, id: string, ...kids: Node[]) => el('section', { class: 'block', id, 'aria-labelledby': `${id}-title` }, el('h2', { id: `${id}-title` }, title), ...kids);
 
+// Ported effects (design/DESIGN.md, Effects): each on its own sample. They are light, not art, and each is still in
+// reduced motion. The crypt-only dust leaves in light.
+const fxPill = el('button', { type: 'button', class: 'fx-pill', 'data-effect': 'shimmer' }, 'Raise it');
+const fxBorder = el('div', { class: 'panel', 'data-effect': 'border-beam' }, el('strong', {}, 'Border beam'), el('span', {}, 'A light that follows the box radius.'));
+const fxFrom = el('span', { class: 'fx-chip', 'data-effect': 'beam-from' }, 'bone.json');
+const fxTo = el('span', { class: 'fx-chip', 'data-effect': 'beam-to' }, 'the app');
+const fxBeamBox = el('div', { class: 'fx-beam-box', 'data-effect': 'beam' }, fxFrom, fxTo);
+const fxTicker = el('p', { class: 'fx-line' }, 'Days left: ', el('oss-ticker', { value: '3652', 'data-effect': 'ticker' }));
+const fxFade = [1, 2, 3].map((n) => el('div', { class: 'panel', 'data-effect': 'blur-fade' }, el('strong', {}, `Blur fade ${n}`), el('span', {}, 'Page chrome only.')));
+const fxCard = el('div', { class: 'panel', 'data-effect': 'spotlight' }, el('strong', {}, 'Spotlight'), el('span', {}, 'Move a mouse over this card.'));
+const fxDust = el('div', { class: 'fx-dust-host', 'data-effect': 'dust' }, el('span', {}, 'Bone dust, crypt only.'));
+
 shell.append(
   add,
   calendar,
@@ -308,6 +329,7 @@ shell.append(
   block('Two lifespans', 'multi', el('div', { class: 'row' }, gizmoCalendar), el('div', { class: 'duo' }, gizmoList, gizmoTrace)),
   block('Lifespan cards and banners', 'lifespans', el('div', { class: 'notices' }, lineBanner, matchBanner, softBanner), lifespanCards),
   block('Two-lifespan detail', 'detail', longList, detailGrid),
+  block('Effects', 'effects', el('div', { class: 'row' }, fxPill), el('div', { class: 'duo' }, fxBorder, fxCard), fxBeamBox, fxTicker, el('div', { class: 'duo' }, ...fxFade), fxDust),
   block(
     'Primitives',
     'primitives',
@@ -321,4 +343,11 @@ shell.append(
 );
 if (state === 'empty') add.remove();
 document.body.append(shell, sheet, importer, toast);
+// The effects start once their samples are in the page, so they can measure it.
+shimmer(fxPill);
+borderBeam(fxBorder);
+createBeam({ container: fxBeamBox, from: fxFrom, to: fxTo, curvature: 0 });
+blurFade(fxFade);
+spotlight(fxCard);
+startDust(fxDust);
 void start();
