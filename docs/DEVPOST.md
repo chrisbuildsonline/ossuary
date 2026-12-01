@@ -3,8 +3,8 @@
 Every claim below names the file that backs it. `scripts/docs.test.ts` fails if a named path is missing or a
 "fill in" placeholder is left. Numbers were measured on 2026-12-01 at the commit that added this text.
 
-**Live demo:** https://chrisbuildsonline.github.io/ossuary/ (no account, nothing uploaded, works offline after the
-first visit). Repo: https://github.com/chrisbuildsonline/ossuary (MIT).
+**Live demo:** https://chrisbuildsonline.github.io/ossuary/ (no account, nothing uploaded; each app works offline
+after the first visit). Repo: https://github.com/chrisbuildsonline/ossuary (MIT).
 
 ## Inspiration
 
@@ -85,8 +85,8 @@ converts what it can and skips the rest with a reason. Plain milk has no fridge 
 uses buttermilk (`docs/DEMO.md`).
 
 Making an agent build safely was a third. The runner refuses write or shell trust unless asked (`scripts/kiro-run.ts`),
-and the agent's allowlist is exact commands only. Twice the agent tried something else (`cat >>`, `echo`); both were
-refused and logged.
+and the agent's allowlist is exact commands only. Three times the agent tried something else (`cat >>`, `echo`,
+`echo skip`); all three were refused and logged.
 
 ## Accomplishments
 
@@ -96,8 +96,7 @@ each). `bun run e2e` adds 205 Playwright tests that drive the three apps, the su
 component gallery in a real browser, with axe at desktop and phone sizes.
 
 Library Lich took one Kiro call: kiro-cli read the spec, called bone-forge's `validate_spec` and then `scaffold_app`,
-which wrote the 11 files of `apps/library-lich` in 15.4 s by the wall clock (the `scaffold_app` handler alone took 8.0
-to 9.0 ms). A fifth app takes about four seconds on the summon page.
+which wrote the 11 files of `apps/library-lich`. A fifth app is one press of "Raise it" on the summon page.
 
 ## What we learned
 
