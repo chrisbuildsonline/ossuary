@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkFiles } from './boundary-rules.ts';
+import { checkBoundaryFiles } from './boundary-rules.ts';
 import { domainWords } from './domain-words.ts';
 
 function walk(dir: string): string[] {
@@ -19,7 +19,7 @@ function walk(dir: string): string[] {
 /** Reads every file under the core folder and runs the shared rules on them. */
 export function checkBoundary(coreDir: string): string[] {
   const files = Object.fromEntries(walk(coreDir).map((file) => [relative(coreDir, file).split(sep).join('/'), readFileSync(file, 'utf8')]));
-  return checkFiles(files, domainWords);
+  return checkBoundaryFiles(files, domainWords);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

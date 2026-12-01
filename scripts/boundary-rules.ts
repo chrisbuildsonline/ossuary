@@ -14,7 +14,7 @@ const domModule = (spec: string) => /(^|\/)(ui|store|pwa)(\/|$)/.test(spec) || s
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 /** Every boundary problem in `files` (path relative to the core folder, with `/`), sorted. Empty means it holds. */
-export function checkFiles(files: Readonly<Record<string, string>>, words: readonly string[]): string[] {
+export function checkBoundaryFiles(files: Readonly<Record<string, string>>, words: readonly string[]): string[] {
   const problems: string[] = [];
   for (const [path, text] of Object.entries(files)) {
     const lower = text.toLowerCase();
