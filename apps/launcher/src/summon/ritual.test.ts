@@ -297,10 +297,12 @@ describe('the ritual: reduced motion', () => {
 });
 
 describe('the checks list', () => {
-  it('is a list with role="status" that is named, and the rows are list items', async () => {
+  it('is a named list that is also a polite live region, and the rows are list items', async () => {
     await runRitual(specFor(), page.parts, deps());
     expect(page.parts.checks.tagName).toBe('OL');
-    expect(page.parts.checks.getAttribute('role')).toBe('status');
+    // role="status" on an <ol> would take away its list role (axe: listitem), so the live region is aria-live instead.
+    expect(page.parts.checks.hasAttribute('role')).toBe(false);
+    expect(page.parts.checks.getAttribute('aria-live')).toBe('polite');
     expect(page.parts.checks.getAttribute('aria-label')).toBeTruthy();
     expect(page.parts.checks.querySelectorAll(':scope > li').length).toBeGreaterThanOrEqual(3);
   });

@@ -33,7 +33,7 @@ export interface SummonParts {
   iframe: HTMLIFrameElement;
   /** The heading above the frame. Focus moves here when the app starts. */
   heading: HTMLElement;
-  /** The three checks, a list with role="status". */
+  /** The three checks: a list that is also a polite live region (role="status" would take away its list role). */
   checks: HTMLOListElement;
   /** Where messages that are not a check (storage blocked, the frame did not load) go. */
   notes: HTMLElement;
@@ -249,7 +249,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   const frame = h('div', { class: 'frame', 'data-state': 'idle' }, skeleton);
 
   const heading = h('h2', { id: `frame-heading-${uid}`, tabindex: '-1' }, 'Your app');
-  const checks = h('ol', { class: 'checks', role: 'status', 'aria-label': 'Checks' });
+  const checks = h('ol', { class: 'checks', 'aria-live': 'polite', 'aria-label': 'Checks' });
   const notes = h('div', { class: 'notes' });
   const ownTab = h('a', { class: 'link own-tab', target: '_blank', rel: 'noopener noreferrer', hidden: true }, 'Open in its own tab');
   const downloadButton = h('button', { type: 'button', class: 'ghost download' }, svg(glyph('archive')), 'Download bone.json');
