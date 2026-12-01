@@ -78,19 +78,18 @@ h1 span { display: block; }
 .go { display: inline-flex; align-items: center; gap: var(--s-1); margin-top: var(--s-3); font: var(--t-label); font-weight: 600; color: var(--accent-ink); }
 
 /* Phone: one column, in the order headline, the words, the chip, the three cards and the pill, all on the first screen.
-   The beams run down a rail in the left gutter and branch to the left edge of each card. */
+   The beams are desktop only: in one column the chip already sits right above the three cards it names. */
 @media (max-width: 899px) {
-  .top { height: 56px; padding-inline: var(--s-8) var(--s-4); }
+  .top { height: 56px; padding-inline: var(--s-5); }
   .launcher {
     grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "hero" "apps" "cta"; grid-template-rows: auto auto auto 1fr;
-    align-content: stretch; min-height: calc(100dvh - 56px); padding: var(--s-4) var(--s-4) 0 var(--s-8);
+    align-content: stretch; min-height: calc(100dvh - 56px); padding: var(--s-4) var(--s-5) 0;
   }
   h1 { font-size: 40px; line-height: 44px; }
   .lede { max-width: none; margin-top: var(--s-3); font: var(--t-body); }
   .lede .stakes { margin-bottom: var(--s-1); }
   .hero { flex-direction: row; justify-self: start; gap: var(--s-3); margin: var(--s-4) 0; }
-  .beam-start { left: calc(-1 * var(--s-3)); top: 100%; }
-  .beam-dock { left: 0; top: 50%; }
+  .launcher > svg.fx-beam { display: none; }
   .apps { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
   .apps li:nth-child(n) { margin-top: 0; }
   .card { flex-direction: row; align-items: center; gap: var(--s-3); min-height: 96px; padding: var(--s-3); }
@@ -98,7 +97,9 @@ h1 span { display: block; }
   .art oss-decay { zoom: .3; }
   .text { align-content: center; min-width: 0; padding: 0; }
   .name { margin-top: 0; font-size: 22px; line-height: 26px; }
-  .blurb { overflow: hidden; font: var(--t-label); text-overflow: ellipsis; white-space: nowrap; }
+  /* The name and what it does: the data source line waits for the desktop card. */
+  .eyebrow { display: none; }
+  .blurb { font: var(--t-label); color: var(--text-2); }
   /* The whole card is the link; on a phone the arrow line would only make three cards too tall for one screen. */
   .go { display: none; }
   .cta { align-self: end; flex-direction: column; align-items: stretch; gap: var(--s-1); margin: var(--s-4) 0 0; padding: 0 0 calc(var(--s-2) + env(safe-area-inset-bottom)); }

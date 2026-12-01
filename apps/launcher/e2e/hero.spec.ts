@@ -70,7 +70,7 @@ async function expectBeamsOnCards(page: Page): Promise<void> {
 for (const size of sizes) {
   test.describe(`the hero at ${size.viewport.width}x${size.viewport.height}`, () => {
     test.use({ viewport: size.viewport });
-    test.beforeEach((_, info) => {
+    test.beforeEach(({}, info) => {
       test.skip(info.project.name !== size.project, `runs in ${size.project}`);
     });
     const phone = size.viewport.width < 900;
@@ -114,19 +114,28 @@ for (const size of sizes) {
 
     test('each beam ends on its own card, and stays on it after the window is resized', async ({ page }) => {
       await open(page);
-      await expectBeamsOnCards(page);
-      if (!phone) {
-        const { ends } = await beamsAndCards(page);
-        // The cards are dealt at different heights, so the beams end at different heights.
-        expect(new Set(ends.map((e) => Math.round(e.y / 4))).size).toBeGreaterThanOrEqual(2);
+      const beamsShown = () => page.locator('main.launcher > svg.fx-beam').evaluateAll((s) => s.filter((e) => getComputedStyle(e).display !== 'none').length);
+      if (phone) {
+        // One column puts the chip right above its three cards, so the beams are a desktop picture only.
+        await expect.poll(beamsShown).toBe(0);
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect.poll(beamsShown).toBe(3);
+        await expect.poll(() => beamsAreOnCards(page)).toBe(true);
+        await page.setViewportSize(size.viewport);
+        await expect.poll(beamsShown).toBe(0);
+        return;
       }
+      await expectBeamsOnCards(page);
+      const { ends } = await beamsAndCards(page);
+      // The cards are dealt at different heights, so the beams end at different heights.
+      expect(new Set(ends.map((e) => Math.round(e.y / 4))).size).toBeGreaterThanOrEqual(2);
       // A resize inside the same arrangement.
-      await page.setViewportSize({ width: size.viewport.width + (phone ? -20 : -260), height: size.viewport.height });
+      await page.setViewportSize({ width: size.viewport.width - 260, height: size.viewport.height });
       await expect.poll(async () => (await beamsAndCards(page)).ends.length).toBe(3);
       await expect.poll(() => beamsAreOnCards(page)).toBe(true);
-      // The other arrangement: the beams are made again for it.
-      await page.setViewportSize(phone ? { width: 1280, height: 800 } : { width: 390, height: 844 });
-      await expect.poll(() => beamsAreOnCards(page)).toBe(true);
+      // The phone arrangement hides them, and they come back on the cards.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect.poll(beamsShown).toBe(0);
       await page.setViewportSize(size.viewport);
       await expect.poll(() => beamsAreOnCards(page)).toBe(true);
       await expectBeamsOnCards(page);
@@ -173,7 +182,8 @@ for (const size of sizes) {
         await expect(page.locator('.chip')).toHaveText('bone.json');
         await expect(page.locator('canvas')).toHaveCount(0);
         expect(await runningMotion(page)).toEqual([]);
-        await expectBeamsOnCards(page);
+        // The beams are drawn on a desktop only (one column puts the chip right above its cards).
+        if (!phone) await expectBeamsOnCards(page);
         await checkAxe(page);
       });
     });
