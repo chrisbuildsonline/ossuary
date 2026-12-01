@@ -210,15 +210,18 @@ const jsonCss = `
 .json k { color: #efe8da; } .json s { color: #ffb27a; text-decoration: none; } .json n { color: #a99bff; }
 `;
 
-const arrow = (w: number) =>
-  `<svg class="arrow" width="${w}" height="40" viewBox="0 0 ${w} 40"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ff9c6b" stop-opacity=".55"/><stop offset="1" stop-color="#ffb27a"/></linearGradient></defs><path d="M4 20H${w - 16}" stroke="url(#g)" stroke-width="5" stroke-linecap="round" stroke-dasharray="9 9"/><path d="M${w - 22} 9l13 11-13 11" fill="none" stroke="#ffb27a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+let arrows = 0;
+const arrow = (w: number) => {
+  const id = `beam${arrows++}`;
+  return `<svg class="arrow" width="${w}" height="40" viewBox="0 0 ${w} 40"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${w}" y2="0"><stop offset="0" stop-color="#ff9c6b" stop-opacity=".35"/><stop offset="1" stop-color="#ffb27a"/></linearGradient></defs><path d="M4 20H${w - 16}" stroke="url(#${id})" stroke-width="5" stroke-linecap="round" stroke-dasharray="9 9"/><path d="M${w - 22} 9l13 11-13 11" fill="none" stroke="#ffb27a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+};
 
 const img = (name: string) => `file://${join(shots, name)}`;
 
 /** The hero: a bone spec, then the skeleton, then three phones in three costumes. Sizes are for 1500 wide, times s. */
 function heroHtml(w: number, h: number, title: string, sub: string, s: number): string {
   const px = (n: number) => `${Math.round(n * s)}px`;
-  const phoneW = 240 * s;
+  const phoneW = 222 * s;
   return `<!doctype html><html><head><style>${baseCss}${jsonCss}
 .left { position: absolute; left: ${px(72)}; top: ${px(62)}; width: ${px(790)}; }
 .brand { font-size: ${px(30)}; color: #efe8da; }
@@ -229,11 +232,11 @@ function heroHtml(w: number, h: number, title: string, sub: string, s: number): 
 .flow { position: absolute; left: ${px(72)}; bottom: ${px(64)}; display: flex; align-items: center; gap: ${px(14)}; }
 .json { flex: none; padding: ${px(18)} ${px(22)} ${px(20)}; }
 .skeleton { flex: none; filter: drop-shadow(0 0 ${px(16)} rgba(239,232,218,.28)); }
-.phones { position: absolute; left: ${px(880)}; top: ${px(70)}; width: ${px(590)}; height: ${px(860)}; }
+.phones { position: absolute; left: ${px(858)}; top: ${px(60)}; width: ${px(590)}; height: ${px(860)}; }
 .phones img { position: absolute; width: ${phoneW}px; border-radius: ${px(30)}; box-shadow: 0 ${px(30)} ${px(60)} rgba(0,0,0,.6), 0 0 0 ${px(5)} #1c1f27, 0 0 0 ${px(6)} rgba(239,232,218,.16); }
-.phones img:nth-child(1) { left: 0; top: ${px(190)}; transform: rotate(-5deg); }
-.phones img:nth-child(2) { left: ${px(175)}; top: ${px(40)}; z-index: 2; }
-.phones img:nth-child(3) { left: ${px(350)}; top: ${px(190)}; transform: rotate(5deg); }
+.phones img:nth-child(1) { left: 0; top: ${px(190)}; transform: rotate(-4deg); }
+.phones img:nth-child(2) { left: ${px(198)}; top: ${px(50)}; z-index: 2; }
+.phones img:nth-child(3) { left: ${px(396)}; top: ${px(190)}; transform: rotate(4deg); }
 .glow { position: absolute; left: ${px(880)}; top: ${px(120)}; width: ${px(600)}; height: ${px(760)}; background: radial-gradient(closest-side, rgba(255,156,107,.20), transparent); }
 </style></head><body>${dust(70, w, h, 7)}<div class="glow"></div>
 <div class="left"><div class="brand">${boneMark()}Ossuary</div><h1 class="title">${title}</h1><p class="sub">${sub}</p></div>
@@ -340,7 +343,7 @@ async function main(): Promise<void> {
     if (problems.length > 0) throw new Error(`the build does not work from /ossuary/:\n${problems.join('\n')}`);
     mkdirSync(join(root, 'docs/gallery'), { recursive: true });
     await render(browser, heroHtml(1500, 1000, 'One spec.<br>Three <em>apps.</em>', 'Describe anything that expires in one JSON file and get a local-first countdown app. Food, warranties, library loans.', 1), { width: 1500, height: 1000 }, 'docs/thumbnail.png');
-    await render(browser, heroHtml(1280, 720, 'One spec.<br>Three <em>apps.</em>', 'Anything that expires, as a local-first countdown app.', 0.72), { width: 1280, height: 720 }, 'docs/youtube-thumb.png');
+    await render(browser, heroHtml(1280, 720, 'One spec.<br>Three <em>apps.</em>', 'Anything that expires, as a local-first app.', 0.72), { width: 1280, height: 720 }, 'docs/youtube-thumb.png');
     for (const [i, card] of gallery.entries()) {
       const needs = [...card.body.matchAll(/file:\/\/[^"]+/g)].map((m) => m[0].slice('file://'.length));
       if (!needs.every((f) => existsSync(f))) {
@@ -349,7 +352,7 @@ async function main(): Promise<void> {
       }
       await render(browser, galleryHtml(i + 1, card), { width: 1500, height: 1000 }, `docs/gallery/${String(i + 1).padStart(2, '0')}-${card.file}.png`);
     }
-    console.log(`wrote docs/thumbnail.png, docs/youtube-thumb.png and ${gallery.length} gallery images`);
+    console.log('wrote docs/thumbnail.png, docs/youtube-thumb.png and the gallery');
   } finally {
     await browser.close();
     server.close();
