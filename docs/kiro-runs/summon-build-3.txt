@@ -1,0 +1,357 @@
+# kiro-cli run: summon-build-3
+# date: 2026-12-01T13:47:49.257Z
+# command: kiro-cli chat --no-interactive --agent bone-builder "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: 9c7eb72
+# exit code: 0  duration: 1113.8 s
+
+## prompt
+Build task 11 of .kiro/specs/summon-an-app/tasks.md (11.1 to 11.8, the ported effects in packages/ossuary-core/src/ui/effects/), in order, test first. Read requirements.md (Requirement 12), design.md (the ported effects section) and tasks.md first, then packages/ossuary-core/src/ui/tokens.css, elements/base.ts, mode.ts and the motif tests for the house style of tests (happy-dom).
+
+You cannot reach the web, so here is how each Magic UI component (MIT) works. Port the behaviour faithfully to plain TS and CSS with tokens; colours come from tokens (bone, ember, sand, the accent), never the Magic UI defaults.
+- BorderBeam: a layer at inset 0 with a transparent border of about 1.5px and the same border radius as the box, masked so only the border shows (mask: linear-gradient(transparent, transparent) padding-box, linear-gradient(#000, #000) border-box; mask-composite: intersect). Inside it one square element (size about 200px, aspect-ratio 1) with a linear gradient from colorFrom to colorTo to transparent, moved along the border with offset-path: rect(0 auto auto 0 round <radius>) and offset-distance animated 0% to 100%, linear, infinite, duration about 6s.
+- ShimmerButton: inside the pill, a layer at inset 0 with container-type: size and a 2px blur; in it a square of height 100cqh that slides across (keyframes: to { transform: translate(calc(100cqw - 100%), 0) }, duration about 3s, alternate), holding a larger child rotated by a "spin-around" keyframe (0% rotate(0), 15% and 35% rotate(90deg), 65% and 85% rotate(270deg), 100% rotate(360deg)) whose background is conic-gradient(from calc(270deg - (var(--spread) * 0.5)), transparent 0, var(--shimmer-color) var(--spread), transparent var(--spread)) with --spread 90deg. Then the pill's own background sits on top inset by the shimmer size (about 0.05em), so only a thin moving light shows at the edge, plus an inner highlight shadow (inset 0 -8px 10px of the text colour at low alpha). The label stays above everything.
+- AnimatedBeam: an absolutely placed SVG over a container. Path from the centre of element A to the centre of element B (relative to the container, with optional x/y offsets): M sx,sy Q (sx+ex)/2, sy - curvature, ex,ey. A base path with the path colour at opacity 0.2 and width 2, then the same path stroked with a linearGradient (userSpaceOnUse) whose stops are start colour at opacity 0, start colour, stop colour, stop colour at opacity 0; the gradient's x1/x2 animate from 10%/0% to 110%/100% over about 4s, linear, infinite (reverse swaps them). Recompute on ResizeObserver of the container and both elements, and on window resize.
+- NumberTicker: a spring from 0 to the value (damping 60, stiffness 100, as Magic UI uses with motion's useSpring), started when the element is in view; the text is formatted with Intl.NumberFormat('en-US') and uses tabular numbers. A plain closed-form or stepped spring is fine; the last frame must be the exact value.
+- BlurFade: from opacity 0, a 6px blur and a 6px offset to opacity 1, blur 0, offset 0, duration 0.4s, ease-out, delay 0.04s + delay + index * step, started when in view. Use the Web Animations API with fill backwards so the content is visible when animations do not run.
+- MagicCard: on pointermove (mouse only), set --x/--y on the card; a layer shows radial-gradient(<size, about 220px> circle at var(--x) var(--y), <the card's accent tint>, transparent 100%) at about 0.8 opacity, and a second, border-only layer with the same gradient in the accent; on pointerleave move the light off the card (-size).
+- Particles: a canvas sized to its parent with devicePixelRatio. Each speck has x, y, translateX/Y, size (floor(random*2) + 0.4), alpha 0 and a targetAlpha of random*0.6 + 0.1 (keep the result low, the spec says low alpha), dx and dy of (random - 0.5) * 0.1, and magnetism 0.1 + random*4. Each frame: fade alpha in, and fade it down near an edge (distance to the closest edge 0..20 px maps to 0..1); move by dx/dy; ease translateX/Y toward the pointer: translate += (pointer / (staticity 50 / magnetism) - translate) / ease 50; respawn a speck that leaves the canvas. At most 60 specks, as the spec says. Pass the random source in, so tests are deterministic.
+
+Each ported file starts with the credit comment the spec asks for. Under prefers-reduced-motion every effect shows its end state and nothing moves. Keep the core free of domain words. Do not wire the effects into the launcher or the summon page yet (tasks 7, 8.2 and 12 do that), except the gallery states and DESIGN.md section in 11.8. The gallery e2e case in 11.8: write it next to packages/ossuary-core/e2e/gallery.spec.ts, following that file, but do not run Playwright.
+
+After each sub-task run `bun run test` and `bun run typecheck`; at the end also `bun run hook:boundary`. Tick each sub-task only when its tests pass. Do not start task 7 or later. Make one tool call at a time. End with the summary.
+
+## stdout
+Tick 11.1.Amount is `a`'s share. Swap the arguments: the label colour at `highlight` over the lit face.Use a plain function type for `disconnect`.Add the ticker export to the index, then run.Tick the parent task 11, since all of its sub-tasks are done.Task 11 (11.1 to 11.8) is built and ticked in `tasks.md`, and the unit tests and typecheck pass. Nothing was checked in a browser, and the Playwright cases I wrote were not run.
+
+**What I changed**
+
+All paths are under `packages/ossuary-core` unless noted.
+
+New in `src/ui/effects/`:
+- `motion.ts`, `effects.css`, `index.ts`, `stubs.ts` (a test helper)
+- `border-beam.ts`, `shimmer.ts`, `beam.ts`, `ticker.ts`, `blur-fade.ts`, `spotlight.ts`, `dust.ts`
+- A test file for each of them, plus `credits.test.ts`
+
+Edited:
+- `gallery/gallery.ts` (an "Effects" block with a sample of each)
+- `e2e/gallery.spec.ts` (3 new cases)
+- `design/DESIGN.md` (new section 11, plus a pointer from section 5)
+- `.kiro/specs/summon-an-app/tasks.md` (ticks)
+
+**Commands run**
+
+| Command | Result |
+|---|---|
+| `bun run test` | Passed after each sub-task and at the end: 131 files, 1430 tests, plus the three time-zone runs. |
+| `bun run typecheck` | Passed after each sub-task and at the end. |
+| `bun run hook:boundary` | Passed ("Core boundary holds"). |
+
+I also ran `bun run test:one`, once, to see 11.3's test fail first. It runs the whole suite, so it failed on the missing `shimmer` import.
+
+Failures I fixed along the way:
+- The shimmer contrast test read `tokens.css` with a URL that happy-dom (the test DOM) doesn't support.
+- `mixHex` had its arguments the wrong way round.
+- A `vi.fn` type error in the beam test.
+- A 2000-frame dust loop with per-speck `expect` calls timed out.
+
+**Deviations and decisions**
+- **Red runs.** I wrote each test before its code but only ran the failing state once (11.3).
+- **Stray command.** I tried a bare `echo` that isn't on the allowlist. It was denied and ran nothing.
+- **Script motion.** `motion-source.test.ts` fails any file that calls `requestAnimationFrame` or `.animate(` without the literal `matchMedia('(prefers-reduced-motion: reduce)')`. So all frame and animation calls go through `requestFrame` and `animateEl` in `motion.ts`, and the other effects don't read `matchMedia` themselves.
+- **Credits test.** It lists the ported files, and each sub-task added its row first. The test stayed green and the list was complete at 11.7.
+- **Your numbers over the design doc.** Where your message and `design.md` differ, I used yours: the border beam is 200px and 6s, the beam pulse 4s, blur-fade 0.4s with a 6px rise, and the ticker spring damping 60 and stiffness 100. That spring is overdamped, so it never overshoots.
+- **Variable names.** I used `--spot-x` and `--spot-y` (the design doc's names) rather than `--x` and `--y`, because `--x`/`--y` are too generic.
+- **Beam path.** `beamPath` bows a level run upward by half the curvature, as Magic UI does, and a vertical run to the left. With curvature 0 it is a straight line. The base path is at opacity 0.2 while the pulse runs and at full `--line-strong` when still.
+- **Colour literals.** The mask uses `var(--text)` instead of `#000`, since only alpha matters there.
+- **Dust.** Its canvas sits at `z-index: -1` inside a host marked `data-dust`, so page content stays above it. Speck alpha is capped at 0.35.
+
+**Risks**
+- The border-beam mask follows your description, `mask-composite: intersect` with no `-webkit-` fallback. Please check that the ring shows in Chrome and Safari.
+- The new e2e cases and the new "Effects" gallery block are untested. The gallery's Tab-walk, 44px-target and axe checks now cover that block, so run `bun run e2e` for them.
+
+**Left:** tasks 7 and 8 onward, as you asked. Task 5.2 was already open before this work and I didn't touch it. The effects are not yet wired into the launcher or the summon page.
+
+## stderr
+[tool] Reading tasks.md:1
+[tool] status: Completed
+[tool] Searching for '12\.|Ported effects|ported effects' in requirements.md
+[tool] status: Completed
+[tool] Reading requirements.md:210-239
+[tool] Searching for '^#+ .*(ffect|Ported)' in design.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading design.md:101-190
+[tool] Finding packages/ossuary-core/src/ui/**/* in ossuary
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading tokens.css:1, base.ts:1, mode.ts:1
+[tool] status: Completed
+[tool] Reading motifs.test.ts:1-80, styles.ts:1, index.ts:1
+[tool] status: Completed
+[tool] Searching for 'domainWords|DOMAIN_WORDS|WORDS\s*=' in scripts
+[tool] Reading mode.test.ts:1-40
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading domain-words.json:1
+[tool] status: Completed
+[tool] Searching for 'import\.meta\.glob|vite/client' in ossuary
+[tool] status: Completed
+[tool] Searching for 'node:fs|\?raw' in ui
+[tool] status: Completed
+[tool] Reading motion-source.test.ts:1-50, assets.d.ts:1
+[tool] status: Completed
+[tool] Reading motion-source.test.ts:51
+[tool] status: Completed
+[tool] Creating motion.test.ts
+[tool] status: Completed
+[tool] Creating stubs.ts
+[tool] status: Completed
+[tool] Creating credits.test.ts
+[tool] status: Completed
+[tool] Editing credits.test.ts
+[tool] Creating motion.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing motion.ts
+[tool] Editing motion.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating effects.css
+[tool] Creating index.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Creating border-beam.test.ts
+[tool] Editing credits.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating border-beam.ts
+[tool] Editing effects.css
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing effects.css
+[tool] Creating index.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Searching for '^export (function|const)' in ui
+[tool] Reading contrast-tokens.test.ts:1-40
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating shimmer.test.ts
+[tool] Running: bun run test:one
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating shimmer.ts
+[tool] Running: echo
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: echo
+[tool] status: Completed
+[tool] Editing effects.css
+[tool] Editing credits.test.ts
+[tool] Editing index.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'readFileSync|dirname|resolve' in oss-list.test.ts
+[tool] status: Completed
+[tool] Editing shimmer.test.ts
+[tool] Editing shimmer.test.ts
+[tool] Editing shimmer.test.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading color.ts:37
+[tool] status: Completed
+
+[tool] Editing shimmer.test.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Creating beam.test.ts
+[tool] status: Completed
+[tool] Editing beam.test.ts
+[tool] Editing credits.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating beam.ts
+[tool] status: Completed
+[tool] Editing beam.ts
+[tool] Editing beam.ts
+[tool] Editing beam.test.ts
+[tool] Editing beam.test.ts
+[tool] Editing effects.css
+[tool] Editing index.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Reading beam.test.ts:109-130
+[tool] status: Completed
+
+[tool] Editing beam.test.ts
+[tool] Editing beam.test.ts
+[tool] Editing beam.test.ts
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Reading oss-pill.ts:1
+[tool] status: Completed
+[tool] Creating ticker.test.ts
+[tool] Editing credits.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating ticker.ts
+[tool] status: Completed
+[tool] Editing ticker.test.ts
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Editing index.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Creating blur-fade.test.ts
+[tool] Editing credits.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating blur-fade.ts
+[tool] Editing index.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Creating spotlight.test.ts
+[tool] Creating dust.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing dust.test.ts
+[tool] Editing dust.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing credits.test.ts
+[tool] Creating spotlight.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing effects.css
+[tool] status: Completed
+[tool] Creating dust.ts
+[tool] Editing index.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading dust.test.ts:72-93
+[tool] status: Completed
+[tool] Editing dust.test.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Finding {gallery,e2e}/**/* in ossuary-core
+[tool] status: Completed
+[tool] Reading gallery.ts:1, gallery.spec.ts:1, gallery-loading.test.ts:1
+[tool] status: Completed
+[tool] Searching for 'settle|getAnimations|finished|iterations' in a11y.ts
+[tool] status: Completed
+[tool] Editing effects.css
+[tool] Editing dust.ts
+[tool] Editing dust.ts
+[tool] Editing dust.test.ts
+[tool] Editing dust.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing gallery.ts
+[tool] Editing gallery.ts
+[tool] Editing gallery.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing gallery.ts
+[tool] status: Completed
+[tool] Editing gallery.ts
+[tool] Editing gallery.ts
+[tool] Editing gallery.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing gallery.spec.ts
+[tool] status: Completed
+[tool] Editing gallery.spec.ts
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'DESIGN\.md['"`)]' in ossuary
+[tool] status: Completed
+[tool] Editing DESIGN.md
+[tool] Searching for 'Cards rise 8px into place' in DESIGN.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for '^## 11|^## 10|Magic UI' in DESIGN.md
+[tool] status: Completed
+[tool] Reading DESIGN.md:250-252
+[tool] status: Completed
+[tool] Editing DESIGN.md
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Running: bun run hook:boundary
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] Searching for '^- \[.\] 11' in tasks.md
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
