@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // `bun run thumbnails`: the Devpost and YouTube thumbnails and the captioned gallery, rendered with Playwright from
 // real screenshots of the built apps.
 //   1. Builds the launcher and the three apps into a temp folder and serves it at /ossuary/, the GitHub Pages path.
@@ -5,6 +6,7 @@
 //   3. Lays the captures out in HTML with the bundled Space Grotesk and Inter (OFL) and screenshots each layout:
 //      docs/thumbnail.png (1500x1000), docs/youtube-thumb.png (1280x720), docs/gallery/NN-*.png (1500x1000 each).
 // No address bar is drawn, so no URL appears in any image.
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -41,16 +43,21 @@ async function build(): Promise<string> {
   const site = join(tmp, 'site');
   mkdirSync(site);
   const out = join(site, 'ossuary');
-  const run = Bun.spawnSync(['bun', 'scripts/build-dist.ts', '--out', out], { cwd: root, stdout: 'ignore', stderr: 'inherit' });
-  if (run.exitCode !== 0) throw new Error('build failed');
+  const run = spawnSync('bun', ['scripts/build-dist.ts', '--out', out], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  if (run.status !== 0) throw new Error('build failed');
   return site;
 }
+
+const problems: string[] = [];
 
 async function capture(browser: Browser, base: string): Promise<void> {
   const fresh = async (size: { width: number; height: number }) => {
     const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: size.width < 900 });
     const page = await context.newPage();
-    page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+    // The captures double as a check that every page works from the /ossuary/ sub-path, as on GitHub Pages.
+    page.on('pageerror', (e) => problems.push(`page error on ${page.url()}: ${e.message}`));
+    page.on('console', (m) => m.type() === 'error' && problems.push(`console error on ${page.url()}: ${m.text()}`));
+    page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} for ${r.url()}`));
     return { context, page };
   };
 
@@ -330,6 +337,7 @@ async function main(): Promise<void> {
   const browser = await chromium.launch();
   try {
     if (!reuse) await capture(browser, base);
+    if (problems.length > 0) throw new Error(`the build does not work from /ossuary/:\n${problems.join('\n')}`);
     mkdirSync(join(root, 'docs/gallery'), { recursive: true });
     await render(browser, heroHtml(1500, 1000, 'One spec.<br>Three <em>apps.</em>', 'Describe anything that expires in one JSON file and get a local-first countdown app. Food, warranties, library loans.', 1), { width: 1500, height: 1000 }, 'docs/thumbnail.png');
     await render(browser, heroHtml(1280, 720, 'One spec.<br>Three <em>apps.</em>', 'Anything that expires, as a local-first countdown app.', 0.72), { width: 1280, height: 720 }, 'docs/youtube-thumb.png');
