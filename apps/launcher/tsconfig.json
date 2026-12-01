@@ -6,9 +6,17 @@
     "typeRoots": ["../../packages/ossuary-core/node_modules/@types"],
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
-    "rootDir": "..",
+    "rootDir": "../..",
     "outDir": "node_modules/.tmp/tsc"
   },
-  "include": ["src", "e2e", "../pantry-reaper/bone.json", "../warranty-wraith/bone.json", "../library-lich/bone.json"],
+  "include": [
+    "src",
+    "e2e",
+    "../pantry-reaper/bone.json",
+    "../warranty-wraith/bone.json",
+    "../library-lich/bone.json",
+    "../../scripts/boundary-rules.ts",
+    "../../scripts/domain-words.json"
+  ],
   "references": [{ "path": "../../packages/ossuary-core" }]
 }
