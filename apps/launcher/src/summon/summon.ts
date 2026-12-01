@@ -1,0 +1,582 @@
+// The summon page: a form on the left, the app frame and its checks in the middle and the live bone spec on the right.
+// This module builds the page and keeps the three in step. The ritual itself (bones, checks, the frame) is ritual.ts,
+// handed in as `raise`, so the page can be tested without it. Tokens only: every colour comes from the core stylesheet.
+import { type BoneSpec, type Theme } from '../../../../packages/ossuary-core/src/schema/index.ts';
+import { type Now } from '../../../../packages/ossuary-core/src/engine/index.ts';
+import { h, svg } from '../../../../packages/ossuary-core/src/ui/elements/base.ts';
+import '../../../../packages/ossuary-core/src/ui/elements/oss-decay.ts';
+import '../../../../packages/ossuary-core/src/ui/elements/oss-mode-toggle.ts';
+import { type Download, downloadText } from '../../../../packages/ossuary-core/src/ui/download.ts';
+import { type Effect, blurFade, shimmer, startDust } from '../../../../packages/ossuary-core/src/ui/effects/index.ts';
+import { glyph, toneGlyph } from '../../../../packages/ossuary-core/src/ui/glyphs.ts';
+import { loadDisplayFont } from '../../../../packages/ossuary-core/src/ui/fonts.ts';
+import { ensureDocumentTokens } from '../../../../packages/ossuary-core/src/ui/styles.ts';
+import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
+import { type Motif, type PaletteId, type SummonInput, type Unit, buildSpec } from './build-spec';
+import { palettes, presets } from './presets';
+import { runRitual } from './ritual';
+
+/** The pieces of the page the ritual moves things between. */
+export interface SummonParts {
+  /** The grid that holds the three panels. The flying bones live in a layer over it. */
+  page: HTMLElement;
+  form: HTMLFormElement;
+  /** Disabled while the ritual runs, so the form cannot change under it. */
+  fields: HTMLFieldSetElement;
+  /** The JSON panel: where the bones fly from. */
+  json: HTMLElement;
+  /** The app frame: where they land, and the host of the border light. */
+  frame: HTMLElement;
+  skeleton: HTMLElement;
+  /** The five places a bone lands: top bar, headline, two cards and the pill. */
+  slots: HTMLElement[];
+  iframe: HTMLIFrameElement;
+  /** The heading above the frame. Focus moves here when the app starts. */
+  heading: HTMLElement;
+  /** The three checks, a list with role="status". */
+  checks: HTMLOListElement;
+  /** Where messages that are not a check (storage blocked, the frame did not load) go. */
+  notes: HTMLElement;
+  bones: HTMLElement;
+  ownTab: HTMLAnchorElement;
+}
+
+export interface SummonDeps {
+  /** Runs the ritual for a valid spec. The page keeps the form shut until it settles. */
+  raise?: (spec: BoneSpec, parts: SummonParts) => Promise<unknown>;
+  download?: Download;
+  /** Called with the theme of every valid spec, so the page can load its display face. */
+  onTheme?: (theme: Theme) => void;
+  /** False in a test that does not want dust, shimmer and the entrance. */
+  effects?: boolean;
+}
+
+export interface SummonPage {
+  readonly parts: SummonParts;
+  /** The spec the form builds right now, or nothing while it is not valid. */
+  spec(): BoneSpec | undefined;
+  /** Removes the effects and listeners the page added. */
+  stop(): void;
+}
+
+interface Row {
+  label: string;
+  amount: string;
+  unit: Unit;
+}
+interface FormState {
+  name: string;
+  lifespans: Row[];
+  motif: Motif;
+  palette: PaletteId;
+}
+interface Errors {
+  name?: string;
+  rows: { label?: string; amount?: string; unit?: string }[];
+}
+
+const MAX_LIFESPANS = 4;
+const UNITS: readonly (readonly [Unit, string])[] = [
+  ['day', 'days'],
+  ['week', 'weeks'],
+  ['month', 'months'],
+  ['year', 'years'],
+];
+const MOTIFS: readonly (readonly [Motif, string])[] = [
+  ['candle', 'Candle'],
+  ['ghost', 'Ghost'],
+  ['hourglass', 'Hourglass'],
+];
+
+const toRows = (lifespans: readonly { label: string; amount: number; unit: Unit }[]): Row[] =>
+  lifespans.map((l) => ({ label: l.label, amount: String(l.amount), unit: l.unit }));
+
+/** The builder's input for the current form. An amount that is not a number reaches buildSpec as NaN and is reported there. */
+const inputOf = (s: FormState): SummonInput => ({
+  name: s.name,
+  lifespans: s.lifespans.map((l) => ({ label: l.label, amount: Number(l.amount), unit: l.unit })),
+  motif: s.motif,
+  palette: s.palette,
+});
+
+/** Sorts the builder's `path: message` issues onto the fields they belong to. Issues with no field stay in the status. */
+function fieldErrors(issues: readonly string[], rows: number): Errors {
+  const errors: Errors = { rows: Array.from({ length: rows }, () => ({})) };
+  for (const issue of issues) {
+    const at = issue.indexOf(': ');
+    if (at < 0) continue;
+    const path = issue.slice(0, at);
+    const message = issue.slice(at + 2);
+    if (path === 'name' || path === 'id') errors.name ??= message;
+    const row = /^lifespans\[(\d+)\]\.(label|amount|unit)$/.exec(path);
+    if (row) {
+      const target = errors.rows[Number(row[1])];
+      const key = row[2] as 'label' | 'amount' | 'unit';
+      if (target) target[key] ??= message;
+    }
+  }
+  return errors;
+}
+
+let uid = 0;
+
+/** A text field with its label above it and a place for its error. */
+function field(labelText: string, control: HTMLElement, error: HTMLElement): HTMLElement {
+  return h('div', { class: 'field' }, h('label', { class: 'field-label', for: control.id }, labelText), control, error);
+}
+
+const errorLine = (id: string): HTMLElement => h('p', { class: 'error', id, hidden: true }, svg(glyph('alert')), h('span'));
+
+/** Shows or clears an error under a control, wired to it with aria-describedby. */
+function setError(control: HTMLElement, error: HTMLElement, message: string | undefined): void {
+  const text = error.querySelector('span');
+  if (message === undefined) {
+    error.hidden = true;
+    if (text) text.textContent = '';
+    control.removeAttribute('aria-describedby');
+    control.setAttribute('aria-invalid', 'false');
+    return;
+  }
+  if (text) text.textContent = message;
+  error.hidden = false;
+  control.setAttribute('aria-describedby', error.id);
+  control.setAttribute('aria-invalid', 'true');
+}
+
+export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPage {
+  const doc = root.ownerDocument;
+  const first = presets[0];
+  const state: FormState = {
+    name: first?.name ?? '',
+    lifespans: toRows(first?.lifespans ?? []),
+    motif: first?.motif ?? 'candle',
+    palette: palettes[0]?.id ?? 'ember',
+  };
+  let spec: BoneSpec | undefined;
+  let busy = false;
+  let json = '';
+  const fx: Effect[] = [];
+  let shine: Effect | undefined;
+
+  // ---- the form ------------------------------------------------------------------------------------------------------
+  const nameId = `summon-name-${++uid}`;
+  const nameInput = h('input', {
+    id: nameId,
+    name: 'name',
+    type: 'text',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    class: 'control',
+    'aria-invalid': 'false',
+  });
+  nameInput.value = state.name;
+  const nameError = errorLine(`${nameId}-error`);
+
+  const chips = h(
+    'div',
+    { class: 'chips', role: 'group', 'aria-labelledby': `${nameId}-presets` },
+    presets.map((p) => h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', 'data-preset': p.name }, p.name)),
+  );
+
+  const rowsBox = h('div', { class: 'lifespans' });
+  const addButton = h('button', { type: 'button', class: 'ghost add-lifespan' }, svg(glyph('plus')), 'Add a lifespan');
+
+  const radio = (name: string, value: string, label: string, lead: Node | null, checked: boolean): HTMLElement => {
+    const input = h('input', { type: 'radio', name, value, id: `${name}-${value}` });
+    input.checked = checked;
+    return h('label', { class: 'choice', for: input.id }, input, lead, h('span', { class: 'choice-label' }, label));
+  };
+  const motifs = h(
+    'fieldset',
+    { class: 'group' },
+    h('legend', { class: 'field-label' }, 'Motif'),
+    h(
+      'div',
+      { class: 'choices motifs' },
+      MOTIFS.map(([value, label]) =>
+        radio('motif', value, label, h('oss-decay', { motif: value, tone: 'steady', fraction: '0.6', size: 's' }), value === state.motif),
+      ),
+    ),
+  );
+  const swatches = h(
+    'fieldset',
+    { class: 'group' },
+    h('legend', { class: 'field-label' }, 'Palette'),
+    h(
+      'div',
+      { class: 'choices palettes' },
+      palettes.map((p) => {
+        const dot = h('span', { class: 'dot', 'aria-hidden': 'true' });
+        if (p.theme.accent) dot.style.setProperty('--swatch', p.theme.accent);
+        return radio('palette', p.id, p.name, dot, p.id === state.palette);
+      }),
+    ),
+  );
+
+  const raiseButton = h('button', { type: 'submit', class: 'pill' }, 'Raise it');
+  const fields = h(
+    'fieldset',
+    { class: 'fields' },
+    field('What expires?', nameInput, nameError),
+    h('div', { class: 'presets' }, h('p', { class: 'field-label', id: `${nameId}-presets` }, 'Or start from'), chips),
+    h('div', { class: 'group lifespan-group' }, h('p', { class: 'field-label' }, 'How long it lasts'), rowsBox, addButton),
+    motifs,
+    swatches,
+  );
+  const form = h('form', { class: 'form', novalidate: true }, fields, h('div', { class: 'raise' }, raiseButton));
+
+  // ---- the frame -----------------------------------------------------------------------------------------------------
+  const skName = h('span', { class: 'sk-name' });
+  const skPill = h('div', { class: 'sk-pill sk-slot', 'data-slot': 'pill' });
+  const skeletonCard = (tone: string, fraction: string, slot: string): HTMLElement =>
+    h(
+      'div',
+      { class: 'sk-card sk-slot', 'data-slot': slot },
+      h('oss-decay', { motif: state.motif, tone, fraction, size: 's' }),
+      h('span', { class: 'sk-lines' }, h('span', { class: 'sk-line' }), h('span', { class: 'sk-line short' })),
+    );
+  const skeleton = h(
+    'div',
+    { class: 'skeleton', 'aria-hidden': 'true' },
+    h('div', { class: 'sk-bar sk-slot', 'data-slot': 'bar' }, svg(glyph('bone')), skName),
+    h('div', { class: 'sk-title sk-slot', 'data-slot': 'title' }, h('span', { class: 'sk-line wide' }), h('span', { class: 'sk-line' })),
+    h('div', { class: 'sk-cards' }, skeletonCard('urgent', '0.3', 'card-1'), skeletonCard('fresh', '0.8', 'card-2')),
+    skPill,
+  );
+  // The frame element is made here and attached by the ritual when the app starts, so a page that never raises
+  // an app never loads a second document.
+  const iframe = h('iframe', { class: 'app', title: 'Your app' });
+  const frame = h('div', { class: 'frame', 'data-state': 'idle' }, skeleton);
+
+  const heading = h('h2', { id: `frame-heading-${uid}`, tabindex: '-1' }, 'Your app');
+  const checks = h('ol', { class: 'checks', role: 'status', 'aria-label': 'Checks' });
+  const notes = h('div', { class: 'notes' });
+  const ownTab = h('a', { class: 'link own-tab', target: '_blank', rel: 'noopener noreferrer', hidden: true }, 'Open in its own tab');
+  const downloadButton = h('button', { type: 'button', class: 'ghost download' }, svg(glyph('archive')), 'Download bone.json');
+  const ritualPanel = h(
+    'section',
+    { class: 'panel ritual', id: 'panel-ritual', 'aria-labelledby': heading.id },
+    h('p', { class: 'eyebrow' }, '2 · Your app'),
+    heading,
+    frame,
+    checks,
+    notes,
+    h(
+      'div',
+      { class: 'actions' },
+      ownTab,
+      downloadButton,
+    ),
+    h('p', { class: 'hint' }, 'Want it as a folder? Download the spec and run ', h('code', {}, 'bun run bone-forge'), ' to scaffold it.'),
+  );
+
+  // ---- the JSON ------------------------------------------------------------------------------------------------------
+  const status = h('div', { class: 'status', id: 'spec-status', role: 'status' });
+  const code = h('code');
+  const pre = h('pre', { class: 'json', role: 'region', 'aria-label': 'Bone spec JSON', tabindex: '0' }, code);
+  const jsonPanel = h(
+    'section',
+    { class: 'panel json-panel', id: 'panel-json', 'aria-labelledby': 'json-heading' },
+    h(
+      'div',
+      { class: 'panel-body' },
+      h('p', { class: 'eyebrow' }, '3 · The spec'),
+      h('h2', { id: 'json-heading' }, 'Bone spec'),
+      status,
+      pre,
+    ),
+  );
+
+  const formPanel = h(
+    'section',
+    { class: 'panel form-panel', id: 'panel-form', 'aria-labelledby': 'form-heading' },
+    h('p', { class: 'eyebrow' }, '1 · Describe it'),
+    h('h2', { id: 'form-heading' }, 'Name it'),
+    form,
+  );
+
+  const bones = h('div', { class: 'bones', 'aria-hidden': 'true' });
+  const grid = h('div', { class: 'summon-grid' }, formPanel, ritualPanel, jsonPanel, bones);
+
+  const top = h(
+    'header',
+    { class: 'top' },
+    h('a', { class: 'brand', href: 'index.html' }, svg(glyph('bone')), 'Ossuary'),
+    h('div', { class: 'top-end' }, h('oss-mode-toggle'), h('a', { class: 'link', href: 'index.html' }, 'All apps')),
+  );
+  const main = h(
+    'main',
+    { class: 'summon' },
+    h(
+      'div',
+      { class: 'summon-intro' },
+      h('h1', {}, 'Raise a new app'),
+      h('p', { class: 'lede' }, 'Name a thing that expires. Its bone spec builds itself, then runs as a real app on this device.'),
+    ),
+    grid,
+  );
+  root.replaceChildren(top, main);
+
+  const parts: SummonParts = {
+    page: grid,
+    form,
+    fields,
+    json: jsonPanel,
+    frame,
+    skeleton,
+    slots: [...skeleton.querySelectorAll<HTMLElement>('.sk-slot')],
+    iframe,
+    heading,
+    checks,
+    notes,
+    bones,
+    ownTab,
+  };
+
+  // ---- keeping the three in step -------------------------------------------------------------------------------------
+  const rowControls: { label: HTMLElement; labelError: HTMLElement; amount: HTMLElement; amountError: HTMLElement }[] = [];
+
+  function renderRows(): void {
+    rowControls.length = 0;
+    const errors = fieldErrors(buildSpec(inputOf(state)).issues, state.lifespans.length);
+    rowsBox.replaceChildren(
+      ...state.lifespans.map((row, i) => {
+        const base = `${nameId}-l${i}`;
+        const label = h('input', { id: `${base}-label`, name: 'label', type: 'text', autocomplete: 'off', class: 'control', 'aria-invalid': 'false' });
+        label.value = row.label;
+        const amount = h('input', {
+          id: `${base}-amount`,
+          name: 'amount',
+          type: 'number',
+          inputmode: 'numeric',
+          min: '1',
+          max: '999',
+          step: '1',
+          class: 'control',
+          'aria-invalid': 'false',
+        });
+        amount.value = row.amount;
+        const unit = h(
+          'select',
+          { id: `${base}-unit`, name: 'unit', class: 'control' },
+          UNITS.map(([value, plural]) => h('option', { value }, plural)),
+        );
+        unit.value = row.unit;
+        const labelError = errorLine(`${base}-label-error`);
+        const amountError = errorLine(`${base}-amount-error`);
+        const remove = h(
+          'button',
+          { type: 'button', class: 'remove', 'aria-label': `Remove lifespan ${i + 1}` },
+          svg(glyph('minus')),
+        );
+        remove.disabled = state.lifespans.length <= 1;
+
+        label.addEventListener('input', () => {
+          row.label = label.value;
+          refresh();
+        });
+        amount.addEventListener('input', () => {
+          row.amount = amount.value;
+          refresh();
+        });
+        unit.addEventListener('change', () => {
+          row.unit = unit.value as Unit;
+          refresh();
+        });
+        remove.addEventListener('click', () => {
+          state.lifespans.splice(i, 1);
+          renderRows();
+          refresh();
+          rowsBox.querySelector<HTMLInputElement>('input[name="label"]')?.focus();
+        });
+        const el = h(
+          'fieldset',
+          { class: 'lifespan' },
+          h('legend', {}, `Lifespan ${i + 1}`),
+          field('Label', label, labelError),
+          h(
+            'div',
+            { class: 'row-line' },
+            field('Length', amount, amountError),
+            field('Unit', unit, h('span')),
+            remove,
+          ),
+        );
+        // Remembered, so refresh() can update the errors without rebuilding the row (and losing focus while typing).
+        rowControls[i] = { label, labelError, amount, amountError };
+        const own = errors.rows[i];
+        setError(label, labelError, own?.label);
+        setError(amount, amountError, own?.amount);
+        return el;
+      }),
+    );
+    addButton.hidden = state.lifespans.length >= MAX_LIFESPANS;
+  }
+
+  function renderStatus(issues: readonly string[]): void {
+    if (issues.length === 0) {
+      status.replaceChildren(h('span', { class: 'status-pill tone-fresh' }, svg(toneGlyph('fresh')), 'Valid bone spec'));
+      return;
+    }
+    status.replaceChildren(
+      h('span', { class: 'status-pill tone-urgent' }, svg(toneGlyph('urgent')), 'Not valid yet'),
+      h('ul', { class: 'issues' }, issues.map((issue) => h('li', {}, issue))),
+    );
+  }
+
+  function syncControls(): void {
+    raiseButton.disabled = busy || spec === undefined;
+    fields.disabled = busy;
+    downloadButton.disabled = spec === undefined;
+    const want = deps.effects !== false && !raiseButton.disabled;
+    if (want && !shine) shine = shimmer(raiseButton);
+    else if (!want && shine) {
+      shine.stop();
+      shine = undefined;
+    }
+  }
+
+  function refresh(): void {
+    const result = buildSpec(inputOf(state));
+    spec = result.spec;
+    const errors = fieldErrors(result.issues, state.lifespans.length);
+    setError(nameInput, nameError, errors.name);
+    state.lifespans.forEach((_, i) => {
+      const controls = rowControls[i];
+      const own = errors.rows[i];
+      if (!controls) return;
+      setError(controls.label, controls.labelError, own?.label);
+      setError(controls.amount, controls.amountError, own?.amount);
+    });
+    renderStatus(result.issues);
+    if (spec) {
+      json = JSON.stringify(spec, null, 2);
+      code.textContent = json;
+      applyTheme(frame, spec.theme);
+      if (spec.theme) deps.onTheme?.(spec.theme);
+      for (const decay of skeleton.querySelectorAll('oss-decay')) decay.setAttribute('motif', state.motif);
+      skName.textContent = spec.name;
+      skPill.textContent = spec.copy?.addLabel ?? `Add ${spec.name}`;
+    } else {
+      json = '';
+      code.textContent = 'The bone spec appears here once the form is valid.';
+    }
+    for (const chip of chips.querySelectorAll<HTMLElement>('.chip')) {
+      const p = presets.find((x) => x.name === chip.dataset.preset);
+      const same =
+        p !== undefined &&
+        p.name === state.name &&
+        p.lifespans.length === state.lifespans.length &&
+        toRows(p.lifespans).every((r, i) => {
+          const own = state.lifespans[i];
+          return own !== undefined && r.label === own.label && r.amount === own.amount && r.unit === own.unit;
+        });
+      chip.setAttribute('aria-pressed', String(same));
+    }
+    syncControls();
+  }
+
+  // ---- events --------------------------------------------------------------------------------------------------------
+  nameInput.addEventListener('input', () => {
+    state.name = nameInput.value;
+    refresh();
+  });
+  chips.addEventListener('click', (e) => {
+    const chip = (e.target as Element).closest<HTMLElement>('.chip');
+    const preset = presets.find((p) => p.name === chip?.dataset.preset);
+    if (!preset) return;
+    // A preset sets the name and the lifespans. The motif and the palette stay as the visitor chose them.
+    state.name = preset.name;
+    state.lifespans = toRows(preset.lifespans);
+    nameInput.value = state.name;
+    renderRows();
+    refresh();
+  });
+  addButton.addEventListener('click', () => {
+    if (state.lifespans.length >= MAX_LIFESPANS) return;
+    state.lifespans.push({ label: `Lifespan ${state.lifespans.length + 1}`, amount: '1', unit: 'year' });
+    renderRows();
+    refresh();
+    // The new label is selected, so typing replaces it.
+    const added = rowsBox.querySelector<HTMLInputElement>('.lifespan:last-child input[name="label"]');
+    added?.focus();
+    added?.select();
+  });
+  for (const group of [motifs, swatches]) {
+    group.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      if (input.name === 'motif') state.motif = input.value as Motif;
+      if (input.name === 'palette') state.palette = input.value as PaletteId;
+      refresh();
+    });
+  }
+  const download = deps.download ?? downloadText;
+  downloadButton.addEventListener('click', () => {
+    if (spec) download('bone.json', `${json}\n`, 'application/json');
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void raise();
+  });
+
+  async function raise(): Promise<void> {
+    if (busy || !spec) return;
+    busy = true;
+    syncControls();
+    try {
+      await deps.raise?.(spec, parts);
+    } catch {
+      // The ritual reports its own failure in the checks list. Whatever happened, the form is editable again.
+    } finally {
+      busy = false;
+      syncControls();
+    }
+  }
+
+  // The frame is another document, so it reads the mode once on load. Follow a switch made on this page.
+  const onMode = (): void => {
+    try {
+      const inner = iframe.contentDocument?.documentElement;
+      if (inner && doc.documentElement.dataset.mode) inner.dataset.mode = doc.documentElement.dataset.mode;
+    } catch {
+      // A frame that is not ours to read keeps its own mode.
+    }
+  };
+  doc.addEventListener('oss-mode', onMode);
+
+  renderRows();
+  refresh();
+
+  if (deps.effects !== false) {
+    fx.push(startDust(doc.body));
+    fx.push(blurFade([formPanel, ritualPanel, jsonPanel], { step: 90 }));
+  }
+
+  return {
+    parts,
+    spec: () => spec,
+    stop() {
+      doc.removeEventListener('oss-mode', onMode);
+      shine?.stop();
+      shine = undefined;
+      for (const effect of fx.splice(0)) effect.stop();
+    },
+  };
+}
+
+/** The page's clock, as the engine's `Now`: the local day and the minute of that day. The one place the page reads the time. */
+export function nowOf(date: Date): Now {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return { day: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`, minuteOfDay: date.getHours() * 60 + date.getMinutes() };
+}
+
+/** The entry of summon.html: the core tokens, the faces, then the page. The page registers no service worker. */
+export function startSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPage {
+  ensureDocumentTokens();
+  void loadDisplayFont('inter');
+  return renderSummon(root, {
+    onTheme: (theme) => void loadDisplayFont(theme.display),
+    raise: (spec, parts) => runRitual(spec, parts, { now: () => nowOf(new Date()) }),
+    ...deps,
+  });
+}

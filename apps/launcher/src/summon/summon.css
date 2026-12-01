@@ -1,0 +1,188 @@
+/* The summon page (design/DESIGN.md sections 1, 2, 6 and 11). Core tokens only: nothing here names a colour.
+   launcher.css is loaded first and gives the top bar, the pill and the focus ring. */
+
+.top, .summon { max-width: 1360px; }
+a.brand { min-height: 44px; color: var(--text); text-decoration: none; border-radius: var(--r-xs); }
+
+/* A faint accent glow hangs over the top of the page in the crypt, and is gone in light (--atmosphere is 0 there). */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; opacity: var(--atmosphere);
+  background: radial-gradient(ellipse 70% 38% at 50% 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent);
+}
+
+.summon { width: 100%; margin: 0 auto; padding: var(--s-4) var(--s-10) var(--s-18); }
+.summon-intro { max-width: 62ch; margin-bottom: var(--s-8); }
+.summon-intro h1 { margin: 0; font: var(--t-display); letter-spacing: -0.02em; }
+.summon .lede { max-width: 56ch; }
+
+/* ---- the three panels: side by side from 900px, one column below, in the order form, ritual and frame, JSON ---- */
+.summon-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); align-items: stretch; }
+.panel { position: relative; display: flex; flex-direction: column; min-width: 0; padding: var(--s-6); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1); }
+.panel h2 { margin: 0; font: var(--t-heading); }
+.panel h2:focus-visible { border-radius: var(--r-xs); }
+.eyebrow { margin: 0 0 var(--s-1); font: var(--t-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+
+@media (min-width: 900px) {
+  .summon-grid { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); grid-template-areas: "form ritual" "form json"; }
+  .form-panel { grid-area: form; }
+  .ritual { grid-area: ritual; }
+  .json-panel { grid-area: json; min-height: 440px; }
+}
+@media (min-width: 1200px) {
+  .summon-grid { grid-template-columns: minmax(320px, 360px) minmax(0, 1fr) minmax(300px, 360px); grid-template-areas: "form ritual json"; }
+}
+
+/* ---- the form ---- */
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.form { display: grid; gap: var(--s-5); margin-top: var(--s-5); }
+.fields { display: grid; gap: var(--s-5); align-content: start; }
+.group { display: grid; gap: var(--s-2); }
+.field { display: grid; gap: var(--s-2); min-width: 0; }
+.field-label { margin: 0; padding: 0; font: var(--t-label); color: var(--text); }
+
+.control {
+  width: 100%; min-width: 0; min-height: 48px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: var(--surface-sunken);
+  color: var(--text); font: var(--t-body); box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.control:focus-visible { background: var(--surface); }
+.control[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--error); }
+.error { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0; font: var(--t-caption); color: var(--text); }
+.error[hidden] { display: none; }
+.error svg { margin-top: 1px; color: var(--error); }
+
+.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.chip {
+  min-height: 44px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-pill); background: var(--track); color: var(--text);
+  font: var(--t-label); cursor: pointer; transition: background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.chip:hover { box-shadow: var(--shadow-1); }
+.chip[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+.lifespans { display: grid; gap: var(--s-3); }
+.lifespan { display: grid; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-md); background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--line); }
+.lifespan legend { padding: 0; margin-bottom: var(--s-1); font: var(--t-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.lifespan .control { background: var(--surface); }
+.row-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 44px; gap: var(--s-3); align-items: start; }
+.remove { margin-top: 28px; }
+
+.ghost, .remove {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-width: 44px; min-height: 44px; padding: 0 var(--s-4); border: 0;
+  border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--shadow-1); color: var(--text); font: var(--t-label); font-weight: 600; cursor: pointer;
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+.ghost:hover, .remove:hover { box-shadow: var(--shadow-2); }
+.ghost:disabled, .remove:disabled { color: var(--text-3); cursor: not-allowed; box-shadow: none; }
+.ghost[hidden] { display: none; }
+.remove { padding: 0; }
+.add-lifespan { justify-self: start; }
+
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.choices.palettes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice {
+  position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: 56px; padding: var(--s-2) var(--s-3); border-radius: var(--r-md);
+  background: var(--track); color: var(--text); font: var(--t-label); cursor: pointer;
+  transition: background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice:has(input:checked) { background: var(--accent-tint); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.choice:has(input:focus-visible) { outline: var(--focus); outline-offset: 2px; }
+.motifs .choice { flex-direction: column; justify-content: center; gap: var(--s-1); min-height: 84px; }
+.dot { width: 24px; height: 24px; border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 2px var(--surface); }
+
+.raise { position: sticky; bottom: var(--s-4); z-index: 3; display: grid; }
+.raise .pill { width: 100%; min-height: 56px; border: 0; font-size: 16px; cursor: pointer; box-shadow: var(--shadow-3), 0 0 24px var(--glow-ink); }
+.raise .pill:disabled { background: var(--disabled); color: var(--text-2); cursor: not-allowed; box-shadow: none; }
+
+/* ---- the frame ---- */
+.ritual > h2 { font: var(--t-title); letter-spacing: -0.01em; }
+.frame {
+  position: relative; flex: 1 1 auto; min-height: 440px; margin-top: var(--s-4); overflow: hidden; border-radius: var(--r-xl);
+  background: var(--canvas); box-shadow: var(--shadow-3);
+}
+.frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--canvas); }
+.frame iframe[hidden] { display: none; }
+.skeleton { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4); }
+.frame[data-state="running"] .skeleton { display: none; }
+
+/* A slot is a ghost of its part until a bone lands in it: a dashed outline and no slab. Only the decoration dims, never a word. */
+.sk-slot { border-radius: var(--r-md); transition: background-color var(--dur-4) var(--ease-out), box-shadow var(--dur-4) var(--ease-out); }
+.sk-slot:not([data-lit]) { outline: 1.5px dashed var(--line-strong); outline-offset: -1.5px; }
+.sk-slot[data-lit] { background: var(--surface); box-shadow: var(--shadow-1); }
+.sk-bar { display: flex; align-items: center; gap: var(--s-2); min-height: 56px; padding: 0 var(--s-4); color: var(--text); }
+.sk-name { font: 700 18px/24px var(--font-display); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-title { display: grid; gap: var(--s-2); padding: var(--s-4); }
+.sk-line { display: block; width: 62%; height: 14px; border-radius: var(--r-pill); background: var(--track); }
+.sk-line.wide { width: 86%; height: 22px; }
+.sk-line.short { width: 40%; }
+.sk-cards { display: grid; flex: 1 1 auto; gap: var(--s-3); grid-auto-rows: minmax(88px, 160px); align-content: start; }
+.sk-card { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4); }
+.sk-card oss-decay { opacity: .5; transition: opacity var(--dur-4) var(--ease-out); }
+.sk-card[data-lit] oss-decay { opacity: 1; }
+.sk-lines { display: grid; flex: 1; gap: var(--s-2); }
+.sk-pill {
+  display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: auto; padding: 0 var(--s-6); border-radius: var(--r-pill);
+  color: var(--text-2); font: var(--t-label); font-weight: 600; text-align: center; transition: background-color var(--dur-4) var(--ease-out), color var(--dur-4) var(--ease-out);
+}
+.sk-pill[data-lit] { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+
+/* ---- the checks ---- */
+.checks { display: grid; gap: var(--s-2); margin: var(--s-4) 0 0; padding: 0; list-style: none; }
+.checks:empty { display: none; }
+.check { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--surface-sunken); color: var(--text); font: var(--t-label); }
+.check svg { margin-top: 2px; }
+.check .words { min-width: 0; overflow-wrap: anywhere; }
+.check[data-state="pending"] .words { color: var(--text-2); }
+.check[data-state="pending"] svg { color: var(--text-3); }
+.check[data-state="ok"] svg { color: var(--tone-fresh-fg); }
+.check[data-state="failed"] svg { color: var(--error); }
+.check-sub { display: block; margin-top: var(--s-1); font: var(--t-caption); color: var(--text-2); }
+.notes { display: grid; gap: var(--s-2); }
+.notes:not(:empty) { margin-top: var(--s-3); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }
+.actions .own-tab[hidden] { display: none; }
+.hint { margin: var(--s-3) 0 0; font: var(--t-caption); color: var(--text-2); }
+.hint code { font: inherit; font-weight: 600; color: var(--text); }
+
+/* ---- the JSON ---- */
+.json-panel { padding: 0; }
+.json-panel > .panel-body { display: flex; flex-direction: column; gap: var(--s-3); min-height: 0; padding: var(--s-6); }
+@media (min-width: 900px) {
+  /* The panel takes the height its neighbours give it, and the text scrolls in its own box, so a long spec never stretches the page. */
+  .json-panel > .panel-body { position: absolute; inset: 0; }
+}
+.status { display: grid; gap: var(--s-2); max-height: 38%; overflow: auto; }
+.status-pill { display: inline-flex; align-items: center; gap: 6px; justify-self: start; height: 28px; padding: 0 10px 0 8px; border-radius: var(--r-pill); background: var(--tone-bg); color: var(--tone-fg); font: var(--t-caption); font-weight: 600; }
+.status-pill svg { width: 14px; height: 14px; }
+.tone-fresh { --tone-bg: var(--tone-fresh-bg); --tone-fg: var(--tone-fresh-fg); }
+.tone-urgent { --tone-bg: var(--tone-urgent-bg); --tone-fg: var(--tone-urgent-fg); }
+.issues { display: grid; gap: var(--s-1); margin: 0; padding-left: var(--s-5); font: var(--t-caption); color: var(--text); overflow-wrap: anywhere; }
+.json {
+  flex: 1 1 auto; min-height: 0; max-height: 420px; margin: 0; padding: var(--s-4); overflow: auto; border-radius: var(--r-md); background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font: var(--t-label); font-weight: 400; font-variant-numeric: tabular-nums; tab-size: 2;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.json code { font: inherit; }
+@media (min-width: 900px) {
+  .json { max-height: none; }
+}
+
+/* ---- the bones that fly: bone coloured, above the panels, never in the way ---- */
+.bones { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.bone { position: absolute; top: 0; left: 0; color: var(--text); }
+
+/* ---- phone ---- */
+@media (max-width: 899px) {
+  .top { padding-inline: var(--s-5); }
+  .summon { padding: var(--s-2) var(--s-5) var(--s-14); }
+  .summon-intro { margin-bottom: var(--s-5); }
+  .panel { padding: var(--s-4); }
+  .json-panel > .panel-body { padding: var(--s-4); }
+  .frame { flex: none; height: 520px; min-height: 0; }
+  .raise { bottom: calc(var(--s-4) + env(safe-area-inset-bottom)); }
+  .row-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
+}
+
+/* Reduced motion: every state is drawn at once, nothing slides, fades or lights up over time. */
+@media (prefers-reduced-motion: reduce) {
+  .summon *, .summon *::before, .summon *::after { transition: none !important; animation: none !important; }
+}

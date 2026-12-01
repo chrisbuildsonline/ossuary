@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Name a thing that expires and watch its bone spec raise a real countdown app, on this device." />
+    <meta name="theme-color" content="#0d0f14" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='%2315171c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M6.4 8.6H13.6A2.3 2.3 0 1 1 17.4 10 2.3 2.3 0 1 1 13.6 11.4H6.4A2.3 2.3 0 1 1 2.6 10 2.3 2.3 0 1 1 6.4 8.6Z'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/launcher.css" />
+    <link rel="stylesheet" href="/src/summon/summon.css" />
+    <title>Raise a new app · Ossuary</title>
+  </head>
+  <body>
+    <noscript>Ossuary needs JavaScript to run.</noscript>
+    <!-- No service worker here: this page needs the network on the first visit, like the launcher. The app it raises
+         runs in summoned.html, which has its own worker. -->
+    <script type="module">
+      import { startSummon } from '/src/summon/summon.ts';
+      startSummon(document.body);
+    </script>
+  </body>
+</html>

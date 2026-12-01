@@ -1,0 +1,360 @@
+// @vitest-environment happy-dom
+// summon.html: the form, the live JSON and its validation, the download and the one primary pill (task 7.1).
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type BoneSpec, parseBoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
+import { stubReducedMotion } from '../../../../packages/ossuary-core/src/ui/effects/stubs.ts';
+import { palettes, presets } from './presets';
+import { type SummonPage, renderSummon } from './summon';
+
+let root: HTMLElement;
+let page: SummonPage | undefined;
+
+beforeEach(() => {
+  root = document.createElement('div');
+  document.body.replaceChildren(root);
+});
+afterEach(() => {
+  page?.stop();
+  page = undefined;
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+  delete document.documentElement.dataset.mode;
+});
+
+const q = <T extends Element = HTMLElement>(selector: string): T => {
+  const el = root.querySelector<T>(selector);
+  if (!el) throw new Error(`nothing matches ${selector}`);
+  return el;
+};
+const all = <T extends Element = HTMLElement>(selector: string): T[] => [...root.querySelectorAll<T>(selector)];
+const mount = (deps: Parameters<typeof renderSummon>[1] = { effects: false }) => {
+  page = renderSummon(root, deps);
+  return page;
+};
+/** Types into a field the way a visitor does: set the value, then fire `input`. */
+function type(el: HTMLInputElement | HTMLSelectElement, value: string): void {
+  el.value = value;
+  el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+}
+const nameInput = () => q<HTMLInputElement>('input[name="name"]');
+const raise = () => q<HTMLButtonElement>('button.pill');
+const jsonText = () => q('pre.json').textContent ?? '';
+const jsonSpec = () => JSON.parse(jsonText()) as BoneSpec;
+const status = () => q('#spec-status');
+const rows = () => all<HTMLElement>('.lifespan');
+const rowInput = (i: number, name: string) => rows()[i]?.querySelector<HTMLInputElement>(`[name="${name}"]`) as HTMLInputElement;
+const describedBy = (el: Element) =>
+  (el.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ');
+const checked = (name: string) => all<HTMLInputElement>(`input[name="${name}"]`).find((r) => r.checked)?.value;
+/** Picks a radio the way the browser does: it becomes checked and fires `change`. */
+function choose(name: string, value: string): void {
+  const radio = all<HTMLInputElement>(`input[name="${name}"]`).find((r) => r.value === value);
+  if (!radio) throw new Error(`no ${name} radio with value ${value}`);
+  radio.checked = true;
+  radio.dispatchEvent(new Event('change', { bubbles: true }));
+}
+const click = (el: Element) => el.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }));
+const submit = () => q<HTMLFormElement>('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+describe('summon page: the default state', () => {
+  it('starts with a valid preset, a motif and a palette chosen, and "Raise it" enabled', () => {
+    mount();
+    expect(nameInput().value).toBe(presets[0]?.name);
+    expect(rows()).toHaveLength(presets[0]?.lifespans.length ?? 0);
+    expect(all('input[name="motif"]').filter((r) => (r as HTMLInputElement).checked)).toHaveLength(1);
+    expect(all('input[name="palette"]').filter((r) => (r as HTMLInputElement).checked)).toHaveLength(1);
+    expect(raise().textContent).toBe('Raise it');
+    expect(raise().disabled).toBe(false);
+    expect(parseBoneSpec(jsonSpec()).ok).toBe(true);
+    expect(jsonSpec().id).toBe('passport');
+  });
+
+  it('has a title first, labelled fields and a way back to the launcher from the brand', () => {
+    mount();
+    expect(all('h1').map((h) => h.textContent)).toEqual(['Raise a new app']);
+    const label = q<HTMLLabelElement>(`label[for="${nameInput().id}"]`);
+    expect(label.textContent).toMatch(/expires/i);
+    const brand = q<HTMLAnchorElement>('header a.brand');
+    expect(brand.getAttribute('href')).toBe('index.html');
+    expect(brand.textContent).toContain('Ossuary');
+    expect(q('header oss-mode-toggle')).toBeTruthy();
+  });
+
+  it('shows the three panels in the order form, ritual and frame, then JSON', () => {
+    mount();
+    expect(all('section.panel').map((s) => s.id)).toEqual(['panel-form', 'panel-ritual', 'panel-json']);
+    for (const s of all('section.panel')) expect(document.getElementById(s.getAttribute('aria-labelledby') ?? '')?.textContent).toBeTruthy();
+  });
+
+  it('offers the four presets, the three motifs and the four palettes, each with a visible name', () => {
+    mount();
+    expect(all('button.chip').map((b) => b.textContent)).toEqual(['Passport', 'Gym pass', 'Sourdough starter', 'Car inspection']);
+    expect(all<HTMLInputElement>('input[name="motif"]').map((r) => r.value)).toEqual(['candle', 'ghost', 'hourglass']);
+    expect(all<HTMLInputElement>('input[name="palette"]').map((r) => r.value)).toEqual(palettes.map((p) => p.id));
+    for (const r of all<HTMLInputElement>('input[name="palette"], input[name="motif"]')) {
+      expect(r.closest('label')?.textContent?.trim().length).toBeGreaterThan(2);
+    }
+  });
+});
+
+describe('summon page: presets and lifespans', () => {
+  it('fills the name and the lifespans from a chip and leaves the motif and the palette as chosen', () => {
+    mount();
+    choose('motif', 'ghost');
+    choose('palette', 'spectral');
+    const sourdough = all('button.chip').find((b) => b.textContent === 'Sourdough starter') as HTMLElement;
+    click(sourdough);
+    expect(nameInput().value).toBe('Sourdough starter');
+    expect(rows().map((_, i) => [rowInput(i, 'label').value, rowInput(i, 'amount').value, (rows()[i]?.querySelector('select') as HTMLSelectElement).value])).toEqual([
+      ['Feed', '7', 'day'],
+      ['Discard by', '90', 'day'],
+    ]);
+    expect(checked('motif')).toBe('ghost');
+    expect(checked('palette')).toBe('spectral');
+    expect(jsonSpec().id).toBe('sourdough-starter');
+    expect(jsonSpec().theme?.motif).toBe('ghost');
+  });
+
+  it('marks the chip that matches the form as pressed', () => {
+    mount();
+    expect(all('button.chip').map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+    click(all('button.chip')[1] as HTMLElement);
+    expect(all('button.chip').map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false']);
+  });
+
+  it('adds lifespans up to 4 and removes them down to 1', () => {
+    mount();
+    expect(rows()).toHaveLength(1);
+    expect(q<HTMLButtonElement>('.lifespan button.remove').disabled).toBe(true);
+    for (let n = 2; n <= 4; n++) {
+      click(q('button.add-lifespan'));
+      expect(rows()).toHaveLength(n);
+      expect(jsonSpec().lifespans).toHaveLength(n);
+    }
+    expect(q('button.add-lifespan').hidden).toBe(true);
+    expect(all<HTMLButtonElement>('button.remove').every((b) => !b.disabled)).toBe(true);
+    click(all('button.remove')[1] as HTMLElement);
+    expect(rows()).toHaveLength(3);
+    expect(q('button.add-lifespan').hidden).toBe(false);
+    while (rows().length > 1) click(q('button.remove'));
+    expect(q<HTMLButtonElement>('button.remove').disabled).toBe(true);
+    expect(raise().disabled).toBe(false);
+  });
+
+  it('names every lifespan field for a screen reader and gives each row a legend', () => {
+    mount();
+    click(q('button.add-lifespan'));
+    expect(rows().map((r) => r.querySelector('legend')?.textContent)).toEqual(['Lifespan 1', 'Lifespan 2']);
+    for (const field of all<HTMLInputElement | HTMLSelectElement>('.lifespan input, .lifespan select')) {
+      expect(document.querySelector(`label[for="${field.id}"]`)?.textContent, field.name).toBeTruthy();
+    }
+    expect(all('button.remove').map((b) => b.getAttribute('aria-label'))).toEqual(['Remove lifespan 1', 'Remove lifespan 2']);
+  });
+});
+
+describe('summon page: errors', () => {
+  it('shows the reason beside an empty name with aria-describedby, and disables "Raise it"', () => {
+    mount();
+    type(nameInput(), '');
+    expect(describedBy(nameInput())).toBe('Give your thing a name.');
+    expect(nameInput().getAttribute('aria-invalid')).toBe('true');
+    expect(raise().disabled).toBe(true);
+    type(nameInput(), 'Passport');
+    expect(nameInput().hasAttribute('aria-describedby')).toBe(false);
+    expect(nameInput().getAttribute('aria-invalid')).toBe('false');
+    expect(raise().disabled).toBe(false);
+  });
+
+  it('shows a blank lifespan label and an amount outside 1 to 999 next to their own fields', () => {
+    mount();
+    type(rowInput(0, 'label'), '  ');
+    expect(describedBy(rowInput(0, 'label'))).toBe('Give this lifespan a label.');
+    expect(raise().disabled).toBe(true);
+    type(rowInput(0, 'label'), 'Passport');
+    for (const bad of ['0', '1000', '', '2.5']) {
+      type(rowInput(0, 'amount'), bad);
+      expect(describedBy(rowInput(0, 'amount')), bad).toBe('Use a whole number from 1 to 999.');
+      expect(raise().disabled, bad).toBe(true);
+    }
+    type(rowInput(0, 'amount'), '999');
+    expect(rowInput(0, 'amount').hasAttribute('aria-describedby')).toBe(false);
+    expect(raise().disabled).toBe(false);
+  });
+
+  it('asks for a different name when the id belongs to a built-in app, and does not raise', () => {
+    mount();
+    type(nameInput(), 'Pantry Reaper');
+    expect(describedBy(nameInput())).toMatch(/choose a different name/i);
+    expect(raise().disabled).toBe(true);
+  });
+
+  it('puts each error under an alert glyph, so colour is never the only signal', () => {
+    mount();
+    type(nameInput(), '');
+    const error = document.getElementById(nameInput().getAttribute('aria-describedby') ?? '');
+    expect(error?.querySelector('svg')).toBeTruthy();
+  });
+});
+
+describe('summon page: the live JSON and its validation', () => {
+  it('rebuilds the JSON on every change, without a reload', () => {
+    mount();
+    type(nameInput(), 'Gym pass');
+    expect(jsonSpec().id).toBe('gym-pass');
+    expect(jsonSpec().name).toBe('Gym pass');
+    type(rowInput(0, 'amount'), '3');
+    expect(jsonSpec().lifespans[0]?.base).toMatchObject({ amount: 3 });
+    choose('palette', 'verdigris');
+    expect(jsonSpec().theme?.accent).toBe(palettes.find((p) => p.id === 'verdigris')?.theme.accent);
+  });
+
+  it('says "Valid bone spec" with a glyph in a region with role="status"', () => {
+    mount();
+    expect(status().getAttribute('role')).toBe('status');
+    expect(status().textContent).toContain('Valid bone spec');
+    expect(status().querySelector('svg')).toBeTruthy();
+  });
+
+  it('lists each issue as path: message when the spec is not valid, and says so in words and a glyph', () => {
+    mount();
+    type(nameInput(), 'Launcher');
+    expect(status().textContent).not.toContain('Valid bone spec');
+    expect(status().textContent).toMatch(/Not valid/);
+    expect(status().querySelector('svg')).toBeTruthy();
+    expect(all('#spec-status li').map((li) => li.textContent)).toEqual([expect.stringMatching(/^id: .*different name/)]);
+    expect(jsonText()).not.toContain('"id"');
+  });
+
+  it('shows the JSON as selectable text in a labelled, keyboard-scrollable region', () => {
+    mount();
+    const pre = q('pre.json');
+    expect(pre.getAttribute('role')).toBe('region');
+    expect(pre.getAttribute('aria-label')).toBe('Bone spec JSON');
+    expect(pre.getAttribute('tabindex')).toBe('0');
+    expect(pre.closest('[aria-hidden="true"]')).toBeNull();
+  });
+});
+
+describe('summon page: the download', () => {
+  it('saves the spec as bone.json, the same text as the JSON region', () => {
+    const download = vi.fn();
+    mount({ effects: false, download });
+    const button = q<HTMLButtonElement>('button.download');
+    expect(button.textContent).toContain('Download bone.json');
+    click(button);
+    expect(download).toHaveBeenCalledTimes(1);
+    const [name, text, mime] = download.mock.calls[0] as [string, string, string];
+    expect(name).toBe('bone.json');
+    expect(mime).toBe('application/json');
+    expect(JSON.parse(text)).toEqual(jsonSpec());
+    expect(parseBoneSpec(JSON.parse(text)).ok).toBe(true);
+  });
+
+  it('is disabled while the spec is not valid and names the command that takes it from there', () => {
+    const download = vi.fn();
+    mount({ effects: false, download });
+    type(nameInput(), '');
+    expect(q<HTMLButtonElement>('button.download').disabled).toBe(true);
+    click(q('button.download'));
+    expect(download).not.toHaveBeenCalled();
+    expect(q('#panel-ritual').textContent).toContain('bun run bone-forge');
+  });
+});
+
+describe('summon page: one primary pill', () => {
+  it('has exactly one primary pill, "Raise it", and every other button is quiet', () => {
+    mount();
+    expect(all('.pill')).toHaveLength(1);
+    expect(q('.pill').textContent).toBe('Raise it');
+    expect(q<HTMLButtonElement>('.pill').type).toBe('submit');
+    for (const b of all<HTMLButtonElement>('button:not(.pill)')) expect(b.className, b.textContent ?? '').toMatch(/chip|ghost|remove|add-lifespan|download/);
+  });
+
+  it('hands a valid spec to the ritual, keeps the form from changing while it runs and frees it after', async () => {
+    let finish: () => void = () => {};
+    const run = vi.fn(() => new Promise<void>((done) => (finish = done)));
+    const summon = mount({ effects: false, raise: run });
+    submit();
+    expect(run).toHaveBeenCalledTimes(1);
+    const [spec, parts] = run.mock.calls[0] as unknown as [BoneSpec, typeof summon.parts];
+    expect(spec.id).toBe('passport');
+    expect(parts.frame).toBe(q('.frame'));
+    expect(parts.checks).toBe(q('ol.checks'));
+    expect(raise().disabled).toBe(true);
+    expect(q<HTMLFieldSetElement>('form fieldset.fields').disabled).toBe(true);
+    submit();
+    expect(run).toHaveBeenCalledTimes(1);
+    finish();
+    await vi.waitFor(() => expect(raise().disabled).toBe(false));
+    expect(q<HTMLFieldSetElement>('form fieldset.fields').disabled).toBe(false);
+  });
+
+  it('does not raise an invalid spec', () => {
+    const run = vi.fn(async () => {});
+    mount({ effects: false, raise: run });
+    type(nameInput(), '');
+    submit();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('frees the form again when the ritual throws', async () => {
+    const run = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    mount({ effects: false, raise: run });
+    submit();
+    await vi.waitFor(() => expect(raise().disabled).toBe(false));
+  });
+});
+
+describe('summon page: effects', () => {
+  it('under reduced motion draws no effect layer and no dust canvas', () => {
+    stubReducedMotion(true);
+    mount({});
+    expect(all('.fx-layer')).toHaveLength(0);
+    expect(document.querySelector('canvas')).toBeNull();
+    expect(raise().hasAttribute('data-shimmer')).toBe(false);
+  });
+
+  it('shimmers "Raise it" while it can be pressed, puts dust behind the page and removes both on stop()', () => {
+    stubReducedMotion(false);
+    const summon = mount({});
+    expect(raise().hasAttribute('data-shimmer')).toBe(true);
+    expect(raise().querySelector('.fx-layer')?.getAttribute('aria-hidden')).toBe('true');
+    expect(document.querySelector('canvas.fx-dust')?.getAttribute('aria-hidden')).toBe('true');
+    type(nameInput(), '');
+    expect(raise().hasAttribute('data-shimmer')).toBe(false);
+    type(nameInput(), 'Passport');
+    expect(raise().hasAttribute('data-shimmer')).toBe(true);
+    // The label reads the same with the sweep behind it.
+    expect(raise().textContent).toBe('Raise it');
+    summon.stop();
+    expect(all('.fx-layer')).toHaveLength(0);
+    expect(document.querySelector('canvas')).toBeNull();
+  });
+});
+
+describe('summon page: tokens only', () => {
+  it('writes no colour literal in its script or its styles', () => {
+    for (const file of ['summon.ts', 'summon.css']) {
+      const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(text, file).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+    }
+  });
+
+  it('links the launcher styles and its own in summon.html, with a relative way back', () => {
+    const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../summon.html'), 'utf8');
+    expect(html).toContain('href="/src/launcher.css"');
+    expect(html).toContain('href="/src/summon/summon.css"');
+    expect(html).toContain('<title>Raise a new app');
+    expect(html).toContain('<meta name="theme-color" content="#0d0f14" />');
+    expect(html).not.toMatch(/serviceWorker|sw\.js/);
+  });
+});
