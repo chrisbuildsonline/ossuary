@@ -11,10 +11,20 @@
   <body>
     <noscript>This app needs JavaScript to run.</noscript>
     <!-- Core tokens and the display face come from the template app itself (ensureDocumentTokens, loadDisplayFont), as in
-         every scaffolded app's index.html, which links no stylesheet. The service worker is added by task 8.1. -->
+         every scaffolded app's index.html, which links no stylesheet. -->
     <script type="module">
       import { startSummoned } from '/src/summon/summoned.ts';
       void startSummoned(document.body);
+    </script>
+    <!-- The one worker of the launcher. It is scoped to this page alone (a scope is a URL prefix, and the query of ?app=<id>
+         does not count), so the gallery and the summon page stay without one. A classic script on purpose: the bundler leaves
+         it as written, so no built chunk of the launcher mentions a worker. If it fails to register, the app still runs online. -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./summoned-sw.js', { scope: './summoned.html' }).catch(function () {});
+        });
+      }
     </script>
   </body>
 </html>

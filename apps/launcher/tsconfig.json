@@ -12,6 +12,7 @@
   "include": [
     "src",
     "e2e",
+    "vite.config.ts",
     "../pantry-reaper/bone.json",
     "../warranty-wraith/bone.json",
     "../library-lich/bone.json",
