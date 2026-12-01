@@ -148,6 +148,16 @@ describe('bun run build', () => {
     for (const f of launcherJs.filter((x) => x.endsWith('.js') && !embedsCore(x))) expect(read(f), f).not.toContain('serviceWorker');
   });
 
+  it('loads the core sources only when an app is raised, so the summon page opens light', () => {
+    const html = read('summon.html');
+    const upfront = [...html.matchAll(/<(?:script[^>]*src|link[^>]*rel="modulepreload"[^>]*href)="\.\/([^"]+\.js)"/g)].map((m) => m[1] ?? '');
+    expect(upfront.length).toBeGreaterThan(0);
+    for (const file of upfront) expect(embedsCore(file), `${file} is loaded up front`).toBe(false);
+    expect(Math.max(...upfront.map((f) => read(f).length))).toBeLessThan(200_000);
+    // The boundary check still reads the whole core: one chunk of loadedBy('summon.html') carries it.
+    expect(loadedBy('summon.html').filter((f) => f.endsWith('.js') && embedsCore(f))).toHaveLength(1);
+  });
+
   it('registers no worker from index.html or summon.html, nor from any script they load', () => {
     for (const page of ['index.html', 'summon.html']) {
       expect(read(page), page).not.toMatch(/serviceWorker|sw\.js/);

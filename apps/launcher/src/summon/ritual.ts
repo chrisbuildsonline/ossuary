@@ -11,7 +11,6 @@ import { glyph, toneGlyph } from '../../../../packages/ossuary-core/src/ui/glyph
 import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
 import domainWords from '../../../../scripts/domain-words.json';
 import { type CheckResult, checkBoundary, checkEngine, checkSpecValid, coreMentions } from './checks';
-import { coreSources } from './core-sources';
 import { type SaveResult, saveSpec } from './saved';
 import type { SummonParts } from './summon';
 
@@ -30,7 +29,7 @@ const SLOT_OF = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4] as const;
 export interface RitualDeps {
   /** The page's clock, as the engine's `Now`. Nothing in the ritual reads the time itself. */
   now(): Now;
-  /** The core sources and the domain words the boundary check reads. Default: the bundled ones. */
+  /** The core sources and the domain words the boundary check reads. Default: the bundled ones, loaded on the first raise. */
   sources?: Readonly<Record<string, string>>;
   words?: readonly string[];
   /** True under prefers-reduced-motion. Default: the media query. */
@@ -152,7 +151,8 @@ function note(parts: SummonParts, text: string, tone?: 'error'): void {
 export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: RitualDeps): Promise<RitualResult> {
   const reduced = (deps.reduced ?? reducedNow)();
   const sleep = deps.sleep ?? realSleep;
-  const sources = deps.sources ?? coreSources;
+  // The core's source text is most of the page's weight, so it loads on the first raise, not with the page.
+  const sources = deps.sources ?? (await import('./core-sources')).coreSources;
   const words = deps.words ?? domainWords;
   const step = (name: string): void => deps.onStep?.(name);
   const doc = parts.page.ownerDocument;
