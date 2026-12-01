@@ -15,6 +15,9 @@
     "../pantry-reaper/bone.json",
     "../warranty-wraith/bone.json",
     "../library-lich/bone.json",
+    "../../tools/bone-forge/template/src/app.ts",
+    "../../tools/bone-forge/template/src/spec.ts",
+    "../../tools/bone-forge/template/bone.json",
     "../../scripts/boundary-rules.ts",
     "../../scripts/domain-words.json"
   ],

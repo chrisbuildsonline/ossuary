@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="A countdown app raised on this device from a bone spec." />
+    <meta name="theme-color" content="#0d0f14" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='%2315171c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M6.4 8.6H13.6A2.3 2.3 0 1 1 17.4 10 2.3 2.3 0 1 1 13.6 11.4H6.4A2.3 2.3 0 1 1 2.6 10 2.3 2.3 0 1 1 6.4 8.6Z'/%3E%3C/svg%3E" />
+    <title>Ossuary app</title>
+  </head>
+  <body>
+    <noscript>This app needs JavaScript to run.</noscript>
+    <!-- Core tokens and the display face come from the template app itself (ensureDocumentTokens, loadDisplayFont), as in
+         every scaffolded app's index.html, which links no stylesheet. The service worker is added by task 8.1. -->
+    <script type="module">
+      import { startSummoned } from '/src/summon/summoned.ts';
+      void startSummoned(document.body);
+    </script>
+  </body>
+</html>
