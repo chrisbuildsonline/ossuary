@@ -86,7 +86,7 @@ refused and logged.
 
 ## Accomplishments
 
-Measured test counts from one full `bun run test` run: 1,504 unit and property tests in 135 files, all
+Measured test counts from one full `bun run test` run: 1,505 unit and property tests in 135 files, all
 passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 914 tests
 each). `bun run e2e` adds 205 Playwright tests that drive the three apps, the summon flow, the launcher and the
 component gallery in a real browser, with axe at desktop and phone sizes.

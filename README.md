@@ -254,9 +254,9 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | Seven effects ported from Magic UI (task 11) | Kiro | `8b8de8a` to `07e9e39` | `summon-build-3.txt` |
 | Summon page, ritual, offline worker, launcher hero (tasks 7, 8, 12) | Kiro | `492642c` to `d80f6b6` | `summon-build-4.txt` |
 | Summon e2e, remix guide line (tasks 9, 10.1) | Kiro | `395b6f3`, `fde6466` | `summon-build-5.txt` |
-| Fixes after running e2e: Playwright hook signature, finished-animation and worker-scope checks, list role on the checks, phone layout, first-screen layout | Claude | `ae7c0ac`, `db0add0`, `3abac07`, `740fba4`, `41173cc` | |
+| Fixes after running e2e: Playwright hook signature, finished-animation and worker-scope checks, list role on the checks, phone layout, first-screen layout, core sources loaded on the first raise | Claude | `ae7c0ac`, `db0add0`, `3abac07`, `740fba4`, `41173cc`, `4dbd821` | |
 
-Kiro's commits in this feature add 7,130 lines (code and tests); the review fixes add about 770. The agent may run
+Kiro's commits in this feature add 7,130 lines (code and tests); my fixes and tooling this round add under 1,000. The agent may run
 only `bun run test`, `bun run test:one`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`, and
 the logs show it ran them after each task. Its two attempts to run anything else (`cat >>`, `echo`) were refused.
 It runs locally on the developer's machine, and the allowlists are guard rails, not a sandbox.
