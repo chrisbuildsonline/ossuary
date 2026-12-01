@@ -11,9 +11,13 @@ body::before {
 }
 
 .summon { width: 100%; margin: 0 auto; padding: var(--s-4) var(--s-10) var(--s-18); }
-.summon-intro { max-width: 62ch; margin-bottom: var(--s-8); }
+.summon-intro { margin-bottom: var(--s-5); }
 .summon-intro h1 { margin: 0; font: var(--t-display); letter-spacing: -0.02em; }
-.summon .lede { max-width: 56ch; }
+.summon .lede { max-width: 64ch; }
+@media (min-width: 1200px) {
+  .summon-intro h1 { font-size: 40px; line-height: 44px; }
+  .summon .lede { max-width: none; margin-top: var(--s-2); font-size: 17px; line-height: 26px; }
+}
 
 /* ---- the three panels: side by side from 900px, one column below, in the order form, ritual and frame, JSON ---- */
 .summon-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6); align-items: stretch; }
@@ -29,7 +33,11 @@ body::before {
   .json-panel { grid-area: json; min-height: 440px; }
 }
 @media (min-width: 1200px) {
-  .summon-grid { grid-template-columns: minmax(320px, 360px) minmax(0, 1fr) minmax(300px, 360px); grid-template-areas: "form ritual json"; }
+  .summon-grid { grid-template-columns: minmax(320px, 360px) minmax(0, 1fr) minmax(300px, 360px); grid-template-areas: "form ritual json"; align-items: start; }
+  /* The frame and its three checks fit the first screen at 1440x900; the form scrolls under its sticky pill. */
+  .ritual .frame { flex: none; height: 404px; min-height: 0; }
+  .check-sub { display: inline; margin: 0 0 0 var(--s-1); }
+  .json-panel { align-self: stretch; }
 }
 
 /* ---- the form ---- */
@@ -89,7 +97,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .motifs .choice { flex-direction: column; justify-content: center; gap: var(--s-1); min-height: 84px; }
 .dot { width: 24px; height: 24px; border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 2px var(--surface); }
 
-.raise { position: sticky; bottom: var(--s-4); z-index: 3; display: grid; }
+/* The pill stays in reach while the form scrolls, on a fade of the panel colour so it never sits on top of a label. */
+.raise {
+  position: sticky; bottom: 0; z-index: 3; display: grid; margin: 0 calc(-1 * var(--s-6)) calc(-1 * var(--s-6)); padding: var(--s-6);
+  border-radius: 0 0 var(--r-lg) var(--r-lg); background: linear-gradient(to bottom, transparent, var(--surface) 34%);
+}
 .raise .pill { width: 100%; min-height: 56px; border: 0; font-size: 16px; cursor: pointer; box-shadow: var(--shadow-3), 0 0 24px var(--glow-ink); }
 .raise .pill:disabled { background: var(--disabled); color: var(--text-2); cursor: not-allowed; box-shadow: none; }
 
@@ -100,6 +112,8 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   background: var(--canvas); box-shadow: var(--shadow-3);
 }
 .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--canvas); }
+/* The app inside is drawn at 80%, like a preview window, so a phone-width app with its tab bar fits even a narrow frame. */
+.ritual .frame iframe { width: 125%; height: 125%; transform: scale(.8); transform-origin: 0 0; }
 .frame iframe[hidden] { display: none; }
 .skeleton { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4); }
 .frame[data-state="running"] .skeleton { display: none; }
@@ -128,7 +142,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* ---- the checks ---- */
 .checks { display: grid; gap: var(--s-2); margin: var(--s-4) 0 0; padding: 0; list-style: none; }
 .checks:empty { display: none; }
-.check { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--surface-sunken); color: var(--text); font: var(--t-label); }
+.check { display: flex; align-items: flex-start; gap: var(--s-3); padding: 10px var(--s-4); border-radius: var(--r-md); background: var(--surface-sunken); color: var(--text); font: var(--t-label); }
 .check svg { margin-top: 2px; }
 .check .words { min-width: 0; overflow-wrap: anywhere; }
 .check[data-state="pending"] .words { color: var(--text-2); }
@@ -150,7 +164,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   /* The panel takes the height its neighbours give it, and the text scrolls in its own box, so a long spec never stretches the page. */
   .json-panel > .panel-body { position: absolute; inset: 0; }
 }
-.status { display: grid; gap: var(--s-2); max-height: 38%; overflow: auto; }
+.status { flex: none; display: grid; gap: var(--s-2); max-height: 38%; overflow: auto; }
 .status-pill { display: inline-flex; align-items: center; gap: 6px; justify-self: start; height: 28px; padding: 0 10px 0 8px; border-radius: var(--r-pill); background: var(--tone-bg); color: var(--tone-fg); font: var(--t-caption); font-weight: 600; }
 .status-pill svg { width: 14px; height: 14px; }
 .tone-fresh { --tone-bg: var(--tone-fresh-bg); --tone-fg: var(--tone-fresh-fg); }
@@ -178,7 +192,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .panel { padding: var(--s-4); }
   .json-panel > .panel-body { padding: var(--s-4); }
   .frame { flex: none; height: 520px; min-height: 0; }
-  .raise { bottom: calc(var(--s-4) + env(safe-area-inset-bottom)); }
+  .raise { margin: 0 calc(-1 * var(--s-4)) calc(-1 * var(--s-4)); padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); }
   .row-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
 }
 
