@@ -248,6 +248,24 @@ const motifs = el(
     tones.map((t, i) => el('figure', {}, el('oss-decay', { motif: m, tone: t, fraction: String(1 - i / 4), size: 'm' }), el('figcaption', {}, `${m}, ${t}`))),
   ),
 );
+// Hourglass states: at rest, falling grains (idle), the first-load drain (enter), turned over, dead on its side. A press on
+// the first glass turns it over and replays the drain; no number changes. Each sits next to the words that carry its meaning.
+const hourglassStates = el(
+  'div',
+  { class: 'motifs', 'data-states': 'hourglass' },
+  ...(
+    [
+      ['at rest, press to turn', 'soon', '0.5', {}],
+      ['falling grains (idle)', 'fresh', '0.75', { idle: '' }],
+      ['first-load drain (enter)', 'urgent', '0.25', { enter: '' }],
+      ['turned over', 'soon', '0.5', { turned: '' }],
+      ['almost empty', 'urgent', '0.1', { idle: '' }],
+      ['dead, on its side', 'dead', '0', {}],
+    ] as const
+  ).map(([caption, tone, fraction, attrs]) =>
+    el('figure', {}, el('oss-decay', { motif: 'hourglass', tone, fraction, size: 'l', ...attrs }), el('figcaption', {}, `hourglass, ${caption}`)),
+  ),
+);
 const buttons = el(
   'div',
   { class: 'row' },
@@ -295,6 +313,7 @@ shell.append(
     'primitives',
     el('div', { class: 'panel' }, pills, buttons, el('div', { class: 'row' }, drawerTrace)),
     motifs,
+    hourglassStates,
     items,
     el('div', { class: 'duo' }, singleTrace, el('div', { class: 'panel' }, fields)),
   ),
