@@ -34,5 +34,5 @@ the new folder appears and `bun run hook:spec` passes. This step needs Kiro, so 
 in `tools/bone-forge/src`, not by the Playwright demo tests.
 > Need a third app? Ask Kiro. The bone-forge MCP scaffolds it from a spec, and the boundary hook keeps the core clean.
 
-**2:45-2:58**: Both apps side by side, repo link on screen.
-> Ossuary: one skeleton, two apps, endless things to keep alive. Fork it and remix.
+**2:45-2:58**: The three apps side by side, repo link on screen.
+> Ossuary: one skeleton, three apps, and a fourth raised in four seconds. Fork it and remix.
