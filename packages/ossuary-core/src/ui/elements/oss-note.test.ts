@@ -42,6 +42,47 @@ describe('oss-note', () => {
     expect(el.shadowRoot?.querySelector('.glyph')).toBeNull();
   });
 
+  it('shows its short text as a one-line strip on a phone, and the long text elsewhere', async () => {
+    const el = document.createElement('oss-note');
+    el.setAttribute('text', 'These are sample items, so you can watch them count down.');
+    el.setAttribute('short', 'Sample items');
+    el.setAttribute('action', 'Clear samples');
+    document.body.append(el);
+    const long = el.shadowRoot?.querySelector('.text .long');
+    const short = el.shadowRoot?.querySelector('.text .short');
+    expect(long?.textContent).toBe('These are sample items, so you can watch them count down.');
+    expect(short?.textContent).toBe('Sample items');
+    // The short text is visual only on a phone; a screen reader always hears the full sentence.
+    expect(short?.getAttribute('aria-hidden')).toBe('true');
+    const { OssNote } = await import('./oss-note');
+    const phone = OssNote.styles.split('@media (max-width: 599px)')[1] ?? '';
+    expect(phone).toMatch(/\.long \{ display: none; \}/);
+    expect(phone).toMatch(/flex-wrap: nowrap/);
+    expect(OssNote.styles.split('@media')[0]).toMatch(/\.short \{ display: none; \}/);
+  });
+
+  it('can be dismissed for this visit without its action', () => {
+    const el = document.createElement('oss-note');
+    el.setAttribute('text', 'These are sample items.');
+    el.setAttribute('action', 'Clear samples');
+    el.setAttribute('dismissible', '');
+    document.body.append(el);
+    const acted = vi.fn();
+    const dismissed = vi.fn();
+    el.addEventListener('oss-action', acted);
+    el.addEventListener('oss-dismiss', dismissed);
+    const close = el.shadowRoot?.querySelector('button.dismiss') as HTMLButtonElement;
+    expect(close.getAttribute('aria-label')).toBe('Dismiss');
+    expect(close.querySelector('svg')).not.toBeNull();
+    close.click();
+    expect(dismissed).toHaveBeenCalledTimes(1);
+    expect(acted).not.toHaveBeenCalled();
+    expect(el.hidden).toBe(true);
+    // Without the attribute there is no dismiss button.
+    el.removeAttribute('dismissible');
+    expect(el.shadowRoot?.querySelector('button.dismiss')).toBeNull();
+  });
+
   it('stays in the flow: never fixed or absolutely placed', async () => {
     const { OssNote } = await import('./oss-note');
     expect(OssNote.styles).not.toMatch(/position:\s*(fixed|absolute|sticky)/);

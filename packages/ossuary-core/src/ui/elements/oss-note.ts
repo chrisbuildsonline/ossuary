@@ -1,11 +1,13 @@
 // <oss-note text action tone="error"?>: a quiet status line in the page flow with one action. Unlike a toast it never
 // floats over content, so it suits a message that stays while the user looks at the list (the first-visit samples).
 // tone="error" makes it an alert with a glyph, for a problem the user can retry in place.
+// short="..." is the text a phone shows, so the note shrinks to a one-line strip there (a screen reader still hears the
+// full text). dismissible adds a close button that hides the note for this visit and emits oss-dismiss.
 import { glyph } from '../glyphs';
 import { OssElement, define, h, svg } from './base';
 
 export class OssNote extends OssElement {
-  static observedAttributes = ['text', 'action', 'tone'];
+  static observedAttributes = ['text', 'action', 'tone', 'short', 'dismissible'];
   static override styles = `
 :host { display: block; }
 .note {
@@ -21,6 +23,18 @@ button {
   transition: box-shadow var(--dur-2) var(--ease-out);
 }
 button:hover { box-shadow: var(--shadow-2); }
+.short { display: none; }
+button.dismiss {
+  display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; background: none; box-shadow: none; color: var(--text-2);
+}
+button.dismiss:hover { color: var(--text); box-shadow: none; }
+@media (max-width: 599px) {
+  .note.has-short { flex-wrap: nowrap; gap: var(--s-2); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4); }
+  .has-short .text { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .has-short .long { display: none; }
+  .has-short .short { display: inline; }
+  .has-short button:not(.dismiss) { flex: none; padding: 0 var(--s-3); }
+}
 `;
 
   protected render(): void {
@@ -29,8 +43,17 @@ button:hover { box-shadow: var(--shadow-2); }
     button?.addEventListener('click', () => this.emit('oss-action'));
     const error = this.getAttribute('tone') === 'error';
     const mark = error ? h('span', { class: 'glyph', 'aria-hidden': 'true' }, svg(glyph('alert'))) : null;
-    const text = h('span', { class: 'text' }, this.getAttribute('text') ?? '');
-    this.root.replaceChildren(h('div', { class: error ? 'note error' : 'note', role: error ? 'alert' : 'status' }, mark, text, button));
+    const short = this.getAttribute('short');
+    const text = short
+      ? h('span', { class: 'text' }, h('span', { class: 'long' }, this.getAttribute('text') ?? ''), h('span', { class: 'short', 'aria-hidden': 'true' }, short))
+      : h('span', { class: 'text' }, this.getAttribute('text') ?? '');
+    const dismiss = this.hasAttribute('dismissible') ? h('button', { type: 'button', class: 'dismiss', 'aria-label': 'Dismiss' }, svg(glyph('close'))) : null;
+    dismiss?.addEventListener('click', () => {
+      this.hidden = true;
+      this.emit('oss-dismiss');
+    });
+    const classes = ['note', error ? 'error' : '', short ? 'has-short' : ''].filter(Boolean).join(' ');
+    this.root.replaceChildren(h('div', { class: classes, role: error ? 'alert' : 'status' }, mark, text, button, dismiss));
   }
 }
 
