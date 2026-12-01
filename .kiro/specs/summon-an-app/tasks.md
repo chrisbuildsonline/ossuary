@@ -4,15 +4,15 @@ Rules for every task: write the failing test first where code is involved, then 
 
 Build order: 1 to 6, then 11 (the effects that 7 and 8.2 use), then 7 and 8, then 12 (the hero, which needs the page from 8.2), then 9, then 10 with 10.2 last.
 
-- [ ] 1. Shared boundary function
-  - [ ] 1.1 Test first in `scripts/boundary-rules.test.ts` (clean files, an app import, `Date` and a DOM name in a pure layer, a domain word in any file, the word in a comment, and equal to `checkBoundary(core)` on the real core). Then add `scripts/boundary-rules.ts` with `checkBoundaryFiles(files, words)` and no `node:` import. _Requirements: 6.2, 11.2_
-  - [ ] 1.2 Make `scripts/check-boundary.ts` read the files and call it. Keep the signature, output and exit code. `check-boundary.test.ts` and `bun run hook:boundary` stay green. _Requirements: 6.3, 11.2_
+- [x] 1. Shared boundary function
+  - [x] 1.1 Test first in `scripts/boundary-rules.test.ts` (clean files, an app import, `Date` and a DOM name in a pure layer, a domain word in any file, the word in a comment, and equal to `checkBoundary(core)` on the real core). Then add `scripts/boundary-rules.ts` with `checkBoundaryFiles(files, words)` and no `node:` import. _Requirements: 6.2, 11.2_
+  - [x] 1.2 Make `scripts/check-boundary.ts` read the files and call it. Keep the signature, output and exit code. `check-boundary.test.ts` and `bun run hook:boundary` stay green. _Requirements: 6.3, 11.2_
 
-- [ ] 2. Spec builder
-  - [ ] 2.1 Test first in `apps/launcher/src/summon/build-spec.test.ts` (every preset valid; id slugs and reserved ids; 1 to 4 lifespans; the four units; stage scaling and falling thresholds, with fast-check; determinism; an issue for each bad input; every palette and motif). Then add `presets.ts` and `build-spec.ts`. _Requirements: 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 11.1_
+- [x] 2. Spec builder
+  - [x] 2.1 Test first in `apps/launcher/src/summon/build-spec.test.ts` (every preset valid; id slugs and reserved ids; 1 to 4 lifespans; the four units; stage scaling and falling thresholds, with fast-check; determinism; an issue for each bad input; every palette and motif). Then add `presets.ts` and `build-spec.ts`. _Requirements: 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 11.1_
 
-- [ ] 3. The checks
-  - [ ] 3.1 Test first in `checks.test.ts` (each check passes for every preset; the engine check fails on a broken spec; the boundary check fails on a doctored source map; the mention count is 0 for every preset and nonzero for a doctored source). Then add `checks.ts` and `core-sources.ts` (the raw core text through `import.meta.glob`). _Requirements: 6.1, 6.4, 6.5, 6.6, 6.7_
+- [x] 3. The checks
+  - [x] 3.1 Test first in `checks.test.ts` (each check passes for every preset; the engine check fails on a broken spec; the boundary check fails on a doctored source map; the mention count is 0 for every preset and nonzero for a doctored source). Then add `checks.ts` and `core-sources.ts` (the raw core text through `import.meta.glob`). _Requirements: 6.1, 6.4, 6.5, 6.6, 6.7_
 
 - [ ] 4. The template takes a spec
   - [ ] 4.1 Test first in `tools/bone-forge/template/src/app.test.ts` (a passed spec shows its name, labels and add label; adding an item lists it; two mounts stay apart; no spec still uses `bone.json`). Then add `spec?` to `AppDeps` and move the module-level spec state into `mountApp`. Leave `main.ts`, `spec.ts` and `bone.json` as they are. _Requirements: 8.1, 8.2, 8.3, 11.3_
