@@ -41,7 +41,7 @@ click away:
   through bone-forge from one spec (`apps/library-lich/bone.json`), and its source files are the template. Its
   hourglass drains as a loan comes due; hover it and the sand falls, tap it and it turns over.
 
-All of it keeps everything in IndexedDB on the device, works offline as installable PWAs, and fetches nothing over the
+The apps keep everything in IndexedDB on the device, work offline as installable PWAs, and fetch nothing over the
 network at run time; a network guard in every e2e test fails on any request that leaves the machine. Nothing uses AI
 at run time.
 
@@ -63,8 +63,12 @@ TypeScript and CSS (`packages/ossuary-core/src/ui/effects/border-beam.ts` and si
 stakes line (`docs/kiro-runs/summon-spec-effects.txt`).
 
 A custom MCP server, bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`), validates a spec,
-previews countdowns and scaffolds a new app folder. Three Kiro hooks run on save: engine tests, the core boundary
-check and bone spec validation (`.kiro/hooks/core-boundary.kiro.hook`). Steering holds the rules every session follows
+previews countdowns and scaffolds a new app folder. Three Kiro IDE hooks run on save: engine tests, the core boundary
+check and bone spec validation (`.kiro/hooks/core-boundary.kiro.hook`); in the CLI those same checks are the only
+commands the agent may run.
+
+Which Kiro: everything was built with the Kiro CLI (kiro-cli 2.33), not the IDE or Kiro Web. Kiro powers were not
+used. Property-based testing: yes, fast-check in 20 test files, from the date engine to the spec builder. Steering holds the rules every session follows
 (`.kiro/steering/tech.md`). Specs are markdown so that a person reviews them in a pull request and an agent reads
 them as instructions, and so a test, a task and a commit can all point at the same numbered requirement.
 

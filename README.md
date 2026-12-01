@@ -220,13 +220,18 @@ To make your own app in about 10 minutes, see [docs/REMIX.md](docs/REMIX.md).
 ## How Kiro was used
 
 Everything in `.kiro/` was written with Kiro (kiro-cli 2.33) and is committed unedited, as the hackathon requires.
-The only hand edit allowed is ticking a task in a `tasks.md` once its tests pass.
+The only hand edit allowed is ticking a task in a `tasks.md` once its tests pass. The calls from the summon round are
+logged in `docs/kiro-runs/`; the earlier specs and steering were written in kiro-cli sessions that were not logged.
+
+Which Kiro: the Kiro CLI did all of it (specs, steering, the agent, the builds). The IDE was not used to build, so the
+`.kiro/hooks` file-save hooks below are there for anyone who opens the repo in the Kiro IDE, and the same checks ran in
+the CLI as the only commands the agent may run. Kiro powers were not used; bone-forge is a plain MCP server.
 
 | Kiro feature | In this repo |
 |---|---|
 | Specs | 12 in `.kiro/specs/`, each a `requirements.md` (EARS: WHEN, IF, THE SYSTEM SHALL), `design.md` and `tasks.md` whose every task starts with a failing test |
 | Steering | 3 always-included files in `.kiro/steering/`: product (the no-domain-words rule), tech (pure engine, tests first, local-first) and structure (dependency direction) |
-| Hooks | 3 in `.kiro/hooks/`: the core boundary check, the engine tests and bone spec validation, each on save |
+| Hooks | 3 in `.kiro/hooks/` for the Kiro IDE: the core boundary check, the engine tests and bone spec validation, each on save. In the CLI the same three scripts are the agent's allowed commands |
 | MCP | bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`): `validate_spec`, `preview_countdown`, `scaffold_app`. Kiro used it to scaffold Library Lich |
 | Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature |
 | Property-based tests | fast-check in 20 test files: the engine, the schema, the store, the spec builder, bone-forge |
@@ -258,7 +263,7 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 
 Kiro's commits in this feature add 7,130 lines (code and tests); my fixes and tooling this round add under 1,000. The agent may run
 only `bun run test`, `bun run test:one`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`, and
-the logs show it ran them after each task. Its two attempts to run anything else (`cat >>`, `echo`) were refused.
+the logs show it ran them after each task. Its three attempts to run anything else (`cat >>`, `echo`, `echo skip`) were refused.
 It runs locally on the developer's machine, and the allowlists are guard rails, not a sandbox.
 
 Earlier features followed the same order, with Kiro writing every spec and Claude Code writing most of the code:
