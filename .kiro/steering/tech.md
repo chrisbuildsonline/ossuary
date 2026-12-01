@@ -24,7 +24,8 @@ inclusion: always
 - **Local-first:** no accounts, no server calls after load. Data lives in IndexedDB.
 - **Validate at boundaries:** parse bone specs and imported data with zod. Don't trust unvalidated input.
 - **No domain words in core:** never put food, warranty or similar terms in `packages/ossuary-core`. Domain data belongs in the apps.
-- **Dependencies:** keep them minimal. Don't add a UI framework.
+- **Dependencies:** keep them minimal. Don't add a UI framework or an effects library; port effects to plain TypeScript and CSS with a credit line.
+- **Boundary:** `bun run hook:boundary` and the summon page run the same rules from `scripts/boundary-rules.ts`.
 
 ## UI
 
