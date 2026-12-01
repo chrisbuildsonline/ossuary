@@ -1,31 +1,52 @@
 # Ossuary
 
-One skeleton for anything that expires. Describe a lifespan in one JSON file, a **bone spec**, and get a
-local-first countdown app. Two different apps built on it show that the skeleton is reusable.
+The milk you poured out. The TV that died a week after its warranty ran out. The library fine.
+Everything expires, and nothing warns you. Ossuary is one skeleton for all of it: describe a lifespan in one JSON
+file, a **bone spec**, and get a local-first countdown app. Raise a new one in the browser in four seconds.
 
-Built for [Kiroween 2026](https://kiroween.devpost.com/), category Skeleton Crew.
+**Live demo: https://chrisbuildsonline.github.io/ossuary/** (the launcher, the three apps and "Raise a new app".
+No account, nothing uploaded, works offline after the first visit.)
 
-| Pantry Reaper | Warranty Wraith |
-|---|---|
-| ![Pantry Reaper in the crypt: candles burnt down to different heights, an ember glow on what dies today](docs/screenshots/pantry-reaper-1280.png) | ![Warranty Wraith in the crypt: ghosts fading with the time left, a lapsed purchase as a dashed ghost card](docs/screenshots/warranty-wraith-1280.png) |
+Built for [Kiroween 2026](https://kiroween.devpost.com/), category Skeleton Crew. Kiro wrote the specs, the steering,
+the hooks and the custom agent, and built the summon feature task by task (see [How Kiro was used](#how-kiro-was-used)).
 
-<p>
-  <img src="docs/screenshots/launcher-1280.png" alt="The Ossuary launcher in the crypt theme" width="58%">
-  <img src="docs/screenshots/pantry-reaper-390.png" alt="Pantry Reaper on a phone in the crypt theme" width="20%">
-  <img src="docs/screenshots/warranty-wraith-390.png" alt="Warranty Wraith on a phone in the crypt theme" width="20%">
-</p>
+![One spec, three apps: a bone.json, the skeleton it describes and the three apps built on it](docs/thumbnail.png)
 
-Both apps open in a dark theme we call the crypt: a near-black stone background tinted with the app's own colour
-(warm soot for Pantry Reaper, blue night for Warranty Wraith) and bone-white text. You can see decay from across
-the room. A candle burns down to a stub and leaves a dashed outline where the wax used to be. A ghost fades into the
-background as its time runs out. Anything that dies today gets an ember glow, and dead items become dashed outlines
-of a card. On first load the candles burn down from full height and the ghosts fade in.
+## Raise a new app
 
-The first visit adds a few sample items so there is something to look at (a note above the list has a "Clear samples" button). The sun
-button in the top bar switches to the old light theme and remembers it. With reduced motion turned on you get the
-same end states and nothing moves. The dark colours are worked out from each spec's light theme by `cryptTheme` in
-`packages/ossuary-core/src/ui/crypt.ts`, so a third app gets its own crypt without extra work. A unit test checks
-every theme against WCAG AA in both modes.
+On the launcher, "Raise a new app" opens the summon page. Name a thing that expires (or pick Passport, Gym pass,
+Sourdough starter or Car inspection), give it one to four lifespans, a motif and a palette, and watch the bone spec
+build itself as JSON. Press "Raise it": bones fly out of the JSON and snap into an app frame, and three real checks
+tick in order:
+
+1. The spec is valid: `parseBoneSpec`, the same function bone-forge's `validate_spec` uses.
+2. The core boundary holds: the rules of `bun run hook:boundary` run in the browser over the core's own source,
+   bundled as text, and count the core files that mention the new app's words (zero).
+3. The engine counted a first item: `evaluate` on an item started today.
+
+Then the frame swaps to the real bone-forge template app, running the new spec from `localStorage`, with its items
+in IndexedDB. Add an item, reload, open it in its own tab, go offline: it keeps working. "Download bone.json" gives
+the same spec to `bun run bone-forge` to scaffold it as a fourth app folder. With reduced motion the finished frame
+and the three ticked checks appear at once.
+
+![The summon page: the form, the ritual frame running the new app and the bone spec JSON](docs/gallery/01-summon.png)
+
+## The three apps
+
+| | | |
+|---|---|---|
+| ![Pantry Reaper: candles burnt down to different heights](docs/gallery/02-pantry-reaper.png) | ![Warranty Wraith: ghosts fading with the time left and a recall match](docs/gallery/04-warranty-wraith.png) | ![Library Lich: hourglasses draining as loans come due](docs/gallery/05-library-lich.png) |
+
+All three open in a dark theme we call the crypt: a near-black stone background tinted with the app's own colour
+and bone-white text. You can see decay from across the room. A candle burns down to a stub, a ghost fades, an
+hourglass drains (hover it and the sand falls, tap it and it turns over). Anything that dies today gets an ember
+glow, and a dead item gutters out into a ghost card.
+
+The first visit adds a few sample items so there is something to look at; a one-line strip above the list says so,
+with "Clear samples" and a close button. The sun button switches to the light theme and remembers it. With reduced
+motion you get the same end states and nothing moves. The dark colours are worked out from each spec's light theme
+by `cryptTheme` in `packages/ossuary-core/src/ui/crypt.ts`, so a new app gets its own crypt without extra work. A
+unit test checks every theme against WCAG AA in both modes.
 
 ## What it is
 
@@ -49,7 +70,7 @@ fails if it ever says "food", "warranty" or a similar word. It holds:
 
 A live gallery of every component in every state runs with `bun run dev:gallery`.
 
-## The three apps
+## What each app does
 
 Pantry Reaper (`apps/pantry-reaper`) counts down food. Search 640 foods from a USDA FoodKeeper snapshot ("yogurt",
 "spinach"), and its shelf life fills in for pantry, fridge or freezer. Switch storage later and the date moves
@@ -77,7 +98,9 @@ All three apps give you:
 
 No app has accounts or makes any network call after load. Their only code is thin glue plus their data.
 
-Launcher (`apps/launcher`) is the landing page. It has one card per app, built from each app's `bone.json`.
+Launcher (`apps/launcher`) is the landing page: the stakes line, one card per app built from each app's
+`bone.json`, a `bone.json` chip with a beam to each card, and "Raise a new app" (`summon.html`, see above). A
+summoned app runs on `summoned.html` with its own offline worker, scoped to that page only.
 
 ## Run it
 
@@ -106,6 +129,8 @@ bun run playwright:install     # once, for the e2e tests: Chromium for Playwrigh
 | `bun run hook:spec [file ...]` | Validates bone specs, by default every `apps/*/bone.json` |
 | `bun run hook:engine` | Engine and schema unit tests only |
 | `bun run bone-forge` | Starts the bone-forge MCP server on stdio |
+| `bun run thumbnails` | Builds into a temp folder, serves it at `/ossuary/` like GitHub Pages, captures the apps and the summon page, and writes `docs/thumbnail.png`, `docs/youtube-thumb.png` and `docs/gallery/` |
+| `bun run kiro:run <name> <prompt file> agent:bone-builder` | One kiro-cli run as the custom agent, saved unedited to `docs/kiro-runs/<name>.txt` |
 | `bun run data:pantry`, `bun run data:wraith` | Rebuild app data from the committed raw snapshots |
 
 The full gate is `bun run test`, `bun run typecheck`, `bun run e2e`, `bun run hook:boundary` and
@@ -194,28 +219,52 @@ To make your own app in about 10 minutes, see [docs/REMIX.md](docs/REMIX.md).
 
 ## How Kiro was used
 
-Everything in `.kiro/` was written with Kiro (kiro-cli) and is committed, as the hackathon requires.
+Everything in `.kiro/` was written with Kiro (kiro-cli 2.33) and is committed unedited, as the hackathon requires.
+The only hand edit allowed is ticking a task in a `tasks.md` once its tests pass.
 
-- Steering (`.kiro/steering/`): `product.md` (pitch, components, the no-domain-words rule), `tech.md` (stack and
-  engineering rules: pure engine, tests first, local-first, validate at boundaries) and `structure.md` (the
-  monorepo layout and the dependency direction). All three are always included.
-- Specs (`.kiro/specs/`): each has a requirements, design and tasks file. Every task starts with a failing
-  test.
-  - `skeleton-contract`: the bone spec, engine, store and calendar export.
-  - `app-pantry-reaper` and `app-warranty-wraith`.
-  - `bone-forge`.
-  - `launcher`.
-  - `a11y-motion`.
-- Hooks (`.kiro/hooks/`):
-  - Saving any file in `packages/ossuary-core` runs `bun run hook:boundary`. It fails if the core imports an app or
-    tool, uses `Date` or the DOM in its pure layers, or contains a domain word.
-  - Saving a core `.ts` file runs `bun run hook:engine`.
-  - Saving an `apps/*/bone.json` runs `bun run hook:spec`.
-- MCP (`.kiro/settings/mcp.json`): registers bone-forge, so Kiro can validate specs, preview countdowns and
-  scaffold apps in chat.
-- Custom agent (`.kiro/agents/bone-builder.json`): builds a spec's tasks test first. It may run five exact commands
-  and write only under the app, core, tool and spec folders, never the scripts or test configs those commands run.
-  The agent runs locally on the developer's machine, and the allowlists are guard rails, not a sandbox.
+| Kiro feature | In this repo |
+|---|---|
+| Specs | 12 in `.kiro/specs/`, each a `requirements.md` (EARS: WHEN, IF, THE SYSTEM SHALL), `design.md` and `tasks.md` whose every task starts with a failing test |
+| Steering | 3 always-included files in `.kiro/steering/`: product (the no-domain-words rule), tech (pure engine, tests first, local-first) and structure (dependency direction) |
+| Hooks | 3 in `.kiro/hooks/`: the core boundary check, the engine tests and bone spec validation, each on save |
+| MCP | bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`): `validate_spec`, `preview_countdown`, `scaffold_app`. Kiro used it to scaffold Library Lich |
+| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature |
+| Property-based tests | fast-check in 20 test files: the engine, the schema, the store, the spec builder, bone-forge |
+| Run logs | every kiro-cli call of this round, unedited, in `docs/kiro-runs/` (header, prompt, stdout, stderr with each tool call) |
+
+### Why the specs are markdown
+
+A spec is three plain files that a person reviews in a pull request and an agent reads as instructions. The
+requirements are numbered, so a test, a task and a commit can all point at "6.4". When a juror or a test found a
+gap, Kiro amended the spec first (for example `summon-spec-effects.txt`) and the code followed it.
+
+### Who built what in the summon feature
+
+Kiro planned and built it; I (Claude Code, the reviewer) set up the runner and the agent's guard rails, ran the
+e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
+
+| Step | Who | Commits | Kiro run |
+|---|---|---|---|
+| Spec: requirements, design, tasks | Kiro | `e58b229` | `summon-an-app-spec.txt` |
+| Shared boundary rules (task 1) | Claude, renamed to the spec's `checkBoundaryFiles` after Kiro flagged it | `8a05e90`, `6e2feda` | `summon-build-1.txt` |
+| Runner that saves each run; the `bone-builder` agent and its hardening | Claude wrote the runner, Kiro wrote the agent | `ddddb15`, `50a4165`, `a968c41` | `summon-agent.txt`, `summon-agent-harden.txt` |
+| Spec amendment: ported effects, launcher hero | Kiro | `fb2910c` | `summon-spec-effects.txt` |
+| Spec builder, presets, the three checks (tasks 2, 3) | Kiro | `6cbb1cc`, `1305216` | `summon-build-1.txt` |
+| Template takes any spec, hourglass sand, saved specs (tasks 4 to 6) | Kiro | `04477c1`, `cf6b3ef`, `ebb3120`, `2d27a5e` | `summon-build-2.txt` |
+| Seven effects ported from Magic UI (task 11) | Kiro | `8b8de8a` to `07e9e39` | `summon-build-3.txt` |
+| Summon page, ritual, offline worker, launcher hero (tasks 7, 8, 12) | Kiro | `492642c` to `d80f6b6` | `summon-build-4.txt` |
+| Summon e2e, remix guide line (tasks 9, 10.1) | Kiro | `395b6f3`, `fde6466` | `summon-build-5.txt` |
+| Fixes after running e2e: Playwright hook signature, finished-animation and worker-scope checks, list role on the checks, phone layout, first-screen layout | Claude | `ae7c0ac`, `db0add0`, `3abac07`, `740fba4`, `41173cc` | |
+
+Kiro's commits in this feature add 7,130 lines (code and tests); the review fixes add about 770. The agent may run
+only `bun run test`, `bun run test:one`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`, and
+the logs show it ran them after each task. Its two attempts to run anything else (`cat >>`, `echo`) were refused.
+It runs locally on the developer's machine, and the allowlists are guard rails, not a sandbox.
+
+Earlier features followed the same order, with Kiro writing every spec and Claude Code writing most of the code:
+`skeleton-contract`, `app-pantry-reaper`, `app-warranty-wraith`, `bone-forge`, `launcher`, `a11y-motion`,
+`crypt-theme`, `release-polish`, `claim-reminder`, `third-app` (Library Lich, scaffolded by Kiro through bone-forge)
+and `remove-friction`.
 
 ## Accessibility and offline
 
@@ -242,7 +291,10 @@ Everything in `.kiro/` was written with Kiro (kiro-cli) and is committed, as the
     photographs.
   - A match is a possible match to check against the notice. Details are in `apps/warranty-wraith/SOURCE.md`.
 - **Fonts**: Inter, Fraunces and Space Grotesk, under the SIL Open Font License, self-hosted through
-  `@fontsource-variable`.
+  `@fontsource-variable`. The thumbnails use the same bundled files.
+- **Effects**: BorderBeam, ShimmerButton, AnimatedBeam, NumberTicker, BlurFade, MagicCard and Particles from
+  [Magic UI](https://magicui.design) (MIT), ported to plain TypeScript and CSS in
+  `packages/ossuary-core/src/ui/effects/`, with a credit line in each file. No React, no new dependency.
 
 Both data snapshots are committed. Nothing fetches them at build, test or run time.
 
