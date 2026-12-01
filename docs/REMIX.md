@@ -223,6 +223,8 @@ comes from the core, so the new app holds no logic of its own.
 
 ## Where to go next
 
+- **Start from the launcher.** "Raise a new app" on the launcher builds a `bone.json` from a form. Press "Download bone.json"
+  and feed that file to `bun run bone-forge` (step 2a) instead of writing the spec by hand.
 - **First-visit samples.** Put a `samples.json` next to `bone.json`: an array of items, with each date field written
   as `{ "daysAgo": n }`. On the first visit to an empty store the app adds them, says so in a note above the list and
   offers "Clear samples". The generated `spec.test.ts` checks that every sample fits the spec. Library Lich's
