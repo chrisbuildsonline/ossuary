@@ -103,6 +103,33 @@ describe('matchRecalls', () => {
     expect(ids({ name: 'gas grill' }, [recall({ id: 'g-2', names: ['Gas Grill'] }), ...filler])).toEqual(['g-2']);
   });
 
+  it('never stems two different words into one', () => {
+    const cases: [string, string][] = [
+      ['pan', 'Pants Hanger'],
+      ['heat', 'Space Heaters'],
+      ['tier', 'Bike Tires'],
+      ['cord', 'Cordless Drill'],
+      ['chess', 'Toy Chest'],
+      ['glass', 'Glassware Case'],
+      ['class', 'Classic Rocker'],
+      ['bus', 'Busy Board'],
+    ];
+    for (const [name, product] of cases) {
+      const list = [recall({ id: 'n-1', names: [product] }), ...filler];
+      expect(ids({ name }, list), `"${name}" must not match "${product}"`).toEqual([]);
+    }
+  });
+
+  it('does not stem short words or words ending in ss, us or is', () => {
+    const list = [recall({ id: 's-1', names: ['Bus Seat'] }), recall({ id: 's-2', names: ['Glass Lid'] }), recall({ id: 's-3', names: ['Tennis Net'] }), ...filler];
+    expect(ids({ name: 'bus seat' }, list)).toEqual(['s-1']);
+    expect(ids({ name: 'glass lid' }, list)).toEqual(['s-2']);
+    expect(ids({ name: 'tennis net' }, list)).toEqual(['s-3']);
+    expect(ids({ name: 'bu seat' }, list)).toEqual([]);
+    expect(ids({ name: 'glas lid' }, list)).toEqual([]);
+    expect(ids({ name: 'tenni net' }, list)).toEqual([]);
+  });
+
   it('returns nothing for an empty list or an empty name', () => {
     expect(matchRecalls({ name: 'Acme kettle' }, [])).toEqual([]);
     expect(matchRecalls({ name: '', model: 'K2100' }, base)).toEqual([]);
