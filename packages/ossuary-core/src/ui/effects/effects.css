@@ -1,0 +1,132 @@
+/* Ported effects (design/DESIGN.md, Effects). Light, not art. Tokens only: bone (--text), ember (--motif-flame), sand (--motif-moon), the accent. */
+
+/* Every layer an effect adds: decoration, never in the way. */
+.fx-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-layer, .fx-layer * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* shimmer: a sliding square holding a spinning conic light, the pill's own face on top, inset a hair */
+[data-shimmer] {
+  isolation: isolate;
+}
+.fx-shimmer {
+  z-index: -1;
+  overflow: hidden;
+  --fx-highlight: 10%;
+}
+.fx-shimmer-sweep {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  filter: blur(2px);
+}
+.fx-shimmer-slide {
+  position: absolute;
+  inset: 0 auto auto 0;
+  height: 100cqh;
+  aspect-ratio: 1;
+  animation: fx-shimmer-slide var(--fx-duration) ease-in-out infinite alternate;
+}
+.fx-shimmer-spin {
+  position: absolute;
+  inset: -100%;
+  width: auto;
+  background: conic-gradient(from calc(270deg - (var(--fx-spread) * 0.5)), transparent 0, var(--fx-shimmer) var(--fx-spread), transparent var(--fx-spread));
+  animation: fx-shimmer-spin calc(var(--fx-duration) * 2) linear infinite;
+}
+.fx-shimmer-face {
+  position: absolute;
+  inset: 0.05em;
+  border-radius: inherit;
+  background: var(--ink);
+  box-shadow: inset 0 -8px 10px color-mix(in srgb, var(--on-ink) var(--fx-highlight), transparent);
+}
+@keyframes fx-shimmer-slide {
+  to { transform: translate(calc(100cqw - 100%), 0); }
+}
+@keyframes fx-shimmer-spin {
+  0% { transform: rotate(0); }
+  15%, 35% { transform: rotate(90deg); }
+  65%, 85% { transform: rotate(270deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* beam: a still path, and a gradient pulse (its colours are stops set from tokens in script) */
+.fx-beam {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fx-beam path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.fx-beam-base {
+  stroke: var(--line-strong);
+  opacity: 0.2;
+}
+.fx-beam-still {
+  opacity: 1;
+}
+
+/* spotlight: a soft light in the card's accent that follows a mouse, under the text */
+[data-spotlight] {
+  position: relative;
+  isolation: isolate;
+}
+.fx-spotlight {
+  z-index: -1;
+  opacity: 0.8;
+  background: radial-gradient(var(--spot-size) circle at var(--spot-x) var(--spot-y), var(--accent-tint), transparent 100%);
+}
+.fx-spotlight-edge {
+  z-index: -1;
+  border: 1.5px solid transparent;
+  background: radial-gradient(var(--spot-size) circle at var(--spot-x) var(--spot-y), var(--accent), transparent 100%) border-box;
+  mask: linear-gradient(transparent, transparent) padding-box, linear-gradient(var(--text), var(--text)) border-box;
+  mask-composite: intersect;
+}
+
+/* dust: a canvas of slow specks behind a page, crypt only */
+.fx-dust {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+[data-dust] {
+  isolation: isolate;
+}
+
+/* border-beam: a ring (a masked transparent border) and one gradient square moving along it */
+.fx-border-beam {
+  border: 1.5px solid transparent;
+  mask: linear-gradient(transparent, transparent) padding-box, linear-gradient(var(--text), var(--text)) border-box;
+  mask-composite: intersect;
+}
+.fx-border-beam-light {
+  position: absolute;
+  width: var(--fx-size);
+  aspect-ratio: 1;
+  background: linear-gradient(to left, var(--fx-from), var(--fx-to), transparent);
+  offset-anchor: 90% 50%;
+  offset-path: rect(0 auto auto 0 round var(--fx-radius));
+  animation: fx-border-beam var(--fx-duration) linear var(--fx-delay) infinite;
+}
+@keyframes fx-border-beam {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
