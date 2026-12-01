@@ -1,0 +1,278 @@
+// The ritual: when "Raise it" is pressed with a valid spec, bones fly out of the JSON and snap into an app frame, three real
+// checks tick in order, and the real app loads in the frame. Every meaning is in words, so a screen reader and the reduced-motion
+// run get the same result: the finished frame and the three ticked checks at once, with nothing moving.
+// The checks themselves are checks.ts; this file is the choreography and the list that shows them.
+import { type Now } from '../../../../packages/ossuary-core/src/engine/index.ts';
+import { type BoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
+import { h, svg } from '../../../../packages/ossuary-core/src/ui/elements/base.ts';
+import '../../../../packages/ossuary-core/src/ui/elements/oss-note.ts';
+import { type Box, type Effect, animateEl, borderBeam, createBeam } from '../../../../packages/ossuary-core/src/ui/effects/index.ts';
+import { glyph, toneGlyph } from '../../../../packages/ossuary-core/src/ui/glyphs.ts';
+import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
+import domainWords from '../../../../scripts/domain-words.json';
+import { type CheckResult, checkBoundary, checkEngine, checkSpecValid, coreMentions } from './checks';
+import { coreSources } from './core-sources';
+import { type SaveResult, saveSpec } from './saved';
+import type { SummonParts } from './summon';
+
+/** The three checks, in the order they tick. */
+export type CheckKey = 'valid' | 'boundary' | 'engine';
+
+/** Where the ritual spends its time, in ms. The flight, the frame and three ticks come to 3.35 s, under the 4 s of requirement 5.4. */
+export const RITUAL_TIMINGS = { fly: 1600, frame: 400, tick: 450 } as const;
+/** One bone starts this long after the one before it, and flies for the rest of `fly`. */
+const STAGGER = 80;
+const BONE_SIZE = 28;
+const BONES = 12;
+/** Which slot each bone lands in: the top bar, the headline, the two cards and the pill. */
+const SLOT_OF = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4] as const;
+
+export interface RitualDeps {
+  /** The page's clock, as the engine's `Now`. Nothing in the ritual reads the time itself. */
+  now(): Now;
+  /** The core sources and the domain words the boundary check reads. Default: the bundled ones. */
+  sources?: Readonly<Record<string, string>>;
+  words?: readonly string[];
+  /** True under prefers-reduced-motion. Default: the media query. */
+  reduced?(): boolean;
+  sleep?(ms: number): Promise<void>;
+  /** Saves the raised spec where summoned.html reads it. Default: saved.ts. */
+  save?(spec: BoneSpec): SaveResult;
+  /** Loads summoned.html in the frame and resolves when it is up. Default: attach the iframe and wait for `load`. */
+  loadFrame?(parts: SummonParts, url: string): Promise<void>;
+  /** Called at the start of each step, for tests. */
+  onStep?(step: string): void;
+}
+
+export interface RitualResult {
+  ok: boolean;
+  /** The check that failed, or `frame` when the app could not be loaded. */
+  failed?: CheckKey | 'frame';
+}
+
+export interface BonePlan {
+  slot: number;
+  from: { x: number; y: number; turn: number };
+  to: { x: number; y: number };
+}
+
+/** Where each bone starts (inside the JSON panel) and lands (inside its slot), in the page's coordinates. Pure and the same every time. */
+export function planBones(origin: Box, slots: readonly Box[]): BonePlan[] {
+  const perSlot = new Map<number, number>();
+  for (const s of SLOT_OF) perSlot.set(s, (perSlot.get(s) ?? 0) + 1);
+  const seen = new Map<number, number>();
+  return SLOT_OF.slice(0, BONES).map((slot, i) => {
+    const box = slots[slot] ?? slots[0] ?? { x: 0, y: 0, width: 0, height: 0 };
+    const j = seen.get(slot) ?? 0;
+    seen.set(slot, j + 1);
+    const across = (j + 1) / ((perSlot.get(slot) ?? 1) + 1);
+    return {
+      slot,
+      from: {
+        x: origin.x + (origin.width * (((i * 37) % 90) + 5)) / 100,
+        y: origin.y + (origin.height * (((i * 53) % 90) + 5)) / 100,
+        turn: ((i * 47) % 180) - 90,
+      },
+      to: { x: box.x + box.width * across, y: box.y + box.height * (0.35 + (0.3 * ((i * 7) % 5)) / 4) },
+    };
+  });
+}
+
+const reducedNow = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const realSleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
+function defaultLoadFrame(parts: SummonParts, url: string): Promise<void> {
+  return new Promise((done) => {
+    parts.iframe.addEventListener('load', () => done(), { once: true });
+    // A frame that never reports back must not hold the ritual: the app is there, only the signal is missing.
+    setTimeout(done, 8000);
+    parts.iframe.setAttribute('src', url);
+    parts.frame.append(parts.iframe);
+  });
+}
+
+const MARKS = { pending: () => toneGlyph('steady'), ok: () => toneGlyph('fresh'), failed: () => glyph('alert') } as const;
+type RowState = keyof typeof MARKS;
+const TITLES: Record<CheckKey, string> = {
+  valid: 'The spec is valid',
+  boundary: 'The core boundary holds',
+  engine: 'The engine counted a first item',
+};
+
+function row(key: CheckKey): HTMLLIElement {
+  return h(
+    'li',
+    { class: 'check', 'data-check': key, 'data-state': 'pending' },
+    h('span', { class: 'mark' }, svg(MARKS.pending())),
+    h('span', { class: 'words' }, TITLES[key], h('span', { class: 'check-sub' }, 'Waiting')),
+  );
+}
+
+/** The sentence of a result, with its number (files checked, days left) as a ticker that lands on the true value. */
+function sentenceOf(result: CheckResult): (Node | string)[] {
+  const count = result.count;
+  if (!result.ok || count === undefined) return [result.text];
+  const digits = String(Math.abs(count));
+  const at = result.text.lastIndexOf(digits);
+  if (at < 0) return [result.text];
+  return [
+    result.text.slice(0, at),
+    h('oss-ticker', { value: digits, duration: String(RITUAL_TIMINGS.tick - 50) }),
+    result.text.slice(at + digits.length),
+  ];
+}
+
+function settle(li: HTMLElement, state: RowState, content: (Node | string)[], sub?: string): void {
+  li.dataset.state = state;
+  li.querySelector('.mark')?.replaceChildren(svg(MARKS[state]()));
+  li.querySelector('.words')?.replaceChildren(...content, ...(sub ? [h('span', { class: 'check-sub' }, sub)] : []));
+}
+
+const finished = (animation: Animation): Promise<unknown> => animation.finished.catch(() => undefined);
+
+/** Resets everything a earlier ritual left behind, so a second raise starts from the form. */
+function reset(parts: SummonParts, spec: BoneSpec): void {
+  parts.checks.replaceChildren();
+  parts.notes.replaceChildren();
+  parts.bones.replaceChildren();
+  parts.iframe.remove();
+  parts.iframe.removeAttribute('src');
+  parts.iframe.title = `${spec.name}, running on this device`;
+  parts.ownTab.hidden = true;
+  for (const slot of parts.slots) slot.removeAttribute('data-lit');
+  applyTheme(parts.frame, spec.theme);
+  parts.heading.textContent = spec.name;
+}
+
+function note(parts: SummonParts, text: string, tone?: 'error'): void {
+  const el = h('oss-note', { text, tone });
+  parts.notes.append(el);
+}
+
+export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: RitualDeps): Promise<RitualResult> {
+  const reduced = (deps.reduced ?? reducedNow)();
+  const sleep = deps.sleep ?? realSleep;
+  const sources = deps.sources ?? coreSources;
+  const words = deps.words ?? domainWords;
+  const step = (name: string): void => deps.onStep?.(name);
+  const doc = parts.page.ownerDocument;
+  const effects: Effect[] = [];
+  const stopEffects = (): void => {
+    for (const effect of effects.splice(0)) effect.stop();
+  };
+
+  reset(parts, spec);
+  try {
+    // On a phone the frame sits below the form: bring it into view.
+    if (typeof matchMedia === 'function' && !matchMedia('(min-width: 900px)').matches) {
+      parts.frame.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    }
+
+    // 1. The bones fly out of the JSON and snap into the slots of the frame.
+    parts.frame.dataset.state = 'flying';
+    if (!reduced) {
+      effects.push(createBeam({ container: parts.page, from: parts.json, to: parts.frame, anchor: 'center', curvature: 90, duration: 1200 }));
+      const page = parts.page.getBoundingClientRect();
+      const rel = (el: Element): Box => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left - page.left, y: r.top - page.top, width: r.width, height: r.height };
+      };
+      const ease = getComputedStyle(doc.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out';
+      const flights: Promise<unknown>[] = [];
+      planBones(rel(parts.json), parts.slots.map(rel)).forEach((b, i) => {
+        const bone = h('span', { class: 'bone', 'aria-hidden': 'true' }, svg(glyph('bone', BONE_SIZE)));
+        const at = (x: number, y: number, turn: number, scale: number): string =>
+          `translate(${x - BONE_SIZE / 2}px, ${y - BONE_SIZE / 2}px) rotate(${turn}deg) scale(${scale})`;
+        bone.style.transform = at(b.to.x, b.to.y, 0, 1);
+        parts.bones.append(bone);
+        // A small overshoot, then the 6px settle into the slot.
+        const flight = animateEl(
+          bone,
+          [
+            { transform: at(b.from.x, b.from.y, b.from.turn, 0.6), opacity: 0, offset: 0 },
+            { opacity: 1, offset: 0.2 },
+            { transform: at(b.to.x, b.to.y - 6, 0, 1.1), opacity: 1, offset: 0.8 },
+            { transform: at(b.to.x, b.to.y, 0, 1), opacity: 1, offset: 1 },
+          ],
+          { duration: RITUAL_TIMINGS.fly - 11 * STAGGER, delay: i * STAGGER, easing: ease, fill: 'backwards' },
+        );
+        if (flight) {
+          flights.push(finished(flight).then(() => parts.slots[b.slot]?.setAttribute('data-lit', '')));
+        }
+      });
+      step('flying');
+      // The guard is only for a flight that never reports back: the ritual keeps to its 4 seconds either way.
+      await Promise.race([Promise.all(flights), sleep(RITUAL_TIMINGS.fly + 100)]);
+    } else {
+      step('flying');
+    }
+    stopEffects();
+    parts.bones.replaceChildren();
+    for (const slot of parts.slots) slot.setAttribute('data-lit', '');
+
+    // 2. The frame is built: it carries the app's palette, and a light runs round it until the app starts.
+    parts.frame.dataset.state = 'framed';
+    effects.push(borderBeam(parts.frame, { size: 160, duration: 2400 }));
+    parts.checks.replaceChildren(...(['valid', 'boundary', 'engine'] as const).map(row));
+    step('framed');
+    if (!reduced) await sleep(RITUAL_TIMINGS.frame);
+
+    // 3. The three checks tick in order. A failing check stops the list and leaves the form to the page.
+    parts.frame.dataset.state = 'checking';
+    const runs: Record<CheckKey, () => CheckResult> = {
+      valid: () => checkSpecValid(spec),
+      boundary: () => checkBoundary(sources, words),
+      engine: () => checkEngine(spec, deps.now()),
+    };
+    const keys = ['valid', 'boundary', 'engine'] as const;
+    for (const [i, key] of keys.entries()) {
+      const li = parts.checks.querySelector<HTMLElement>(`[data-check="${key}"]`);
+      if (!li) continue;
+      step(`check:${key}`);
+      if (!reduced) await sleep(RITUAL_TIMINGS.tick);
+      let result: CheckResult;
+      try {
+        result = runs[key]();
+      } catch (error) {
+        result = { ok: false, text: `${TITLES[key]}: the check could not run (${error instanceof Error ? error.message : 'unknown error'}).` };
+      }
+      if (!result.ok) {
+        settle(li, 'failed', [result.text]);
+        for (const later of keys.slice(i + 1)) {
+          const rest = parts.checks.querySelector<HTMLElement>(`[data-check="${later}"] .check-sub`);
+          if (rest) rest.textContent = 'Not run';
+        }
+        stopEffects();
+        parts.frame.dataset.state = 'failed';
+        return { ok: false, failed: key };
+      }
+      // The words of the app's own name, counted in the core: reported, never a failure.
+      settle(li, 'ok', sentenceOf(result), key === 'boundary' ? coreMentions(sources, spec).text : undefined);
+    }
+
+    // 4. The spec is saved where summoned.html reads it, and the real app starts in the frame.
+    const saved = (deps.save ?? saveSpec)(spec);
+    step('saved');
+    if (saved.replaced) parts.checks.append(h('li', { class: 'check', 'data-note': 'replaced', 'data-state': 'ok' }, h('span', { class: 'mark' }, svg(MARKS.ok())), h('span', { class: 'words' }, 'Replaced the app saved under this name')));
+    if (saved.kept === 'memory') note(parts, 'This app cannot be kept on this device. It works for this visit only.');
+
+    const url = `summoned.html?app=${encodeURIComponent(spec.id)}`;
+    try {
+      await (deps.loadFrame ?? defaultLoadFrame)(parts, url);
+    } catch {
+      stopEffects();
+      parts.frame.dataset.state = 'failed';
+      note(parts, 'The app could not be loaded in the frame. Raise it again to retry.', 'error');
+      return { ok: false, failed: 'frame' };
+    }
+    stopEffects();
+    parts.frame.dataset.state = 'running';
+    parts.ownTab.setAttribute('href', url);
+    parts.ownTab.hidden = false;
+    step('running');
+    parts.heading.focus({ preventScroll: true });
+    return { ok: true };
+  } finally {
+    stopEffects();
+  }
+}
