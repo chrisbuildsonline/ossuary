@@ -168,7 +168,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     action: 'Try again',
   });
   // First visit: the samples are named in the page flow above the list, so nothing floats over the cards.
-  const sampleNote = el('oss-note', { class: 'ww-sample', text: 'These are sample items, so you can watch the ghosts fade. Add your own purchases any time.', action: 'Clear samples' });
+  const sampleNote = el('oss-note', { class: 'ww-sample', text: 'These are sample items, so you can watch the ghosts fade. Add your own purchases any time.', short: 'Sample purchases', action: 'Clear samples', dismissible: '' });
   const list = el('oss-list', { layout: 'auto' }) as OssList;
   Object.assign(list, { spec: boneSpec, now: now() });
   const home = el('div', { class: 'ww-home' }, el('section', { class: 'ww-hero' }, headline, support, source), recallLine, list);

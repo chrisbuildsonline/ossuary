@@ -124,7 +124,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const headline = el('h1', { tabindex: '-1' });
   const support = el('p');
   // First visit: the samples are named in the page flow above the list, so nothing floats over the cards.
-  const sampleNote = el('oss-note', { class: 'bone-sample', text: 'These are sample items, so you can watch them count down. Add your own any time.', action: 'Clear samples' });
+  const sampleNote = el('oss-note', { class: 'bone-sample', text: 'These are sample items, so you can watch them count down. Add your own any time.', short: 'Sample items', action: 'Clear samples', dismissible: '' });
   const list = el('oss-list', { layout: 'auto' }) as OssList;
   Object.assign(list, { spec: boneSpec, now: now() });
   const home = el('div', { class: 'bone-home' }, el('section', { class: 'bone-hero' }, headline, support), list);
