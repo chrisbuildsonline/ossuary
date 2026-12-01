@@ -6,12 +6,12 @@ import { watch } from './books';
 // A real first visit: no "visited" mark from the shared storage state, so the sample loans are seeded.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-/** Names of the CSS animations running in the page and its open shadow roots. */
+/** Names of the CSS animations running in the page and its open shadow roots (a finished drain keeps its fill, so only running ones count). */
 function animations(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const roots: (Document | ShadowRoot)[] = [document];
     for (let i = 0; i < roots.length; i++) roots[i]?.querySelectorAll('*').forEach((e) => e.shadowRoot && roots.push(e.shadowRoot));
-    return roots.flatMap((r) => r.getAnimations().filter((a): a is CSSAnimation => a instanceof CSSAnimation).map((a) => a.animationName));
+    return roots.flatMap((r) => r.getAnimations().filter((a): a is CSSAnimation => a instanceof CSSAnimation && a.playState === 'running').map((a) => a.animationName));
   });
 }
 
