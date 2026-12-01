@@ -2,6 +2,7 @@
 // Runs against the placeholder bone.json. Not copied into generated apps.
 import 'fake-indexeddb/auto';
 import { openStore } from '@ossuary/core/store';
+import { parseBoneSpec } from '@ossuary/core/schema';
 import type { OssField } from '@ossuary/core/ui';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -242,5 +243,107 @@ describe('template app: detail', () => {
     expect(regions.map((r) => (r.getRootNode() as ShadowRoot).host?.tagName.toLowerCase())).toEqual(['oss-toast']);
     expect(regions[0]?.getAttribute('aria-live')).toBe('polite');
     expect(regions[0]?.querySelector('time, .count, .value')).toBeNull();
+  });
+});
+
+// A spec that is not bone.json: other names, labels, fields and two lifespans.
+const passportSpec = (() => {
+  const r = parseBoneSpec({
+    id: 'passport-test',
+    name: 'Passport desk',
+    version: 1,
+    entity: {
+      titleField: 'holder',
+      fields: [
+        { key: 'holder', kind: 'text', label: 'Holder', required: true },
+        { key: 'issued', kind: 'date', label: 'Issued on', required: true },
+        { key: 'visa', kind: 'date', label: 'Visa started on', required: true },
+      ],
+    },
+    lifespans: [
+      {
+        id: 'passport',
+        label: 'Passport',
+        startField: 'issued',
+        base: { type: 'duration', amount: 10, unit: 'year' },
+        stages: [
+          { id: 'valid', label: 'Valid', tone: 'fresh' },
+          { id: 'ending', label: 'Ending', tone: 'soon', enterAtDays: 90 },
+          { id: 'ended', label: 'Ended', tone: 'dead' },
+        ],
+      },
+      {
+        id: 'visa',
+        label: 'Visa',
+        startField: 'visa',
+        base: { type: 'duration', amount: 6, unit: 'month' },
+        stages: [
+          { id: 'valid', label: 'Valid', tone: 'fresh' },
+          { id: 'ended', label: 'Ended', tone: 'dead' },
+        ],
+      },
+    ],
+    theme: { wordmark: 'Passport wordmark' },
+    copy: { addLabel: 'Add a passport' },
+  });
+  if (!r.ok) throw new Error(`test spec invalid: ${JSON.stringify(r.error)}`);
+  return r.value;
+})();
+
+const specIdOf = (node: Element | null) => (node as unknown as { spec: { id: string } }).spec.id;
+
+describe('template app: a passed spec', () => {
+  it('shows its name, its lifespan labels and its wordmark, not bone.json', async () => {
+    app = await mountApp(document.body, deps(new IDBFactory(), { spec: passportSpec }));
+    await waitFor(() => shadow(list(), 'oss-empty'));
+    expect(shadow(document.querySelector('oss-shell'), '.wordmark')?.textContent).toBe('Passport wordmark');
+    expect(document.querySelector('h1')?.textContent).toBe('Passport desk');
+    expect(document.querySelector('.bone-hero p')?.textContent).toBe('Add your first item to watch its passport and visa count down.');
+    expect(document.documentElement.textContent).not.toContain('Bone Template');
+  });
+
+  it('prefills today on every lifespan start day and adds an item that is listed, with its add label', async () => {
+    app = await mountApp(document.body, deps(new IDBFactory(), { spec: passportSpec }));
+    const empty = await waitFor(() => shadow(list(), 'oss-empty'));
+    (shadow(empty, 'oss-button[variant="primary"]') as HTMLElement).click();
+    expect(sheetFields().map((f) => [f.field?.key, f.value])).toEqual([
+      ['holder', undefined],
+      ['issued', '2026-11-18'],
+      ['visa', '2026-11-18'],
+    ]);
+    type(sheetFields()[0], 'Ada');
+    (shadow(sheet(), '.foot oss-button') as HTMLElement).click();
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(list()?.entries.map((e) => e.values)).toEqual([{ holder: 'Ada', issued: '2026-11-18', visa: '2026-11-18' }]);
+    expect(toastText()).toBe('Added Ada');
+    expect(primaryPill().map((b) => b.textContent)).toEqual(['Add a passport']);
+    await openItem('Ada');
+    expect(detail()?.querySelectorAll('oss-lifespan')).toHaveLength(2);
+  });
+
+  it('keeps two mounts with different specs apart', async () => {
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    document.body.append(a, b);
+    const first = await mountApp(a, deps(new IDBFactory()));
+    const second = await mountApp(b, deps(new IDBFactory(), { spec: passportSpec }));
+    try {
+      expect(a.querySelector('h1')?.textContent).toBe('Bone Template');
+      expect(b.querySelector('h1')?.textContent).toBe('Passport desk');
+      expect(a.querySelector('.bone-hero p')?.textContent).toContain('window');
+      expect(b.querySelector('.bone-hero p')?.textContent).toContain('passport and visa');
+      expect(specIdOf(a.querySelector('oss-list'))).toBe('bone-template');
+      expect(specIdOf(b.querySelector('oss-list'))).toBe('passport-test');
+    } finally {
+      first.close();
+      second.close();
+    }
+  });
+
+  it('still uses bone.json when no spec is passed', async () => {
+    app = await mountApp(document.body, deps(new IDBFactory()));
+    await waitFor(() => shadow(list(), 'oss-empty'));
+    expect(document.querySelector('h1')?.textContent).toBe(boneSpec.name);
+    expect(specIdOf(list())).toBe(boneSpec.id);
   });
 });

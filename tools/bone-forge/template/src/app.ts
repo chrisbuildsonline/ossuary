@@ -1,6 +1,6 @@
 // The app glue: store, evaluation and the core elements, driven only by bone.json.
 // No engine, schema, store or ICS logic here, and no words of any one domain: every label comes from the spec.
-import { type Evaluation, type IsoDay, type Item, type LifespanEvaluation, type Now, evaluate } from '@ossuary/core';
+import { type BoneSpec, type Evaluation, type IsoDay, type Item, type LifespanEvaluation, type Now, evaluate } from '@ossuary/core';
 import { type Store, openStore } from '@ossuary/core/store';
 import {
   type Download,
@@ -22,9 +22,11 @@ import {
   shortLine,
   titleOf,
 } from '@ossuary/core/ui';
-import { boneSpec, nowFromClock } from './spec';
+import { boneSpec as defaultSpec, nowFromClock } from './spec';
 
 export interface AppDeps {
+  /** The bone spec to run. Defaults to bone.json. */
+  spec?: BoneSpec;
   clock(): Date;
   newId(): string;
   indexedDB?: IDBFactory;
@@ -87,25 +89,27 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const inDays = (d: number) => (d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`);
-const lifespanLabels = boneSpec.lifespans.map((l) => l.label.toLowerCase());
 const listed = (words: string[]) => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
 /** Prefill for a new item: today on every lifespan start day, and each duration base amount in its number field. */
-function newItem(now: Now): Item {
+function newItem(spec: BoneSpec, now: Now): Item {
   const values: Item = {};
-  for (const l of boneSpec.lifespans) {
+  for (const l of spec.lifespans) {
     values[l.startField] = now.day;
     if (l.base.type === 'duration' && l.base.amountField !== undefined) values[l.base.amountField] = l.base.amount;
   }
   return values;
 }
 
-function evaluateItem(values: Item, now: Now): Evaluation | undefined {
-  const r = evaluate(boneSpec, values, now);
+function evaluateItem(spec: BoneSpec, values: Item, now: Now): Evaluation | undefined {
+  const r = evaluate(spec, values, now);
   return r.ok ? r.value : undefined;
 }
 
 export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
+  // The spec of this mount: the one passed in, or bone.json. Nothing at module level depends on it.
+  const boneSpec = deps.spec ?? defaultSpec;
+  const lifespanLabels = boneSpec.lifespans.map((l) => l.label.toLowerCase());
   ensureDocumentTokens(document);
   // The page behind the shell (overscroll, below a short screen) takes the theme too.
   applyTheme(document.documentElement, boneSpec.theme);
@@ -286,7 +290,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     if (!r.ok) return showError('message' in r.error ? r.error.message : 'Your items could not be read. Try again.');
     const today = now();
     entries = r.value.flatMap((item) => {
-      const evaluation = evaluateItem(item.values, today);
+      const evaluation = evaluateItem(boneSpec, item.values, today);
       return evaluation ? [{ id: item.id, values: item.values, evaluation }] : [];
     });
     if (!entries.some((e) => samples.includes(e.id))) sampleNote.remove();
@@ -316,7 +320,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   const openAdd = () => {
     const today = now();
     Object.assign(sheet, { spec: boneSpec, now: today });
-    sheet.show(newItem(today));
+    sheet.show(newItem(boneSpec, today));
   };
   addButton.addEventListener('click', openAdd);
   shell.addEventListener('oss-add', openAdd);
