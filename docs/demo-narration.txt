@@ -1,0 +1,37 @@
+# Ossuary demo video: the narration, in order (spoken by scripts/demo-video.ts)
+
+[title]
+Your passport expired last spring, and nothing warned you. The milk went off on Tuesday. Everything you own has a clock on it. Ossuary is one skeleton for all of it. Describe a lifespan in one JSON file, and it raises a working countdown app.
+
+[launcher]
+This is the live site. Three apps on one skeleton: food, warranties and library loans. Each one is built from its own bone spec.
+
+[pantry]
+Pantry Reaper counts down food, with shelf lives from U S D A FoodKeeper. The chicken dies today. Its candle has burned down to a stub, and the card glows.
+
+[trace]
+I open it. Why this date? The fridge rule from FoodKeeper: one day. I move it to the freezer, and the date jumps. The trace names the rule that did it. No model guesses the number.
+
+[spec]
+Under every app is one file, a bone spec: fields, lifespans, warning stages and colors. The core never learns what food is. A test fails if it ever does.
+
+[open]
+So any lifespan can be an app. Back on the launcher, I click Raise a new app.
+
+[type]
+I name the thing that expires: passport. The bone spec builds itself on the right, and it is valid.
+
+[raise]
+I press Raise it. The bones fly into a frame, and three real checks run in the browser. The spec is valid. The core boundary holds: not one core file mentions passport. And the engine counted a first item.
+
+[app]
+Now it is a real app, saved on this device. I add my passport, issued in March twenty seventeen. Three months left, and it is already in its last days.
+
+[how]
+A zod schema checks the spec. A pure engine turns it into dates, and every date has a trace. Shared web components draw the app, and your items stay on your device, offline, with no account.
+
+[kiro]
+Kiro wrote everything in the dot kiro folder: twelve specs, three steering files, three hooks, and a custom agent called bone builder. Bone builder built the raise feature from its spec, task by task, failing test first. Every run is saved in the repo, unedited. The agent may run five commands and nothing else. When it tried echo, Kiro refused. The hooks run the boundary and spec checks on save, and the agent ran the same checks as gates before it ticked a task.
+
+[outro]
+Ossuary. One skeleton for everything that expires. Three apps on the live site, and your own in a few seconds. It is open source, and it needs no account.

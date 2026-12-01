@@ -34,7 +34,8 @@
     "build": "bun scripts/build-dist.ts",
     "preview": "bun scripts/preview-dist.ts",
     "playwright:install": "playwright install chromium",
-    "thumbnails": "bun scripts/thumbnails.ts"
+    "thumbnails": "bun scripts/thumbnails.ts",
+    "demo:video": "bun scripts/demo-video.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

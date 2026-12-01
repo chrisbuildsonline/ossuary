@@ -8,5 +8,6 @@
     "outDir": "../node_modules/.tmp/tsc-scripts"
   },
   "include": ["*.ts"],
+  "exclude": ["demo-video.ts"],
   "references": [{ "path": "../packages/ossuary-core" }]
 }
