@@ -42,7 +42,7 @@ test('axe finds no WCAG 2.1 A or AA violation', async ({ page }) => {
 test('Tab and Shift+Tab reach the theme toggle and every link, each with a focus ring', async ({ page }) => {
   await open(page);
   const walk = await tabThrough(page);
-  expect(walk.total).toBe(6);
+  expect(walk.total).toBe(7);
   expect(walk.missed).toEqual([]);
   expect(walk.noRing).toEqual([]);
 });

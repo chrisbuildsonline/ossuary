@@ -1,0 +1,194 @@
+// The launcher hero (requirement 13) at the two sizes of the first screen: 1440x900 and 390x844. The first screen holds the
+// headline, the stakes line, the bone.json chip, the three cards and the pill. Each beam ends on its own card, also after a
+// resize. Runs against the built dist, like the other launcher specs. Screenshots go to docs/screenshots.
+import { fileURLToPath } from 'node:url';
+import { type Page, expect, test } from '@playwright/test';
+import { checkAxe, runningMotion, settle } from '../../../packages/ossuary-core/src/testing/a11y';
+import { guardNetwork } from '../../../packages/ossuary-core/src/testing/network-guard';
+
+const shots = fileURLToPath(new URL('../../../docs/screenshots/', import.meta.url));
+const sizes = [
+  { project: 'launcher-desktop', viewport: { width: 1440, height: 900 }, shot: 'launcher-hero-1440.png' },
+  { project: 'launcher-phone', viewport: { width: 390, height: 844 }, shot: 'launcher-hero-390.png' },
+] as const;
+const stakes = 'The milk you poured out. The TV that died a week after its warranty. The library fine.';
+
+let external: () => string[] = () => [];
+let errors: string[] = [];
+test.beforeEach(({ page }) => {
+  errors = [];
+  external = guardNetwork(page.context());
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+});
+test.afterEach(() => {
+  expect(errors).toEqual([]);
+  expect(external()).toEqual([]);
+});
+
+async function open(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.locator('a.card oss-decay')).toHaveCount(3);
+  await expect(page.locator('svg.fx-beam')).toHaveCount(3);
+  await settle(page);
+}
+
+/** Where each beam ends, in page coordinates, and the box of the card it should end on. */
+const beamsAndCards = (page: Page) =>
+  page.evaluate(() => {
+    const ends = [...document.querySelectorAll<SVGSVGElement>('svg.fx-beam')].map((svg) => {
+      const d = svg.querySelector('path')?.getAttribute('d') ?? '';
+      const m = /Q\s*[\d.-]+,[\d.-]+\s+([\d.-]+),([\d.-]+)/.exec(d);
+      const box = svg.getBoundingClientRect();
+      const view = (svg.getAttribute('viewBox') ?? '0 0 1 1').split(' ').map(Number);
+      const scaleX = box.width / (view[2] || 1);
+      const scaleY = box.height / (view[3] || 1);
+      return { x: box.left + Number(m?.[1] ?? Number.NaN) * scaleX, y: box.top + Number(m?.[2] ?? Number.NaN) * scaleY };
+    });
+    const cards = [...document.querySelectorAll('a.card')].map((c) => {
+      const r = c.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    });
+    return { ends, cards };
+  });
+
+/** Each beam ends on its own card: inside the box of the card the beam is for, give or take 2px for the tilt and rounding. */
+async function expectBeamsOnCards(page: Page): Promise<void> {
+  const { ends, cards } = await beamsAndCards(page);
+  expect(ends).toHaveLength(3);
+  expect(cards).toHaveLength(3);
+  ends.forEach((end, i) => {
+    const card = cards[i];
+    expect(Number.isFinite(end.x) && Number.isFinite(end.y), `beam ${i} has an end`).toBe(true);
+    expect(end.x, `beam ${i} x`).toBeGreaterThanOrEqual((card?.left ?? 0) - 2);
+    expect(end.x, `beam ${i} x`).toBeLessThanOrEqual((card?.right ?? 0) + 2);
+    expect(end.y, `beam ${i} y`).toBeGreaterThanOrEqual((card?.top ?? 0) - 2);
+    expect(end.y, `beam ${i} y`).toBeLessThanOrEqual((card?.bottom ?? 0) + 2);
+  });
+}
+
+for (const size of sizes) {
+  test.describe(`the hero at ${size.viewport.width}x${size.viewport.height}`, () => {
+    test.use({ viewport: size.viewport });
+    test.beforeEach((_, info) => {
+      test.skip(info.project.name !== size.project, `runs in ${size.project}`);
+    });
+    const phone = size.viewport.width < 900;
+
+    test('the first screen holds the headline, the stakes line, the chip, the three cards and the pill, with no scrolling', async ({ page }) => {
+      await open(page);
+      const inView = async (locator: ReturnType<Page['locator']>) => expect(locator).toBeInViewport({ ratio: 1 });
+      await inView(page.getByRole('heading', { level: 1 }));
+      await expect(page.locator('.lede .stakes')).toHaveText(stakes);
+      await inView(page.locator('.lede .stakes'));
+      await expect(page.locator('.chip')).toHaveText('bone.json');
+      await inView(page.locator('.chip'));
+      await expect(page.locator('figure.hero figcaption')).toHaveText('One spec, three apps');
+      for (const name of ['Pantry Reaper', 'Warranty Wraith', 'Library Lich']) await inView(page.getByRole('link', { name, exact: true }));
+      const pill = page.getByRole('link', { name: 'Raise a new app' });
+      await inView(pill);
+      await inView(page.getByRole('link', { name: 'How remixing works' }));
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      expect(await page.locator('a.pill').count()).toBe(1);
+      // The chip is text: not a link, not a button, not a tab stop.
+      expect(await page.locator('.chip').evaluate((e) => e.closest('a, button') === null && !e.hasAttribute('tabindex'))).toBe(true);
+
+      const head = await page.getByRole('heading', { level: 1 }).boundingBox();
+      const chip = await page.locator('.chip').boundingBox();
+      const first = await page.getByRole('link', { name: 'Pantry Reaper', exact: true }).boundingBox();
+      if (phone) {
+        // One column: headline, then the chip, then the cards, then the pill.
+        expect(head && chip && chip.y > head.y + head.height).toBe(true);
+        expect(chip && first && first.y > chip.y + chip.height).toBe(true);
+        const p = await pill.boundingBox();
+        expect(p && first && p.y > first.y + first.height).toBe(true);
+        expect(p?.height ?? 0).toBeGreaterThanOrEqual(56);
+        expect((first?.height ?? 0)).toBeGreaterThanOrEqual(96);
+      } else {
+        // The chip sits over the apps column, to the right of the headline, with the cards under it.
+        expect(head && chip && chip.x > head.x + head.width / 2).toBe(true);
+        expect(chip && first && first.y > chip.y + chip.height).toBe(true);
+      }
+      await page.screenshot({ path: `${shots}${size.shot}` });
+    });
+
+    test('each beam ends on its own card, and stays on it after the window is resized', async ({ page }) => {
+      await open(page);
+      await expectBeamsOnCards(page);
+      if (!phone) {
+        const { ends } = await beamsAndCards(page);
+        // The cards are dealt at different heights, so the beams end at different heights.
+        expect(new Set(ends.map((e) => Math.round(e.y / 4))).size).toBeGreaterThanOrEqual(2);
+      }
+      // A resize inside the same arrangement.
+      await page.setViewportSize({ width: size.viewport.width + (phone ? -20 : -260), height: size.viewport.height });
+      await expect.poll(async () => (await beamsAndCards(page)).ends.length).toBe(3);
+      await expect.poll(() => beamsAreOnCards(page)).toBe(true);
+      // The other arrangement: the beams are made again for it.
+      await page.setViewportSize(phone ? { width: 1280, height: 800 } : { width: 390, height: 844 });
+      await expect.poll(() => beamsAreOnCards(page)).toBe(true);
+      await page.setViewportSize(size.viewport);
+      await expect.poll(() => beamsAreOnCards(page)).toBe(true);
+      await expectBeamsOnCards(page);
+    });
+
+    test('no sideways scroll, and every target is at least 44x44', async ({ page }) => {
+      await open(page);
+      const m = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        small: [...document.querySelectorAll('a[href], button')]
+          .map((e) => ({ e, r: e.getBoundingClientRect() }))
+          .filter(({ r }) => r.width < 44 || r.height < 44)
+          .map(({ e, r }) => `${e.textContent?.trim()} ${r.width}x${r.height}`),
+      }));
+      expect(m.scroll).toBeLessThanOrEqual(0);
+      expect(m.small).toEqual([]);
+    });
+
+    test('axe is clean in the crypt and in light', async ({ page }) => {
+      await open(page);
+      await checkAxe(page);
+      const toggle = page.getByRole('button', { name: 'Light theme' });
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await settle(page);
+      await checkAxe(page);
+      // In light the beams are still lines: no pulse is drawn.
+      await expect(page.locator('svg.fx-beam')).toHaveCount(3);
+      for (const pulse of await page.locator('.fx-beam-pulse').all()) expect(await pulse.evaluate((e) => getComputedStyle(e).display)).toBe('none');
+      await page.screenshot({ path: `${shots}${size.shot.replace('.png', '-light.png')}` });
+    });
+
+    test.describe('reduced motion', () => {
+      test.use({ reducedMotion: 'reduce' });
+
+      test('shows the same hero with the beams as still lines and no pulse, and still ends them on their cards', async ({ page }) => {
+        await page.goto('/');
+        await expect(page.locator('svg.fx-beam')).toHaveCount(3);
+        await settle(page);
+        await expect(page.locator('.fx-beam-pulse')).toHaveCount(0);
+        await expect(page.locator('svg.fx-beam animate')).toHaveCount(0);
+        await expect(page.locator('.fx-beam-still')).toHaveCount(3);
+        await expect(page.locator('.lede .stakes')).toHaveText(stakes);
+        await expect(page.locator('.chip')).toHaveText('bone.json');
+        await expect(page.locator('canvas')).toHaveCount(0);
+        expect(await runningMotion(page)).toEqual([]);
+        await expectBeamsOnCards(page);
+        await checkAxe(page);
+      });
+    });
+  });
+}
+
+/** The same check as expectBeamsOnCards, as a boolean, for polling while the layout settles. */
+async function beamsAreOnCards(page: Page): Promise<boolean> {
+  const { ends, cards } = await beamsAndCards(page);
+  return (
+    ends.length === 3 &&
+    cards.length === 3 &&
+    ends.every((end, i) => {
+      const c = cards[i];
+      return !!c && end.x >= c.left - 2 && end.x <= c.right + 2 && end.y >= c.top - 2 && end.y <= c.bottom + 2;
+    })
+  );
+}

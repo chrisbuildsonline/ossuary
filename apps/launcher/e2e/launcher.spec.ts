@@ -1,6 +1,7 @@
 // Runs against the built dist (bun run build && bun run preview), so the apps run from their sub-paths with their workers.
 import { fileURLToPath } from 'node:url';
 import { type Page, expect, test } from '@playwright/test';
+import { settle } from '../../../packages/ossuary-core/src/testing/a11y';
 import { guardNetwork } from '../../../packages/ossuary-core/src/testing/network-guard';
 
 const apps = [
@@ -42,9 +43,9 @@ const tilts = (page: Page) =>
 
 async function open(page: Page): Promise<void> {
   await page.goto('/');
-  // Fonts settle the layout before anything is measured.
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // Fonts settle the layout, and the entrance of the intro and the cards ends, before anything is measured.
   await expect(page.locator('a.card oss-decay')).toHaveCount(3);
+  await settle(page);
 }
 
 test('one headline, one line, three large app cards and one primary pill', async ({ page }) => {
@@ -61,26 +62,36 @@ test('one headline, one line, three large app cards and one primary pill', async
     await expect(card).toHaveAttribute('href', `.${app.path}`);
     const box = await card.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(isPhone(page) ? 340 : 200);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(isPhone(page) ? 120 : 380);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(isPhone(page) ? 96 : 380);
     if (box) boxes.push(box);
   }
   const [a, b, c] = boxes;
-  const pill = page.getByRole('link', { name: 'Make your own' });
-  await expect(pill).toHaveAttribute('href', remix);
+  const pill = page.getByRole('link', { name: 'Raise a new app' });
+  await expect(pill).toHaveAttribute('href', 'summon.html');
+  await expect(pill).not.toHaveAttribute('target', /.*/);
   await expect(pill).toBeInViewport();
   expect(await page.locator('a.pill').count()).toBe(1);
+  // The remix guide is a quiet link in a new tab, never a second pill.
+  const guide = page.getByRole('link', { name: 'How remixing works' });
+  await expect(guide).toHaveAttribute('href', remix);
+  await expect(guide).toHaveAttribute('target', '_blank');
+  await expect(guide).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(guide).not.toHaveClass(/pill/);
 
   const head = await h1.boundingBox();
   const p = await pill.boundingBox();
+  const g = await guide.boundingBox();
   const viewport = page.viewportSize();
   if (isPhone(page)) {
-    // Stacked under the headline, and the pill waits at the bottom of the screen.
+    // Stacked under the headline, and the pill and the quiet link wait at the bottom of the screen.
     expect(a && head && a.y > head.y + head.height).toBe(true);
     expect(a && b && b.y >= a.y + a.height - 8).toBe(true);
     expect(b && c && c.y >= b.y + b.height - 8).toBe(true);
-    // All three cards and the pill fit the first screen.
+    // All three cards, the pill and the link fit the first screen.
     for (const app of apps) await expect(cardFor(page, app.name)).toBeInViewport({ ratio: 1 });
-    expect(p && viewport && p.y + p.height > viewport.height - 48 && p.y + p.height <= viewport.height).toBe(true);
+    await expect(guide).toBeInViewport({ ratio: 1 });
+    expect(p && g && g.y >= p.y + p.height - 1).toBe(true);
+    expect(g && viewport && g.y + g.height > viewport.height - 72 && g.y + g.height <= viewport.height).toBe(true);
   } else {
     // Side by side, right of the headline, all on the first screen.
     expect(a && b && b.x > a.x + a.width / 2).toBe(true);
@@ -97,7 +108,7 @@ test('one headline, one line, three large app cards and one primary pill', async
 test('on a short phone screen the pill never covers a card, at any scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await open(page);
-  const pill = page.getByRole('link', { name: 'Make your own' });
+  const pill = page.getByRole('link', { name: 'Raise a new app' });
   const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
   for (let y = 0; y <= max + 40; y += 40) {
     await page.evaluate((top) => scrollTo(0, top), Math.min(y, max));
@@ -124,6 +135,55 @@ test.describe('reduced motion', () => {
   });
 });
 
+test('the pill opens the summon page in the same tab, which has a way back and registers no worker', async ({ page, context, baseURL }) => {
+  await open(page);
+  await page.getByRole('link', { name: 'Raise a new app' }).click();
+  await expect(page).toHaveURL(`${baseURL}/summon.html`);
+  await expect(page).toHaveTitle(/Raise a new app/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Raise a new app');
+  expect(context.pages()).toHaveLength(1);
+  // The brand and the "All apps" link both lead back to the launcher.
+  await expect(page.locator('header a.brand')).toHaveAttribute('href', 'index.html');
+  await expect(page.getByRole('link', { name: 'All apps' })).toHaveAttribute('href', 'index.html');
+  // No worker from this page: the launcher and the summon page stay worker-free.
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller === null)).toBe(true);
+  await page.locator('header a.brand').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Everything expires. Know when.');
+});
+
+test('the effects are decoration: hidden from assistive technology, out of the way of the pointer and gone in light', async ({ page }) => {
+  await open(page);
+  const layers = await page.evaluate(() =>
+    [...document.querySelectorAll('.fx-layer, canvas')].map((e) => ({
+      hidden: e.getAttribute('aria-hidden'),
+      pointer: getComputedStyle(e).pointerEvents,
+      tabbable: e.hasAttribute('tabindex'),
+    })),
+  );
+  expect(layers.length).toBeGreaterThanOrEqual(5);
+  for (const layer of layers) expect(layer).toEqual({ hidden: 'true', pointer: 'none', tabbable: false });
+  // The label of the pill reads the same with the sweep behind it.
+  await expect(page.locator('a.pill')).toHaveText('Raise a new app');
+  await expect(page.locator('canvas.fx-dust')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Light theme' }).click();
+  await expect(page.locator('canvas.fx-dust')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Light theme' }).click();
+  await expect(page.locator('canvas.fx-dust')).toHaveCount(1);
+});
+
+test('a card shows its light under a mouse and keeps its words and its link', async ({ page }) => {
+  test.skip(isPhone(page), 'a fine pointer only');
+  await open(page);
+  const card = cardFor(page, apps[0]?.name ?? '');
+  await card.hover();
+  const before = await card.evaluate((c) => getComputedStyle(c).getPropertyValue('--spot-x'));
+  expect(before).not.toBe('');
+  expect(parseFloat(before)).toBeGreaterThanOrEqual(0);
+  await expect(card).toHaveAttribute('href', './pantry-reaper/');
+  await expect(card).toContainText(apps[0]?.name ?? '');
+});
+
 test('no sideways scroll, 44px targets and a visible focus ring in reading order', async ({ page }) => {
   await open(page);
   const m = await page.evaluate(() => ({
@@ -137,7 +197,7 @@ test('no sideways scroll, 44px targets and a visible focus ring in reading order
   expect(m.small).toEqual([]);
 
   const stops = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     await page.keyboard.press('Tab');
     stops.push(
       await page.evaluate(() => {
@@ -152,6 +212,7 @@ test('no sideways scroll, 44px targets and a visible focus ring in reading order
   expect(stops.map((s) => s.href)).toEqual([
     'Light theme',
     expect.stringMatching(/^https:\/\/github\.com\//),
+    'summon.html',
     expect.stringMatching(remix),
     './pantry-reaper/',
     './warranty-wraith/',

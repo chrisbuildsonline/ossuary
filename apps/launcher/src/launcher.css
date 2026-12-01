@@ -1,6 +1,6 @@
 /* The launcher (design/DESIGN.md section 7). Core tokens only; each card takes its app's theme from its bone spec. */
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--text); font: var(--t-body); -webkit-font-smoothing: antialiased; }
+body { margin: 0; min-height: 100dvh; background: var(--canvas); color: var(--text); font: var(--t-body); -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: var(--focus); outline-offset: 2px; }
 svg { flex: none; display: block; }
 
@@ -14,16 +14,21 @@ svg { flex: none; display: block; }
 }
 .link:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-/* Desktop: the words and the pill on the left, the three cards dealt out on the right. */
+/* Desktop: the words and the pill on the left; the chip and the three cards dealt out on the right, with a beam from the chip to each. */
 .launcher {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 696px); grid-template-areas: "intro apps" "cta apps";
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 696px);
+  grid-template-areas: "intro hero" "intro apps" "cta apps";
   column-gap: var(--s-8); align-content: center; min-height: calc(100dvh - 72px); padding-block: var(--s-8) var(--s-18);
 }
 .intro { grid-area: intro; align-self: end; }
 h1 { margin: 0; font: 700 64px/68px var(--font-display); letter-spacing: -0.03em; }
 h1 span { display: block; }
-.lede { max-width: 34ch; margin: var(--s-5) 0 0; font: 400 19px/28px var(--font-ui); color: var(--text-2); }
-.cta { grid-area: cta; align-self: start; margin-top: var(--s-8); }
+.lede { max-width: 40ch; margin: var(--s-5) 0 0; font: 400 19px/28px var(--font-ui); color: var(--text-2); }
+/* What people lose leads the lede, in bone, as plain text. */
+.lede .stakes { display: block; margin-bottom: var(--s-3); color: var(--text); font-weight: 500; }
+.cta { grid-area: cta; align-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-6); margin-top: var(--s-8); }
+.quiet { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.quiet:hover { color: var(--text); }
 .pill {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 52px; padding: 0 var(--s-6);
   border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font: var(--t-label); font-weight: 600; text-decoration: none;
@@ -31,6 +36,21 @@ h1 span { display: block; }
 }
 .pill:hover { background: var(--ink-hover); }
 .pill:active { transform: scale(.98); }
+
+/* The hero: a chip that reads bone.json, a caption above it and three beams down to the cards. The chip is text, not a control. */
+.hero { grid-area: hero; display: flex; flex-direction: column-reverse; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-10); }
+.hero figcaption { font: var(--t-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.chip {
+  position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-pill);
+  background: var(--surface); box-shadow: var(--shadow-1); color: var(--text); font: var(--t-label); font-weight: 600;
+}
+/* Where a beam starts and ends: marks with no size, so the path is measured to a point, not a box. */
+.beam-start, .beam-dock { position: absolute; width: 0; height: 0; pointer-events: none; }
+.beam-start { left: 50%; top: 100%; }
+.beam-dock { left: 50%; top: 0; }
+/* In light, and under reduced motion, a beam is a still line: no pulse, the track at full strength. */
+.launcher[data-still] .fx-beam-pulse { display: none; }
+.launcher[data-still] .fx-beam-base { opacity: 1; }
 
 .apps { grid-area: apps; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5); align-items: start; margin: 0; padding: 0; list-style: none; }
 /* Dealt like cards on a table: each sits at its own height. */
@@ -43,7 +63,7 @@ h1 span { display: block; }
   .apps li:nth-child(3) { --tilt: -2deg; }
 }
 .card {
-  display: flex; flex-direction: column; gap: var(--s-5); padding: var(--s-3) var(--s-3) var(--s-6); border-radius: var(--r-lg);
+  position: relative; display: flex; flex-direction: column; gap: var(--s-5); padding: var(--s-3) var(--s-3) var(--s-6); border-radius: var(--r-lg);
   background: var(--surface); box-shadow: var(--shadow-3); color: var(--text); text-decoration: none;
   transform: rotate(var(--tilt, 0deg)); transition: transform var(--dur-2) var(--ease-out);
 }
@@ -57,29 +77,33 @@ h1 span { display: block; }
 .blurb { color: var(--text-2); }
 .go { display: inline-flex; align-items: center; gap: var(--s-1); margin-top: var(--s-3); font: var(--t-label); font-weight: 600; color: var(--accent-ink); }
 
-/* Phone: headline, the three cards stacked, and the pill waiting at the bottom of the screen. */
+/* Phone: one column, in the order headline, the words, the chip, the three cards and the pill, all on the first screen.
+   The beams run down a rail in the left gutter and branch to the left edge of each card. */
 @media (max-width: 899px) {
-  .top, .launcher { padding-inline: var(--s-5); }
-  .top { height: 56px; }
-  /* The pill ends the page: pinned to the bottom of a tall screen, after the cards on a short one, never over them. */
+  .top { height: 56px; padding-inline: var(--s-8) var(--s-4); }
   .launcher {
-    grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "apps" "cta"; grid-template-rows: auto auto 1fr;
-    align-content: stretch; min-height: calc(100dvh - 56px); padding-block: var(--s-4) 0;
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "hero" "apps" "cta"; grid-template-rows: auto auto auto 1fr;
+    align-content: stretch; min-height: calc(100dvh - 56px); padding: var(--s-4) var(--s-4) 0 var(--s-8);
   }
   h1 { font-size: 40px; line-height: 44px; }
-  .lede { margin-top: var(--s-3); font: var(--t-body); }
-  .apps { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); margin-top: var(--s-5); }
+  .lede { max-width: none; margin-top: var(--s-3); font: var(--t-body); }
+  .lede .stakes { margin-bottom: var(--s-1); }
+  .hero { flex-direction: row; justify-self: start; gap: var(--s-3); margin: var(--s-4) 0; }
+  .beam-start { left: calc(-1 * var(--s-3)); top: 100%; }
+  .beam-dock { left: 0; top: 50%; }
+  .apps { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
   .apps li:nth-child(n) { margin-top: 0; }
-  .card { flex-direction: row; align-items: stretch; gap: var(--s-4); padding: var(--s-3); }
-  .art { flex: none; width: 104px; height: auto; min-height: 112px; }
-  .art oss-decay { zoom: .46; }
-  .text { align-content: center; padding: var(--s-1) 0; }
-  .name { font-size: 22px; line-height: 26px; }
-  .blurb { font: var(--t-label); }
+  .card { flex-direction: row; align-items: center; gap: var(--s-3); min-height: 96px; padding: var(--s-3); }
+  .art { flex: none; width: 72px; height: 72px; }
+  .art oss-decay { zoom: .3; }
+  .text { align-content: center; min-width: 0; padding: 0; }
+  .name { margin-top: 0; font-size: 22px; line-height: 26px; }
+  .blurb { overflow: hidden; font: var(--t-label); text-overflow: ellipsis; white-space: nowrap; }
   /* The whole card is the link; on a phone the arrow line would only make three cards too tall for one screen. */
   .go { display: none; }
-  .cta { align-self: end; margin: var(--s-4) 0 0; padding: 0 0 calc(var(--s-4) + env(safe-area-inset-bottom)); }
+  .cta { align-self: end; flex-direction: column; align-items: stretch; gap: var(--s-1); margin: var(--s-4) 0 0; padding: 0 0 calc(var(--s-2) + env(safe-area-inset-bottom)); }
   .pill { width: 100%; min-height: 56px; font-size: 16px; box-shadow: var(--shadow-3); }
+  .quiet { justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

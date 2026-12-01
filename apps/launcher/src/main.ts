@@ -6,4 +6,4 @@ import { renderLauncher } from './page';
 
 ensureDocumentTokens();
 for (const c of cards) void loadDisplayFont(c.theme.display);
-renderLauncher(document.body, cards);
+renderLauncher(document.body, cards, { effects: true });

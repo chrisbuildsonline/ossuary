@@ -1,12 +1,26 @@
-// The launcher: one headline, one line, the three apps as cards in their own themes, and one pill to the remix guide.
+// The launcher: one headline, one line, the three apps as cards in their own themes, and one pill to the summon page.
 import { h, svg } from '../../../packages/ossuary-core/src/ui/elements/base.ts';
 import '../../../packages/ossuary-core/src/ui/elements/oss-decay.ts';
 import '../../../packages/ossuary-core/src/ui/elements/oss-mode-toggle.ts';
+import { type Effect, blurFade, shimmer, spotlight, startDust } from '../../../packages/ossuary-core/src/ui/effects/index.ts';
 import { glyph } from '../../../packages/ossuary-core/src/ui/glyphs.ts';
 import { applyTheme } from '../../../packages/ossuary-core/src/ui/theme.ts';
 import { type CardData, REMIX_URL, REPO_URL } from './cards';
+import { type HeroHandle, STAKES, mountHero } from './hero';
 
 const newTab = { target: '_blank', rel: 'noopener noreferrer' };
+
+export interface LauncherOptions {
+  /** Starts the ported effects (shimmer, spotlight, blur-fade, dust). Off by default, so a test renders the bare page. */
+  effects?: boolean;
+}
+
+export interface LauncherPage {
+  /** The hero: the chip, its caption and (with effects) the three beams. */
+  hero: HeroHandle;
+  /** Removes every layer, canvas and listener the effects added. Safe to call twice. */
+  stop(): void;
+}
 
 function appCard(c: CardData): HTMLLIElement {
   const id = `app-${c.folder}`;
@@ -33,24 +47,53 @@ function appCard(c: CardData): HTMLLIElement {
   return h('li', {}, link);
 }
 
-export function renderLauncher(root: ParentNode, cards: readonly CardData[]): void {
+export function renderLauncher(root: ParentNode, cards: readonly CardData[], options: LauncherOptions = {}): LauncherPage {
   const top = h(
     'header',
     { class: 'top' },
     h('span', { class: 'brand' }, svg(glyph('bone')), 'Ossuary'),
     h('div', { class: 'top-end' }, h('oss-mode-toggle'), h('a', { class: 'link', href: REPO_URL, ...newTab }, 'GitHub')),
   );
+  const intro = h(
+    'div',
+    { class: 'intro' },
+    h('h1', {}, h('span', {}, 'Everything expires.'), ' ', h('span', {}, 'Know when.')),
+    h(
+      'p',
+      { class: 'lede' },
+      // What people lose comes first, as plain text, then the sentence about the bone spec.
+      h('span', { class: 'stakes' }, STAKES),
+      ' One JSON bone spec turns any lifespan into a local-first countdown app. These three share every bone.',
+    ),
+  );
+  // The one primary pill goes to the summon page in the same tab. The remix guide stays a quiet link in a new tab.
+  const pill = h('a', { class: 'pill', href: 'summon.html' }, 'Raise a new app', svg(glyph('arrow')));
+  const apps = h('ul', { class: 'apps', 'aria-label': 'Apps' }, cards.map(appCard));
   const main = h(
     'main',
     { class: 'launcher' },
-    h(
-      'div',
-      { class: 'intro' },
-      h('h1', {}, h('span', {}, 'Everything expires.'), ' ', h('span', {}, 'Know when.')),
-      h('p', { class: 'lede' }, 'One JSON bone spec turns any lifespan into a local-first countdown app. These three share every bone.'),
-    ),
-    h('div', { class: 'cta' }, h('a', { class: 'pill', href: REMIX_URL, ...newTab }, 'Make your own', svg(glyph('arrow')))),
-    h('ul', { class: 'apps', 'aria-label': 'Apps' }, cards.map(appCard)),
+    intro,
+    h('div', { class: 'cta' }, pill, h('a', { class: 'link quiet', href: REMIX_URL, ...newTab }, 'How remixing works')),
+    apps,
   );
   root.append(top, main);
+
+  // The hero goes between the words and the cards. Its beams are an effect; its chip and caption are not.
+  const hero = mountHero(main, [...apps.querySelectorAll<HTMLElement>('a.card')], { beams: options.effects === true });
+  const effects: Effect[] = [];
+  if (options.effects) {
+    const doc = main.ownerDocument;
+    effects.push(startDust(doc.body));
+    effects.push(shimmer(pill));
+    for (const link of apps.querySelectorAll<HTMLElement>('a.card')) effects.push(spotlight(link));
+    // Page chrome only: the intro and the cards come in one after the other. They carry no style of their own.
+    effects.push(blurFade([intro, ...apps.querySelectorAll<HTMLElement>(':scope > li')], { step: 90 }));
+  }
+  return {
+    hero,
+    stop() {
+      hero.stop();
+      for (const effect of effects.splice(0)) effect.stop();
+    },
+  };
 }
