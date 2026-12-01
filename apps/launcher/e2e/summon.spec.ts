@@ -1,0 +1,262 @@
+// "Raise a new app" end to end (summon-an-app, tasks 9.1 and 9.2). Runs against the built dist, like the other launcher
+// specs, in launcher-desktop (shot at 1440x900) and launcher-phone (390x844). The app raised in the frame is the real
+// bone-forge template in a same-origin iframe, so page.frameLocator reaches into it. Screenshots go to docs/screenshots.
+import { fileURLToPath } from 'node:url';
+import { type FrameLocator, type Page, expect, test } from '@playwright/test';
+import { checkAxe, runningMotion, settle } from '../../../packages/ossuary-core/src/testing/a11y';
+import { guardNetwork } from '../../../packages/ossuary-core/src/testing/network-guard';
+
+const shots = fileURLToPath(new URL('../../../docs/screenshots/', import.meta.url));
+const sizes = [
+  { project: 'launcher-desktop', viewport: { width: 1440, height: 900 } },
+  { project: 'launcher-phone', viewport: { width: 390, height: 844 } },
+] as const;
+const slow = { timeout: 15_000 };
+const checkTitles = { valid: 'The spec is valid', boundary: 'The core boundary holds', engine: 'The engine counted a first item' } as const;
+
+let external: () => string[] = () => [];
+let errors: string[] = [];
+test.beforeEach(({ page }) => {
+  errors = [];
+  // The context sees the workers' requests too.
+  external = guardNetwork(page.context());
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+});
+test.afterEach(() => {
+  expect(external()).toEqual([]);
+});
+
+/** The launcher, then the pill "Raise a new app" (a link in the same tab) to the summon page. */
+async function openSummon(page: Page, baseURL: string | undefined): Promise<void> {
+  await page.goto('/');
+  await expect(page.locator('a.card oss-decay')).toHaveCount(3);
+  await page.getByRole('link', { name: 'Raise a new app' }).click();
+  await expect(page).toHaveURL(`${baseURL}/summon.html`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Raise a new app' })).toBeVisible();
+  await settle(page);
+}
+
+/** Presses "Raise it" and waits for the three checks to tick, one row each, in words. */
+async function raise(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Raise it' }).click();
+  for (const [key, title] of Object.entries(checkTitles)) {
+    await expect(page.locator(`.check[data-check="${key}"][data-state="ok"]`)).toContainText(title, slow);
+  }
+  await expect(page.locator('.check[data-state="failed"]')).toHaveCount(0);
+}
+
+const frameOf = (page: Page, name: string): FrameLocator => page.frameLocator(`iframe[title="${name}, running on this device"]`);
+
+/** Where the raised app is: the frame on the summon page, or a page of its own. */
+type Scope = Pick<Page, 'getByRole' | 'locator'>;
+
+/** Adds one item in the raised app, through its own sheet. */
+async function addItem(app: Scope, label: string, title: string): Promise<void> {
+  await app.getByRole('button', { name: `Add ${label}` }).filter({ visible: true }).first().click();
+  const sheet = app.locator('oss-sheet dialog');
+  await expect(sheet).toBeVisible();
+  await sheet.getByLabel(label, { exact: true }).fill(title);
+  await sheet.getByRole('button', { name: 'Save item' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(app.locator('oss-toast .toast')).toContainText(`Added ${title}`);
+}
+
+const noSideScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** Presses Tab until the focused control (through shadow roots) is named `name`; fails after 60 presses. */
+async function tabTo(page: Page, name: string): Promise<void> {
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => {
+      let a: Element | null = document.activeElement;
+      while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+      return (a?.getAttribute('aria-label') ?? a?.textContent ?? '').trim().replace(/\s+/g, ' ');
+    });
+    if (at === name) return;
+  }
+  throw new Error(`Tab never reached "${name}"`);
+}
+
+for (const size of sizes) {
+  test.describe(`summon at ${size.viewport.width}x${size.viewport.height}`, () => {
+    test.use({ viewport: size.viewport });
+    test.beforeEach(({}, info) => {
+      test.skip(info.project.name !== size.project, `runs in ${size.project}`);
+    });
+    const phone = size.viewport.width < 900;
+    const width = size.viewport.width;
+
+    test('the form is one column on a phone and side by side on a desktop, with no sideways scroll', async ({ page, baseURL }) => {
+      await openSummon(page, baseURL);
+      const box = async (selector: string) => (await page.locator(selector).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+      const form = await box('#panel-form');
+      const ritual = await box('#panel-ritual');
+      const json = await box('#panel-json');
+      if (phone) {
+        // One column, in the order form, ritual and frame, then JSON.
+        expect(ritual.y).toBeGreaterThanOrEqual(form.y + form.height - 1);
+        expect(json.y).toBeGreaterThanOrEqual(ritual.y + ritual.height - 1);
+        expect(Math.abs(form.x - json.x)).toBeLessThanOrEqual(1);
+      } else {
+        expect(ritual.x).toBeGreaterThan(form.x + form.width / 2);
+        expect(json.x).toBeGreaterThan(ritual.x + ritual.width / 2);
+      }
+      expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
+      await expect(page.locator('button.pill, a.pill')).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Raise it' })).toBeEnabled();
+      await expect(page.locator('#spec-status')).toContainText('Valid bone spec');
+      await page.screenshot({ path: `${shots}summon-form-${width}.png`, fullPage: true });
+    });
+
+    test('Passport: valid spec, three checks tick, an item added in the frame survives a reload, and its own tab works offline', async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      await openSummon(page, baseURL);
+      const passport = page.getByRole('button', { name: 'Passport', exact: true });
+      await passport.click();
+      await expect(passport).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#spec-status')).toContainText('Valid bone spec');
+      await expect(page.getByRole('region', { name: 'Bone spec JSON' })).toContainText('"id": "passport"');
+
+      await raise(page);
+      const app = frameOf(page, 'Passport');
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      await expect(page.getByRole('heading', { level: 2, name: 'Passport' })).toBeFocused();
+      await expect(page.getByRole('link', { name: 'Open in its own tab' })).toBeVisible();
+      await expect(page.getByText('bun run bone-forge')).toBeVisible();
+      // The framed app registers its worker, scoped to summoned.html only, so nothing controls the summon page itself.
+      const scopes = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope));
+      expect(scopes.every((s) => s.endsWith('/summoned.html'))).toBe(true);
+      expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
+
+      await addItem(app, 'Passport', 'Alex passport');
+      const listed = (where: Scope) => where.locator('oss-item', { hasText: 'Alex passport' });
+      await expect(listed(app)).toBeVisible();
+      expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
+      await settle(page);
+      await page.screenshot({ path: `${shots}summon-running-${width}.png`, fullPage: true });
+
+      // Reloading the summon page starts from the form again, and the same name finds its items where they were left.
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Raise it' })).toBeEnabled();
+      await raise(page);
+      await expect(listed(frameOf(page, 'Passport'))).toBeVisible(slow);
+      await expect(page.locator('.check[data-note="replaced"]')).toContainText('Replaced the app saved under this name');
+
+      // Its own tab shows the same app and the same items, reloads, and keeps working offline.
+      const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Open in its own tab' }).click()]);
+      await expect(tab).toHaveURL(`${baseURL}/summoned.html?app=passport`);
+      await expect(listed(tab)).toBeVisible(slow);
+      await tab.reload();
+      await expect(listed(tab)).toBeVisible(slow);
+      await tab.waitForFunction(async () => {
+        await navigator.serviceWorker.ready;
+        return navigator.serviceWorker.controller !== null;
+      });
+      expect(await tab.evaluate(async () => (await navigator.serviceWorker.ready).scope)).toBe(`${baseURL}/summoned.html`);
+
+      // Nothing went wrong while online. The offline run below is judged on its result, not on the browser's console.
+      expect(errors).toEqual([]);
+      await context.setOffline(true);
+      await tab.reload();
+      await expect(listed(tab)).toBeVisible(slow);
+      await expect(tab).toHaveTitle('Passport');
+      // Adding still works with no network, in the page itself (no frame around it).
+      await addItem(tab, 'Passport', 'Sam passport');
+      await expect(tab.locator('oss-item', { hasText: 'Sam passport' })).toBeVisible();
+      await context.setOffline(false);
+    });
+
+    test('the summoned page of an unknown app shows its error note and a way back', async ({ page, baseURL }) => {
+      await page.goto('/summoned.html?app=nothing-here');
+      await expect(page.getByText('This app could not be found on this device')).toBeVisible();
+      const back = page.getByRole('link', { name: 'Raise an app' });
+      await expect(back).toHaveAttribute('href', 'summon.html');
+      await back.click();
+      await expect(page).toHaveURL(`${baseURL}/summon.html`);
+      expect(errors).toEqual([]);
+    });
+
+    test.describe('reduced motion', () => {
+      test.use({ reducedMotion: 'reduce' });
+
+      test('the finished frame and the three checks appear at once, nothing moves, and the app runs', async ({ page, baseURL }) => {
+        await openSummon(page, baseURL);
+        expect(await runningMotion(page)).toEqual([]);
+        await page.getByRole('button', { name: 'Raise it' }).click();
+        // No bones are flown, and no light runs round the frame.
+        await expect(page.locator('.bones .bone')).toHaveCount(0);
+        await expect(page.locator('.fx-layer')).toHaveCount(0);
+        await expect(page.locator('canvas')).toHaveCount(0);
+        for (const key of ['valid', 'boundary', 'engine']) await expect(page.locator(`.check[data-check="${key}"][data-state="ok"]`)).toBeVisible();
+        await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+        const app = frameOf(page, 'Passport');
+        await addItem(app, 'Passport', 'Alex passport');
+        await expect(app.locator('oss-item', { hasText: 'Alex passport' })).toBeVisible();
+        expect(await runningMotion(page)).toEqual([]);
+        expect(errors).toEqual([]);
+      });
+
+      test('axe is clean in the crypt and in light: the form, mid-ritual and with the app running', async ({ page, baseURL }) => {
+        await openSummon(page, baseURL);
+        const toggle = page.getByRole('button', { name: 'Light theme' });
+        const both = async () => {
+          await settle(page);
+          await checkAxe(page);
+          await toggle.click();
+          await settle(page);
+          await checkAxe(page);
+          await toggle.click();
+        };
+        await both();
+
+        // Mid-ritual: the checks are ticked and the frame is held back until the page of the app is let through.
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((done) => {
+          release = done;
+        });
+        await page.route('**/summoned.html*', async (route) => {
+          await gate;
+          await route.continue();
+        });
+        await raise(page);
+        await expect(page.locator('.frame')).toHaveAttribute('data-state', 'checking');
+        await both();
+
+        release();
+        await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+        await expect(frameOf(page, 'Passport').getByRole('heading', { level: 1 })).toBeVisible(slow);
+        await both();
+        expect(errors).toEqual([]);
+      });
+    });
+
+    test('the whole flow with the keyboard alone', async ({ page, baseURL }) => {
+      await page.goto('/');
+      await expect(page.locator('a.card oss-decay')).toHaveCount(3);
+      await tabTo(page, 'Raise a new app');
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(`${baseURL}/summon.html`);
+      await settle(page);
+
+      await tabTo(page, 'Gym pass');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: 'Gym pass' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#spec-status')).toContainText('Valid bone spec');
+
+      await tabTo(page, 'Raise it');
+      await page.keyboard.press('Enter');
+      for (const key of ['valid', 'boundary', 'engine']) await expect(page.locator(`.check[data-check="${key}"][data-state="ok"]`)).toBeVisible(slow);
+      // Focus moves to the frame's heading when the app starts, and the next Tab enters the app.
+      await expect(page.getByRole('heading', { level: 2, name: 'Gym pass' })).toBeFocused(slow);
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('IFRAME');
+      await expect(frameOf(page, 'Gym pass').getByRole('heading', { level: 1 })).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  });
+}
