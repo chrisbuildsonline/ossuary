@@ -1,6 +1,8 @@
 // <oss-decay motif fraction tone size idle?>: the procedural decay visual. Always aria-hidden; text nearby says the same.
+import { reducedMotion } from '../haunt';
 import { FULL_WAX, waxHeight } from '../motifs/candle';
 import { type Motif, type MotifSize, motifSizes, motifSvg } from '../motifs/index';
+import { quantise } from '../motifs/shared';
 import { OssElement, define, svg } from './base';
 import { asTone } from './oss-pill';
 
@@ -92,12 +94,48 @@ ${motifCss}
 /* Hourglass: the glass topples onto its side, turning in place, with a small settle. */
 :host([gutter]) .motif-hourglass { transform-origin: 50% 50%; animation: gutter-topple 1s .35s var(--ease-settle) both; }
 @keyframes gutter-topple { from { transform: rotate(-90deg); } }
+/* Hourglass sand. Grains fall through the neck on hover and idle. On first load the sand drains from full to its
+   fraction (same timing and stagger as the candle). A press turns the glass over and replays the drain from full. A dead
+   glass lies still. Only the from-state is given, so every animation ends on the static drawing. */
+.sand { transform-box: fill-box; transform-origin: 50% 100%; }
+.grains { opacity: 0; }
+.grains.up, :host([turned]) .grains.down { display: none; }
+:host([turned]) .grains.up { display: inline; }
+.grain { fill: var(--accent); }
+:host([idle]) .grains, :host(:hover) .grains { opacity: 1; }
+:host([idle]) .grain, :host(:hover) .grain { animation: grain 1.2s var(--ease-in-out) infinite; }
+.grain:nth-child(2) { animation-delay: .4s !important; }
+.grain:nth-child(3) { animation-delay: .8s !important; }
+:host([enter]) .sand.top { animation: drain-top 1.2s var(--ease-out) both; animation-delay: var(--enter-delay, 0ms); }
+:host([enter]) .sand.bottom { animation: drain-bottom 1.2s var(--ease-out) both; animation-delay: var(--enter-delay, 0ms); }
+:host([drain]) .sand.top { animation: drain-top 1.2s var(--ease-out) both; animation-delay: 0ms; }
+:host([drain]) .sand.bottom { animation: drain-bottom 1.2s var(--ease-out) both; animation-delay: 0ms; }
+.tone-dead .sand { animation: none !important; }
+.motif-hourglass { transition: transform var(--dur-4) var(--ease-in-out); }
+:host([turned]) .motif-hourglass { transform-origin: 50% 50%; transform: rotate(180deg); }
+@keyframes grain { from { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } to { transform: translateY(var(--fall, 12px)); opacity: 0; } }
+@keyframes drain-top { from { transform: scaleY(var(--drain-top, 1)); } }
+@keyframes drain-bottom { from { transform: scaleY(0); } }
 `;
 
   override connectedCallback(): void {
     this.setAttribute('aria-hidden', 'true');
+    this.addEventListener('pointerup', this.press);
     super.connectedCallback();
   }
+
+  disconnectedCallback(): void {
+    this.removeEventListener('pointerup', this.press);
+  }
+
+  /** A press (pointer or touch) turns a live hourglass over and replays its drain from full. It changes no value. */
+  private press = (): void => {
+    if (this.motif !== 'hourglass' || asTone(this.tone) === 'dead' || reducedMotion()) return;
+    this.toggleAttribute('turned');
+    this.removeAttribute('drain');
+    void this.offsetWidth; // restart the animation
+    this.setAttribute('drain', '');
+  };
 
   get motif(): Motif {
     return asMotif(this.getAttribute('motif'));
@@ -122,6 +160,9 @@ ${motifCss}
     const tone = asTone(this.tone);
     // How far the flame drops while the candle burns down on first load, in view box units.
     this.style.setProperty('--burn-dy', String(FULL_WAX - waxHeight(this.fraction, tone)));
+    // How far the hourglass sand drains on first load: the top sand starts at full, 1 / fraction times its height.
+    if (this.motif === 'hourglass' && !reducedMotion()) this.style.setProperty('--drain-top', String(1 / Math.max(quantise(this.fraction), 0.05)));
+    else this.style.removeProperty('--drain-top');
     const gutter = this.hasAttribute('gutter') && tone === 'dead';
     this.root.replaceChildren(svg(motifSvg(this.motif, this.fraction, tone, asSize(this.getAttribute('size')), gutter)));
   }

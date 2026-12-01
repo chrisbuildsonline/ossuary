@@ -84,7 +84,7 @@ oss-pill { grid-area: pill; justify-self: start; margin-top: var(--s-3); }
         'section',
         { class: `card${size === 's' ? ' small' : ''}${dead ? ' dead' : ''}`, 'aria-label': `${l.label}: ${expirySentence(l, now)}.` },
         h('p', { class: 'eyebrow' }, l.label),
-        h('oss-decay', { motif: this.#motif, fraction: l.fraction, tone: l.stage.tone, size }),
+        h('oss-decay', { motif: this.#motif, fraction: l.fraction, tone: l.stage.tone, size, idle: this.#motif === 'hourglass' }),
         h('span', { class: 'count', 'aria-hidden': 'true' }, h('span', { class: 'value' }, c.value), c.unit && h('span', { class: 'unit' }, c.unit)),
         h('oss-pill', { tone: l.stage.tone, label: l.stage.label }),
         h('span', { class: 'date' }, h('time', { datetime: l.expiresAt }, shortDay(l.expiresAt, now))),

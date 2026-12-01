@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tones } from '../../schema/stages';
 import './oss-button';
 import './oss-decay';
+import { OssDecay } from './oss-decay';
 import './oss-pill';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
 
 function mount<T extends HTMLElement>(html: string): T {
   const box = document.createElement('div');
@@ -100,5 +104,112 @@ describe('oss-decay', () => {
     const svg = el.shadowRoot?.querySelector('svg');
     expect(svg?.getAttribute('data-motif')).toBe('hourglass');
     expect(svg?.getAttribute('data-fraction')).toBe('0.25');
+  });
+});
+
+describe('oss-decay: the hourglass interaction', () => {
+  const glass = (attrs = 'fraction="0.5" tone="soon"') => mount<OssDecay>(`<oss-decay motif="hourglass" ${attrs} size="m"></oss-decay>`);
+  const press = (el: Element) => el.dispatchEvent(new Event('pointerup', { bubbles: true }));
+  const reduce = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} }));
+
+  it('draws grains in the neck, hidden at rest and falling only on hover or idle', () => {
+    const el = glass();
+    expect(el.shadowRoot?.querySelectorAll('.grains.down .grain')).toHaveLength(3);
+    const css = OssDecay.styles;
+    expect(css).toMatch(/\.grains\s*\{[^}]*opacity:\s*0/);
+    expect(css).toMatch(/:host\(\[idle\]\) \.grain\b[^{]*\{[^}]*animation:\s*grain/);
+    expect(css).toMatch(/:host\(:hover\) \.grain\b[^{]*\{[^}]*animation:\s*grain/);
+    expect(css).toMatch(/@keyframes grain\b/);
+  });
+
+  it('draws no grains for a dead glass, and its sand never moves', () => {
+    const el = glass('fraction="0.5" tone="dead"');
+    expect(el.shadowRoot?.querySelector('.grains')).toBeNull();
+    expect(OssDecay.styles).toMatch(/\.tone-dead \.sand\s*\{[^}]*animation:\s*none/);
+    el.setAttribute('enter', '');
+    press(el);
+    expect(el.hasAttribute('turned')).toBe(false);
+    expect(el.hasAttribute('drain')).toBe(false);
+  });
+
+  it('drains the sand from full to its fraction on first load, with the candle timing', () => {
+    const el = glass('fraction="0.25" tone="soon" enter');
+    expect(el.style.getPropertyValue('--drain-top')).toBe('4');
+    const css = OssDecay.styles;
+    expect(css).toMatch(/:host\(\[enter\]\) \.sand\.top[^{]*\{[^}]*animation:\s*drain-top 1\.2s var\(--ease-out\) both/);
+    expect(css).toMatch(/:host\(\[enter\]\) \.sand\.bottom[^{]*\{[^}]*animation:\s*drain-bottom 1\.2s var\(--ease-out\) both/);
+    expect(css).toMatch(/animation-delay:\s*var\(--enter-delay, 0ms\)/);
+    expect(css).toMatch(/@keyframes drain-top\s*\{\s*from\s*\{\s*transform:\s*scaleY\(var\(--drain-top/);
+    expect(css).toMatch(/@keyframes drain-bottom\s*\{\s*from\s*\{\s*transform:\s*scaleY\(0\)/);
+  });
+
+  it('sets no drain size for the candle or the ghost', () => {
+    for (const motif of ['candle', 'ghost']) {
+      const el = mount<OssDecay>(`<oss-decay motif="${motif}" fraction="0.5" tone="soon"></oss-decay>`);
+      expect(el.style.getPropertyValue('--drain-top')).toBe('');
+      expect(el.shadowRoot?.querySelector('.grains, .sand')).toBeNull();
+    }
+  });
+
+  it('turns over on a press and replays the drain, and a second press turns it back', () => {
+    const el = glass();
+    const before = el.shadowRoot?.querySelector('svg')?.outerHTML;
+    press(el);
+    expect(el.hasAttribute('turned')).toBe(true);
+    expect(el.hasAttribute('drain')).toBe(true);
+    expect(OssDecay.styles).toMatch(/:host\(\[turned\]\) \.motif-hourglass\s*\{[^}]*rotate\(180deg\)/);
+    expect(OssDecay.styles).toMatch(/:host\(\[drain\]\) \.sand\.top[^{]*\{[^}]*animation:\s*drain-top/);
+    press(el);
+    expect(el.hasAttribute('turned')).toBe(false);
+    expect(el.hasAttribute('drain')).toBe(true);
+    expect(el.shadowRoot?.querySelector('svg')?.outerHTML).toBe(before);
+  });
+
+  it('changes no value on a press: fraction, tone, text and events stay as they were', () => {
+    const el = glass();
+    const events: string[] = [];
+    for (const t of ['change', 'input', 'oss-open', 'oss-action']) el.addEventListener(t, () => events.push(t));
+    press(el);
+    expect(el.getAttribute('fraction')).toBe('0.5');
+    expect(el.getAttribute('tone')).toBe('soon');
+    expect(el.shadowRoot?.querySelector('svg')?.getAttribute('data-fraction')).toBe('0.5');
+    expect(events).toEqual([]);
+  });
+
+  it('ignores a press on a candle or a ghost', () => {
+    for (const motif of ['candle', 'ghost']) {
+      const el = mount<OssDecay>(`<oss-decay motif="${motif}" fraction="0.5" tone="soon"></oss-decay>`);
+      press(el);
+      expect(el.hasAttribute('turned')).toBe(false);
+      expect(el.hasAttribute('drain')).toBe(false);
+    }
+  });
+
+  it('stays hidden from assistive technology, with no role and no tab stop, also after a press', () => {
+    const el = glass();
+    press(el);
+    for (const node of [el, el.shadowRoot?.querySelector('svg')]) {
+      expect(node?.getAttribute('aria-hidden')).toBe('true');
+      expect(node?.hasAttribute('role')).toBe(false);
+      expect(node?.hasAttribute('tabindex')).toBe(false);
+    }
+    expect(el.shadowRoot?.querySelector('a, button, input, [tabindex]')).toBeNull();
+  });
+
+  it('draws it still under reduced motion: no turn, no replay, no drain size', () => {
+    reduce();
+    const el = glass('fraction="0.5" tone="soon" enter idle');
+    press(el);
+    expect(el.hasAttribute('turned')).toBe(false);
+    expect(el.hasAttribute('drain')).toBe(false);
+    expect(el.style.getPropertyValue('--drain-top')).toBe('');
+    expect(el.shadowRoot?.querySelector('svg')?.getAttribute('data-fraction')).toBe('0.5');
+  });
+
+  it('stops listening when it leaves the page', () => {
+    const el = glass();
+    el.remove();
+    press(el);
+    expect(el.hasAttribute('turned')).toBe(false);
   });
 });

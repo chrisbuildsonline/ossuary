@@ -103,9 +103,29 @@ describe('hourglass', () => {
         expect(svg.includes('rotate(90')).toBe(tone === 'dead');
         expect(count(svg, 'sand top')).toBe(f > 0 ? 1 : 0);
         expect(count(svg, 'sand bottom')).toBe(f < 1 ? 1 : 0);
+        // Grains fall from the neck toward the sand that is left (down), or the other way once turned over (up).
+        // A dead glass has none.
+        expect(count(svg, 'grains down')).toBe(tone !== 'dead' && f > 0 ? 1 : 0);
+        expect(count(svg, 'grains up')).toBe(tone !== 'dead' && f < 1 ? 1 : 0);
+        expect(count(svg, 'grain')).toBe(3 * (count(svg, 'grains down') + count(svg, 'grains up')));
       });
     }
   }
+
+  it('lets the grains fall the right way and not past the sand, in view box units', () => {
+    const svg = hourglass(0.5, 'soon', 'm');
+    expect(/class="grains down" style="--fall:([-\d.]+)px"/.exec(svg)?.[1]).toBe('12');
+    expect(Number(/class="grains up" style="--fall:([-\d.]+)px"/.exec(svg)?.[1])).toBeLessThan(0);
+    expect(svg).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(|hsl\(/i);
+  });
+
+  it('leaves the candle and the ghost without grains or drain parts', () => {
+    for (const tone of tones) {
+      for (const f of fractions) {
+        for (const svg of [candle(f, tone, 'm'), ghost(f, tone, 'm')]) expect(svg).not.toMatch(/grain|sand|drain/);
+      }
+    }
+  });
 });
 
 describe('glyphs', () => {

@@ -72,6 +72,13 @@ describe('oss-lifespan', () => {
     expect(q(el, 'section')?.classList.contains('dead')).toBe(true);
   });
 
+  it('lets only an hourglass idle on the detail card (falling grains), so a candle and a ghost stay as they were', () => {
+    const glass = card(live());
+    glass.motif = 'hourglass';
+    expect(q(glass, 'oss-decay')?.hasAttribute('idle')).toBe(true);
+    expect(q(card(live()), 'oss-decay')?.hasAttribute('idle')).toBe(false);
+  });
+
   it('uses no live region', () => {
     const el = card(live());
     expect(qa(el, '[aria-live], [role="status"], [role="alert"]')).toHaveLength(0);
