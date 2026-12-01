@@ -23,6 +23,8 @@ scripts/check-boundary.ts                   reads the disk, calls the pure funct
 tools/bone-forge/template/src/app.ts        optional spec in AppDeps
 apps/library-lich/src/app.ts                the same file as the template
 packages/ossuary-core/src/ui/motifs/hourglass.ts, elements/oss-decay.ts   falling sand, drain, turn
+packages/ossuary-core/src/ui/effects/       ported Magic UI effects (see "Ported effects")
+apps/launcher/src/hero.ts                   the launcher hero: bone.json chip and three beams
 ```
 
 Dependency direction holds. The launcher already imports core by relative path and reads bone specs of the apps. It now also imports the template app source. The template is not an app, and core imports nothing from the launcher.
@@ -75,6 +77,7 @@ A state machine: `form` then `flying`, `framed`, `checking` and `running`, or `f
 - **Frame:** a div with the spec's palette applied through `applyTheme`, so the skeleton already looks like the app. It draws its own skeleton, then swaps it for the iframe when the checks pass.
 - **Checks:** a `<ol role="status">`. Each item holds a glyph and a sentence, ticks in 450 ms steps (total at most 1.4 s) and holds its result in words. A failed check stops the list.
 - **End:** the iframe `src` is set to `summoned.html?app=<id>`, and focus moves to the frame heading after `load`.
+- **Effects in the ritual:** `blurFade` brings in the three panels on load. `startDust` runs behind the page. A `createBeam` from the JSON panel to the frame runs while the bones fly and is stopped at `framed`. `borderBeam` runs on the frame from `framed` until `running`, then stops. `shimmer` is on "Raise it". Check 2 and check 3 write their numbers (the file count, the days left) into an `<oss-ticker>`, so the number counts up as the row ticks, within the 450 ms step. All of them are skipped under reduced motion (see "Ported effects").
 
 ### Saved specs and the summoned page
 
@@ -103,6 +106,84 @@ The spec lives in `localStorage` and the items in IndexedDB, so offline only nee
 
 The glass stays `aria-hidden` with no role, no `tabindex` and no `cursor` promise beyond `pointer`. No information depends on it.
 
+## Ported effects (core)
+
+The owner wants the summon moment to be the wow of the entry, using effects from [Magic UI](https://magicui.design) (MIT). Magic UI ships React and Tailwind. This project has neither, so each effect is **ported**: the same idea and the same mechanism (for example the offset-path light of BorderBeam, the animated gradient coordinates of AnimatedBeam), rewritten as plain TypeScript and CSS. No Magic UI, React, Tailwind or motion package is installed or copied. The look is the crypt and bone assembly: bone (`--text`), ember (`--motif-flame`, `--glow-urgent`, `--accent` in the crypt) and sand (`--motif-moon`). Nothing is a generic glow.
+
+```
+packages/ossuary-core/src/ui/effects/
+  motion.ts          reducedMotion(), isCrypt(), onModeChange(cb): shared guards (no effect reads matchMedia itself)
+  effects.css        one shared sheet (tokens only), imported once by each page and adopted by the elements
+  border-beam.ts     borderBeam(box, opts): Effect
+  shimmer.ts         shimmer(pill, opts): Effect
+  beam.ts            beamPath(a, b, opts): string (pure), createBeam(opts): BeamHandle
+  ticker.ts          <oss-ticker value>, springEase(t) (pure)
+  blur-fade.ts       blurFade(els, opts): Effect
+  spotlight.ts       spotlight(card, opts): Effect
+  dust.ts            seedDust, stepDust (pure, injected rng), startDust(host, opts): Effect
+  index.ts           re-exports
+  *.test.ts          one per effect, next to it, plus credits.test.ts
+```
+
+**Credit.** The first lines of every ported `.ts` file are a comment of this form, and `credits.test.ts` checks it:
+
+```ts
+// Ported from Magic UI BorderBeam (https://magicui.design, MIT, (c) Magic UI) to plain TypeScript and CSS.
+```
+
+`design/DESIGN.md` gets a section "Effects" with the same credit, the table of effects below and the rules of this section (task 11.8).
+
+**Shared rules.** `type Effect = { stop(): void }`. `stop()` removes every node, listener, observer and frame request the effect made, and is safe to call twice. Every effect starts from `reducedMotion()` and, where it is crypt-only, `isCrypt()`, so a test can control both. Under `prefers-reduced-motion: reduce`, `tokens.css` already zeroes the `--dur-*` tokens and sets `animation: none !important`. The effects do not rely on it: they check in script as well, because some of them run on `requestAnimationFrame`, SMIL or canvas, which CSS does not stop. Every effect's own nodes are `aria-hidden="true"` and `pointer-events: none`.
+
+### Effects and their API
+
+| File | API | Mechanism | Reduced motion | Used on |
+|---|---|---|---|---|
+| `border-beam.ts` | `borderBeam(box, { size = 64, duration = 3200, delay = 0, from = 'var(--motif-flame)', to = 'var(--accent)' }): Effect`. `from` and `to` take a token reference. | Appends an `aria-hidden` layer that fills the box and has the box's `border-radius`. A mask of `border-box` minus `padding-box` (a 1.5px ring) shows a small element with a gradient, moved around the ring by `offset-path: rect(0 auto auto 0 round <radius>)` and `offset-distance` 0 to 100% (infinite, linear). Same technique as Magic UI. | Draws nothing, adds no layer. | Summon frame while the ritual runs. `stop()` when the app starts. |
+| `shimmer.ts` | `shimmer(pill, { duration = 3600 }): Effect` | Marks the pill `data-shimmer` and adds a clipped, `aria-hidden` sweep layer *behind* the label: a skewed band in `--ink-hover` moving left to right, then rest. The pill's own `--ink` and `--on-ink` are untouched. | No layer. | "Raise a new app", "Raise it". |
+| `beam.ts` | `createBeam({ container, from, to, curvature = 40, duration = 2600, delay = 0, anchor = 'auto' }): { refresh(): void; stop(): void }` and the pure `beamPath(a, b, { curvature, anchor }): { d: string; length: number }` | Inserts one `<svg>` the size of `container`, with a still path (`--line-strong`) and a second path stroked by a `linearGradient` in user space. The gradient's `x1`/`x2` (or `y1`/`y2`) are animated with SMIL `<animate>`, which is how AnimatedBeam moves its pulse. The pulse colours are `--accent` and `--motif-flame-core`, with transparent ends. | The still path only, no `<animate>` and no gradient pulse. | Summon page, JSON panel to frame. Launcher hero, chip to each card. |
+| `ticker.ts` | `<oss-ticker value="3652" duration="700" start="0">`, `springEase(t)`, and the event `oss-ticker-end` | A custom element. It writes a visually hidden `<span>` with the final value at once, and an `aria-hidden` span for the digits, which `requestAnimationFrame` moves along `springEase` (a critically damped spring, clamped so the shown value never exceeds the final one). The last frame sets the exact text. | Shows the final value at once, no frame. | Check 3 (days left) and check 2 (file count). |
+| `blur-fade.ts` | `blurFade(els, { delay = 0, step = 60, duration = 600, rise = 8, blur = 6 }): Effect` | One `element.animate` per element (opacity 0 to 1, `filter: blur(6px)` to `none`, `translateY(8px)` to 0), `fill: 'backwards'`, `easing: var(--ease-out)` value, delay `delay + index * step`. Without script, or after it ends, the element has no style of its own. | No animation; the content is in place at once. | Launcher intro and cards. Summon form, JSON and frame panels. Never inside an app's item list. |
+| `spotlight.ts` | `spotlight(card, { size = 220 }): Effect` | Adds an `aria-hidden` layer. On `pointermove` with `pointerType` `mouse` or `pen`, it sets `--spot-x` and `--spot-y` (the pointer in the card's box) and the layer paints `radial-gradient(circle <size>px at var(--spot-x) var(--spot-y), color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%)`. It fades in on `pointerenter` and out on `pointerleave`. The layer is below the text. | No layer. | The three launcher cards. The card's hover state resets its tilt, so the pointer maps to the box without a matrix. |
+| `dust.ts` | `startDust(host, { count = 40, seed }): Effect`, the pure `seedDust(count, rng): Speck[]` and `stepDust(specks, dt, w, h): Speck[]` | One `<canvas aria-hidden>` fixed behind the page (`z-index: 0`, content above it, `pointer-events: none`). `count` is clamped to 60. Specks drift at 4 to 12 px/s with a slow sideways sway, wrap at the edges, and are drawn as 1 to 2 px dots in `--text` (bone) with about one in six in `--motif-flame` (ember), alpha 0.08 to 0.35. The loop stops on `visibilitychange` to hidden and resumes on visible. The canvas is sized to the viewport, with the pixel ratio capped at 1.5. | Draws nothing, adds no canvas. | Launcher and summon page, crypt only. |
+
+**Crypt only (dust).** `isCrypt()` reads `<html data-mode>`: anything other than `light` is the crypt, matching `tokens.css`, which declares the crypt on `:root`. `startDust` subscribes with `onModeChange`, a `MutationObserver` on that attribute, because `setMode()` only sets the attribute. In light it removes the canvas and cancels the frame request. Back in the crypt it makes the canvas again.
+
+**Contrast of the shimmer.** The sweep is `--ink-hover`, the colour the pill already takes on hover, which `design/DESIGN.md` has checked against `--on-ink` in both modes. So the label is never below the hover contrast. A unit test blends the brightest frame and checks 4.5:1 in both modes.
+
+**Gradient and "no gradients in art".** `design/DESIGN.md` section 8 bans gradients inside art. Beams, the border beam, the spotlight and dust are light, not art, and `DESIGN.md` says so in its Effects section.
+
+**Entrance and "words never fade in".** Section 5 of `DESIGN.md` says item cards never fade in. `blur-fade` is for page chrome (the launcher and the summon panels) and ends in 600 ms plus the stagger, which at most is about 1 s for the launcher. axe runs after it, and the e2e tests wait for the `finished` promise or use reduced motion.
+
+**Tests.** Pure functions first: `beamPath` (anchors `auto` picks the facing sides on both axes; a straight and a curved case; the path starts and ends on the edges), `springEase` (0 at 0, 1 at 1, monotone after the clamp, never above 1 after the clamp), `seedDust` (never more than 60, the same rng gives the same specks), `stepDust` (stays in bounds, deterministic). Then jsdom-style DOM tests with a stub for `matchMedia`, `ResizeObserver` and `requestAnimationFrame`: the end state under reduced motion, `aria-hidden` on every layer, hidden text on the ticker, `stop()` leaves nothing behind, dust removes its canvas in light and returns in the crypt. `credits.test.ts` reads every `effects/*.ts` that is not a test and checks the first line and the absence of domain words and colour literals (`#` followed by hex digits, `rgb(`, `hsl(`).
+
+## The launcher hero
+
+`apps/launcher/src/hero.ts` builds the hero from the cards and exports `mountHero(root, cards)`. `page.ts` calls it. The page keeps one `h1` and one primary pill.
+
+Markup, inside `main.launcher`:
+
+```
+.intro      h1 "Everything expires. Know when."
+            p.lede  <span.stakes>The milk you poured out. The TV that died a week after its warranty. The library fine.</span>
+                    " One JSON bone spec turns any lifespan into a local-first countdown app. These three share every bone."
+.cta        a.pill "Raise a new app" (shimmer)   a.quiet "How remixing works"
+figure.hero span.chip "bone.json"   figcaption "One spec, three apps"   (the beams are an aria-hidden svg in .hero)
+ul.apps     three cards (spotlight, blur-fade)
+```
+
+The stakes line is plain text in a `span`, not an image or a canvas. The chip is a `span`, not interactive. The beam svg is made by `createBeam` three times with the chip as `from` and each card's `.art` as `to`, sharing one container (`.launcher`), so one `ResizeObserver` per beam sees any change.
+
+**Beam endpoints at 1440x900.** The grid is two columns: words and pill on the left, the apps on the right. The chip sits at the top of the apps column, centred over the three cards (the `hero` figure is a grid item that spans the `apps` column, row above the cards). Each beam runs from the bottom of the chip to the top edge of its card, so the three form a fan. The cards keep their staggered heights, and `anchor: 'auto'` follows them. The pill is on the left under the lede, in the first 900 px: the h1 is 136 px, the lede with the stakes line about 140 px, the pill 52 px, and the whole block is centred in `100dvh - 72px`.
+
+**Beam endpoints at 390x844.** One column, in this order: h1, lede, chip, cards, pill. The chip is left-aligned, 44 px tall, over the cards. Each beam runs from the chip's bottom edge down a left rail to the left edge of its card, as a vertical curve (`anchor: 'auto'` picks the vertical axis because the cards sit below the chip). Budget in the 844 px height: app bar 56, h1 88, lede with the stakes line at `--t-label` size 5 lines of 20 = 100, chip 44, three cards at 96 each with 8 px gaps = 304, pill 56, the quiet remix link 44, spacing 16 x 4 = 64, safe area 16: 772. The phone card gets `min-height: 96px` (the art 80 px wide, the blurb on one line with ellipsis) so it fits, and the e2e tests assert that the bottom of the pill is within the viewport. If a longer stakes line ever breaks the budget, the lede shrinks first, never the pill or the targets (44 px stays).
+
+**Dealt cards and beams.** The tilt exists only at 900 px and wider and is off under reduced motion. `createBeam` measures with `getBoundingClientRect`, which includes the tilt, so the end points sit on the rotated top edge. A card that hovers loses its tilt and lifts 4 px, and the beam refreshes on `transitionend`.
+
+**Reduced motion and light.** The beams are still lines (`--line-strong`), the dust is gone (light) or absent (reduced motion), the entrance is skipped and the cards do not tilt. The stakes line, chip, caption, cards and pill are the same.
+
+**Pill.** The "Raise a new app" pill is `a.pill` (the one primary), with `shimmer` applied to it. "How remixing works" is a quiet `link` and is placed beside it on desktop and under it on a phone, within the 44 px target rule.
+
 ## Data models
 
 - `SummonInput` and the built `BoneSpec` above.
@@ -126,6 +207,7 @@ The glass stays `aria-hidden` with no role, no `tabindex` and no `cursor` promis
 - `checks.test.ts`: each check passes for every preset; a spec with an unresolved field fails the engine check; the boundary check fails on a doctored source map; the mention count is 0 for every preset and nonzero for a doctored source.
 - Template `app.test.ts`: `mountApp` with a spec that is not `bone.json` shows its name, labels and add label, adds an item and lists it; two mounts in one document keep separate state; no spec still uses `bone.json`. The template's existing tests and `template.test.ts` stay green.
 - `oss-decay` hourglass tests: grains are present and run on hover and on `idle`, not for `dead`; the first-load drain sets full then the fraction; a press turns the glass and replays the drain and changes no value; reduced motion draws it still.
+- Effects tests and `hero.test.ts`: see "Ported effects" (Tests) and "The launcher hero". The hero test checks the stakes line text, the chip, three beams that end on three cards, one primary pill and the still end state under reduced motion.
 - e2e `summon.spec.ts`: launcher, "Raise a new app", pick Passport, see the JSON and "Valid bone spec", "Raise it", the three checks tick, add an item in the frame, reload and find it, open its own tab, go offline and reload it. Screenshots at 1440 and 390 in `docs/screenshots`. A reduced-motion run, axe at both sizes and both modes, and the network guard. Launcher and build tests updated for the new pill, pages and worker.
 
 ## Decisions and alternatives
@@ -139,3 +221,6 @@ The glass stays `aria-hidden` with no role, no `tabindex` and no `cursor` promis
 - **Template app with an optional spec** rather than a launcher-only app, so what runs in the frame is what bone-forge scaffolds.
 - **Worker scoped to `summoned.html`** rather than a root worker, which would take over the launcher and break the existing rule that the root has no worker.
 - **Pointer-only hourglass press, no keyboard control**, because it is decoration and a second focus stop per card would add noise. Adding a button later would not change the core.
+- **Effects ported into core, not installed.** Magic UI is React and Tailwind. A port keeps the mechanism, adds no dependency and lets every effect read the crypt tokens. The cost is a handful of small files and their tests, each with the Magic UI credit.
+- **Reduced motion checked in script as well as CSS**, because the beam pulse (SMIL), the ticker (frames) and dust (canvas) are not stopped by the `animation: none` rule.
+- **Hero beams end on measured card boxes**, not hard-coded points, so the dealt heights, the tilt and the phone column all work from one rule.

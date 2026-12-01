@@ -14,7 +14,7 @@ The launcher is the first page a judge opens. This feature lets a visitor raise 
 
 1.2 THE SYSTEM SHALL keep the link to the remix guide as a quiet link ("How remixing works") that opens in a new tab, and SHALL NOT show a second primary pill on the launcher.
 
-1.3 THE SYSTEM SHALL keep the three app cards and the page headline as they are.
+1.3 THE SYSTEM SHALL keep the three app cards and the page headline as they are. The lede gains the stakes line and the first screen gains the hero visual, both specified in Requirement 13, which amends this criterion.
 
 ## Requirement 2: The summon form
 
@@ -207,3 +207,51 @@ The launcher is the first page a judge opens. This feature lets a visitor raise 
 11.7 THE SYSTEM SHALL update the launcher tests and the build test for the new pages, the new pill and the summoned worker, and keep the check that no worker sits at the root of `dist/`.
 
 11.8 THE SYSTEM SHALL pass `bun run test`, `bun run typecheck`, `bun run e2e`, `bun run hook:boundary` and `bun run hook:spec` before the spec is closed.
+
+## Requirement 12: Ported effects (core)
+
+**User story:** As a judge, I want the summon moment to feel like bones assembling in a crypt, using proven effects, with the source credited.
+
+### Acceptance criteria
+
+12.1 THE SYSTEM SHALL port each effect below from [Magic UI](https://magicui.design) (MIT) faithfully to plain TypeScript and CSS in `packages/ossuary-core/src/ui/effects/`, with no framework, no Tailwind, no new dependency and no copied React code. Each file SHALL carry a comment at its top that names the Magic UI component it ports, the site and the licence (for example `Ported from Magic UI BorderBeam, https://magicui.design, MIT`), and `design/DESIGN.md` SHALL carry the same credit.
+
+12.2 THE SYSTEM SHALL give every effect a generic name, no domain word and no colour literal. Colours, durations, easings and radii SHALL come from the core tokens only, and the look SHALL be bone (`--text`), ember (`--motif-flame`, `--glow-urgent`, `--accent` in the crypt) and sand (`--motif-moon`), never a generic neon or rainbow glow.
+
+12.3 THE SYSTEM SHALL provide `border-beam` (Magic UI BorderBeam): a short light that travels around the border of a rounded box and follows the box's radius. THE SYSTEM SHALL use it on the summon frame while the ritual runs, and SHALL stop it, and remove its layer, when the app starts.
+
+12.4 THE SYSTEM SHALL provide `shimmer` (Magic UI ShimmerButton): a slow light sweep across a pill. THE SYSTEM SHALL use it on the launcher's "Raise a new app" pill and on "Raise it". The pill SHALL keep its colours, its label and its contrast: the sweep SHALL be drawn behind the label, in the pill's `--ink-hover` colour, so the label contrast at the brightest frame is never below that of the hover state.
+
+12.5 THE SYSTEM SHALL provide `beam` (Magic UI AnimatedBeam): an SVG path between two elements with a gradient pulse that travels along it. It SHALL find its endpoints from the two elements' measured boxes, relative to a shared container, and SHALL recompute the path when the container or either element is resized and when the window is resized. THE SYSTEM SHALL use it on the summon page from the JSON panel to the frame while the bones fly, and on the launcher hero (Requirement 13).
+
+12.6 THE SYSTEM SHALL provide `ticker` (Magic UI NumberTicker): it counts a number up from 0 to its value with a spring-like ease. The text after the count SHALL always be the true value, and the count SHALL never show a number above it. The element SHALL expose the final value as visually hidden text from the first frame, and its moving digits SHALL be `aria-hidden`, so a screen reader never reads a partial number. THE SYSTEM SHALL use it for the days left in the check "The engine counted a first item" and for the file count in the check "The core boundary holds".
+
+12.7 THE SYSTEM SHALL provide `blur-fade` (Magic UI BlurFade): an entrance of opacity, blur and a short rise, with a stagger between siblings. THE SYSTEM SHALL use it for the launcher intro and the three app cards, and for the three summon panels (form, JSON and frame). It SHALL NOT be used on the item cards inside an app, whose words never fade in (`design/DESIGN.md` section 5). Content SHALL be fully visible without script.
+
+12.8 THE SYSTEM SHALL provide `spotlight` (Magic UI MagicCard): a soft radial light that follows the pointer inside a card, in the card's own `--accent` tint. THE SYSTEM SHALL use it on the three launcher app cards. It SHALL react to a fine pointer only, and SHALL not change the card's text, size, focus ring or link behaviour.
+
+12.9 THE SYSTEM SHALL provide `dust` (Magic UI Particles): a canvas of slow drifting specks of bone dust behind the launcher and behind the summon page. It SHALL draw at most 60 specks at low alpha (at most 0.35), SHALL pause its animation loop while the tab is hidden, SHALL never intercept pointer events, and SHALL draw only in the crypt (dark) mode. WHEN the mode changes to light, it SHALL clear and remove its canvas, and WHEN the mode changes back, it SHALL start again.
+
+12.10 THE SYSTEM SHALL keep every effect `aria-hidden` or purely presentational, with no role, no tab stop and no text that a screen reader reads, except the hidden final value of `ticker`.
+
+12.11 WHERE `prefers-reduced-motion: reduce` is set, THE SYSTEM SHALL render each effect in its end state with no movement: `border-beam` draws nothing, `beam` draws its static path with no pulse, `shimmer` draws no sweep, `spotlight` draws no light, `ticker` shows the final value at once, `blur-fade` shows the content at once, and `dust` draws nothing.
+
+12.12 THE SYSTEM SHALL give each effect a unit test, written first, that covers its geometry or timing as a pure function where it has one, its end state under reduced motion, its `aria-hidden` or hidden-text rule, and its teardown (`stop()` leaves no listener, observer, frame request or node behind). A further test SHALL check that every ported file starts with the credit comment of 12.1, and that no file in `effects/` contains a domain word or a colour literal.
+
+## Requirement 13: The launcher leads with the wow moment and the stakes
+
+**User story:** As a judge who opens the launcher, I want to see what is at stake and what the skeleton does, in the first screen, with the one action in reach.
+
+### Acceptance criteria
+
+13.1 THE SYSTEM SHALL show, in the lede and above or beside the cards, one line of plain text that names what people lose: "The milk you poured out. The TV that died a week after its warranty. The library fine." It SHALL keep the headline "Everything expires. Know when." and the existing sentence about the bone spec after it.
+
+13.2 THE SYSTEM SHALL show a hero visual in the first screen: a small chip that reads `bone.json` with the caption "One spec, three apps", and three beams that run from the chip to the three app cards. The chip SHALL be plain text, not a link and not a button. The beams SHALL be drawn with `beam` (Requirement 12) and be `aria-hidden`.
+
+13.3 THE SYSTEM SHALL show the headline, the stakes line, the chip, the three cards and the pill "Raise a new app" in the first screen, without scrolling, at 1440x900 and at 390x844. The pill SHALL be the launcher's one primary pill and SHALL use `shimmer`.
+
+13.4 THE SYSTEM SHALL end each beam on its own card, and SHALL keep each beam attached to its card when the window is resized, the cards are dealt at different heights, or the layout changes between the desktop and phone arrangements.
+
+13.5 WHERE `prefers-reduced-motion: reduce` is set, or in the light mode, THE SYSTEM SHALL show the same hero with the beams as still lines and no pulse, and the same text. The meaning of the page SHALL NOT depend on the beams, the dust or the entrance.
+
+13.6 THE SYSTEM SHALL keep the launcher's axe result free of violations at 1440 px and 390 px in the crypt and in light, and SHALL keep every target at least 44x44 px.

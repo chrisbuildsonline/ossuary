@@ -1,0 +1,134 @@
+# kiro-cli run: summon-spec-effects
+# date: 2026-12-01T13:16:05.330Z
+# command: kiro-cli chat --no-interactive --trust-tools=fs_read,fs_write "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: 50a4165
+# exit code: 0  duration: 207.3 s
+
+## prompt
+Amend the spec in .kiro/specs/summon-an-app/ (requirements.md, design.md, tasks.md). Change only those three files. Read them first, then design/DESIGN.md, apps/launcher/src/page.ts, apps/launcher/src/launcher.css, packages/ossuary-core/src/ui/tokens.css and packages/ossuary-core/src/ui/elements/base.ts.
+
+The owner wants the summon feature to be the wow moment of the entry, and wants it to use effects from Magic UI (https://magicui.design, MIT). Magic UI ships React + Tailwind components; this project is TypeScript web components with no framework and no new dependency, so the spec must say to port each effect faithfully to plain TS and CSS, with a credit line (Magic UI, MIT) in a comment at the top of each ported file and in design/DESIGN.md. Effects must serve the crypt and bone-assembly feel (bone, ember and sand colours from the tokens), never generic glow.
+
+Add these requirements, in the same EARS style and numbering:
+
+Requirement 12: Ported effects (core). In packages/ossuary-core/src/ui/effects/, with generic names and no domain words, tokens only:
+- border-beam (Magic UI BorderBeam): a short light that travels around a rounded box's border. Used on the summon frame while the ritual runs; it stops when the app starts.
+- shimmer (Magic UI ShimmerButton): a slow light sweep across a pill. Used on the launcher's "Raise a new app" pill and on "Raise it". The pill keeps its colours and contrast; the sweep is decoration.
+- beam (Magic UI AnimatedBeam): an SVG path between two elements with a gradient pulse travelling along it, recomputed on resize. Used on the summon page from the JSON panel to the frame while bones fly, and on the launcher hero (Requirement 13).
+- ticker (Magic UI NumberTicker): counts a number up from 0 to its value with a spring-like ease, the final text always the true value, and an aria-label/visually hidden text that is the final value from the start so screen readers never read partial numbers. Used for the days left in check 3 and the file count in check 2.
+- blur-fade (Magic UI BlurFade): an entrance (opacity, blur and a short rise), staggered, for the launcher intro and cards and the three summon panels.
+- spotlight (Magic UI MagicCard): a soft radial light that follows the pointer inside a card, in the card's own accent tint. Used on the three launcher app cards.
+- dust (Magic UI Particles): a canvas of slow drifting bone-dust specks behind the launcher and the summon page, at most 60 specks, low alpha, pauses when the tab is hidden, never intercepts pointer events, and only in the crypt (dark) mode.
+Every effect is aria-hidden or purely presentational, and under prefers-reduced-motion it renders its end state with no movement (beam and border-beam draw nothing that moves; ticker shows the final value at once; blur-fade shows the content at once; dust draws nothing). Each effect has a unit test written first.
+
+Requirement 13: The launcher leads with the wow moment and the stakes. The first screen at 1440x900 and 390x844 shows, above or beside the cards, one line naming what people lose ("The milk you poured out. The TV that died a week after its warranty. The library fine.") as plain text, keeps the headline, and shows the hero visual: a small bone.json chip with three beams running from it to the three app cards (one spec, three apps). "Raise a new app" (shimmer) is the one primary pill and sits in the first screen at both sizes. This amends 1.3 (the headline and cards stay; the lede gains the stakes line).
+
+Update design.md with a section for the effects (file names, the API of each element or function, how reduced motion and the crypt mode are handled, how the beam finds its endpoints) and how the launcher hero is laid out at both sizes.
+
+Add tasks 11 (effects, one sub-task per effect, test first) and 12 (launcher hero and stakes line, test first, plus e2e screenshot cases at 1440 and 390), each citing its requirement numbers. Wire the effects into tasks 7.1, 7.2 and 8.2 by adding a line to each that names the effect it uses. Keep task 10.2 (the full gate) last.
+
+Task 1 (the shared boundary function) is already implemented in the repo: scripts/boundary-rules.ts and scripts/boundary-rules.test.ts exist and check-boundary.ts calls checkBoundaryFiles. Leave task 1 unticked; the builder will verify it and tick it.
+
+Do not touch any other file. End with a short summary of what you changed.
+
+## stdout
+Shell is unavailable; I'll use the write tool.Now tasks.I amended the three spec files and touched nothing else. I didn't run anything or check the result beyond the edits. A shell call was refused, so I used the write tool throughout.
+
+**requirements.md**
+- Added Requirement 12 (ported effects) with 12 criteria:
+  - The seven effects: border-beam, shimmer, beam, ticker, blur-fade, spotlight and dust.
+  - Each is ported faithfully to plain TS and CSS, with no new dependency.
+  - Each file carries the Magic UI (MIT) credit comment.
+  - Colours come from tokens only: bone, ember and sand.
+  - Reduced motion renders each effect's end state.
+  - Each effect has a unit test written first.
+- Added Requirement 13 (launcher hero and stakes) with 6 criteria. They cover the stakes line, the `bone.json` chip with three beams, and the shimmer pill in the first screen at 1440x900 and 390x844.
+- Criterion 1.3 now points to Requirement 13 as its amendment.
+
+**design.md**
+- New "Ported effects (core)" section covers:
+  - the file list, the credit format and the shared `Effect { stop() }` contract;
+  - an API table with mechanism, reduced-motion behaviour and where each effect is used;
+  - how crypt mode, shimmer contrast, and the beam endpoints are handled.
+- New "The launcher hero" section covers the layout at both sizes. The 390 px layout has a height budget of 772 of 844 px.
+- The ritual section lists the effects it uses. The tests and decisions sections are extended.
+
+**tasks.md**
+- Added task 11 (11.1 to 11.8, one test-first sub-task per effect) and task 12 (hero test-first, then e2e at 1440 and 390 with screenshots).
+- Added an "Effects used" line to 7.1, 7.2 and 8.2. Task 1 is untouched and unticked, and 10.2 is still the last task.
+- Tasks 11 and 12 sit in build order before and after tasks 7 and 8, not numeric order. An order note at the top of the file explains this.
+
+**Things to know**
+- The credit line in `design/DESIGN.md` is a task (11.8), not an edit, because you limited me to the three spec files. I put the `README.md` credit in 10.1 for the same reason.
+- `design/DESIGN.md` says item cards never fade in. I scoped blur-fade to the launcher and summon pages, and the spec records that exception. The DESIGN.md edit in 11.8 will record it there too.
+- On a phone, the stakes line and the three cards use up most of the first screen. The spec shrinks the cards to a 96 px minimum height and the lede first, never the pill or the 44 px targets.
+
+## stderr
+[tool] Reading requirements.md:1, design.md:1, tasks.md:1
+[tool] status: Completed
+[tool] Reading DESIGN.md:1, page.ts:1, launcher.css:1, tokens.css:1, base.ts:1
+[tool] status: Completed
+[tool] Editing requirements.md
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing design.md
+[tool] Editing design.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing design.md
+[tool] Editing design.md
+[tool] Editing design.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing design.md
+[tool] Editing design.md
+[tool] Reading design.md:151-162
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: cd /home/chris/projects/hackathons/projects/ossuary/.kiro/specs/summon-an-app && printf '\n- **Effects ported into core, not installed.** Magic UI is React and Tailwind; a port keeps the m...
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: cd /home/chris/projects/hackathons/projects/ossuary/.kiro/specs/summon-an-app && printf '\n- **Effects ported into core, not installed.** Magic UI is React and Tailwind; a port keeps the m...
+
+[tool] Reading design.md:236
+[tool] status: Completed
+[tool] Searching for 'Pointer-only hourglass' in design.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] Searching for '10\.1|^- \[ \] (1[0-2]|7|8)\.' in tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'Summon an app. paragraph' in tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
