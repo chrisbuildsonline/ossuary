@@ -33,7 +33,8 @@
     "dev:gallery": "vite packages/ossuary-core/gallery --port 5180 --strictPort",
     "build": "bun scripts/build-dist.ts",
     "preview": "bun scripts/preview-dist.ts",
-    "playwright:install": "playwright install chromium"
+    "playwright:install": "playwright install chromium",
+    "thumbnails": "bun scripts/thumbnails.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
