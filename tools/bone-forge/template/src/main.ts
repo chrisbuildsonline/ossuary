@@ -1,5 +1,5 @@
 // Entry point: the only place that reads the real clock and makes ids.
-import { registerSw } from '@ossuary/core/pwa';
+import { registerSw } from '@ossuary/core/pwa/register';
 import { mountApp } from './app';
 import { samples } from './spec';
 

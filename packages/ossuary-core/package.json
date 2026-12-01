@@ -13,6 +13,7 @@
     "./ui": "./src/ui/index.ts",
     "./ui/tokens.css": "./src/ui/tokens.css",
     "./pwa": "./src/pwa/index.ts",
+    "./pwa/register": "./src/pwa/register.ts",
     "./testing/a11y": "./src/testing/a11y.ts",
     "./testing/haunt": "./src/testing/haunt.ts",
     "./bone-spec.schema.json": "./bone-spec.schema.json"
