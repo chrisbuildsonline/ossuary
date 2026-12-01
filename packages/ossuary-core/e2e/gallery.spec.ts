@@ -354,7 +354,8 @@ test.describe('effects', () => {
     await expect(fx.locator('canvas')).toHaveCount(1);
     expect(await fx.locator('canvas').evaluate((c) => getComputedStyle(c).pointerEvents)).toBe('none');
     for (const layer of await fx.locator('.fx-layer, canvas').all()) expect(await layer.getAttribute('aria-hidden')).toBe('true');
-    // The count lands on the exact value, and a screen reader is given only the final one.
+    // The count starts once the ticker is in view, lands on the exact value, and a screen reader hears only that.
+    await fx.locator('oss-ticker').scrollIntoViewIfNeeded();
     await expect(fx.locator('oss-ticker')).toHaveText(/3,652/);
     await expect.poll(() => fx.locator('oss-ticker').evaluate((e) => e.shadowRoot?.querySelector('[aria-hidden="true"]')?.textContent)).toBe('3,652');
     // The label of the sweeping pill is still on the pill's own colours.
