@@ -1,0 +1,40 @@
+# kiro-cli run: summon-agent-harden
+# date: 2026-12-01T13:17:00.056Z
+# command: kiro-cli chat --no-interactive --trust-tools=fs_read,fs_write "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: 50a4165
+# exit code: 0  duration: 18.9 s
+
+## prompt
+Update one file, .kiro/agents/bone-builder.json. Change nothing else in the repo. Read it first.
+
+A security review found that the agent can write files that its allowed commands then run (for example scripts/check-boundary.ts runs under `bun run hook:boundary`, and packages/ossuary-core/scripts/test-tz.ts runs under `bun run test`). Close that:
+1. In toolsSettings.write.allowedPaths, remove every scripts/* entry ("scripts/boundary-rules.ts", "scripts/boundary-rules.test.ts", "scripts/check-boundary.ts", "scripts/check-boundary.test.ts"). Keep the other allowed paths as they are.
+2. Add these to toolsSettings.write.deniedPaths, keeping the existing entries: "scripts/**", "packages/ossuary-core/scripts/**", "vitest.config.*", "**/vitest.config.*", "playwright.config.*", "**/playwright.config.*".
+3. Keep toolsSettings.shell.allowedCommands as the same five exact strings with no wildcards, keep "autoAllowReadonly": false, and keep write and shell out of allowedTools.
+4. In the prompt, add one sentence: it may not edit anything under scripts/, packages/ossuary-core/scripts/ or any vitest or playwright config, because the allowed commands run those files; if a task needs such a change, stop and say so in the summary. Also add: the allowlists are guard rails on the developer's own machine, not a sandbox.
+Keep the JSON valid. End with a one-paragraph summary of the change.
+
+## stdout
+Let me verify the JSON is valid.I edited only `.kiro/agents/bone-builder.json`. I checked it by reading the file back. The shell tool was unavailable in this session, so I did not run a JSON parser on it, but the edits are plain string and array changes and the structure reads as valid.
+
+- **Allowed paths:** I removed the four `scripts/*` entries from `write.allowedPaths`. The other six entries are unchanged.
+- **Denied paths:** I appended `scripts/**`, `packages/ossuary-core/scripts/**`, `vitest.config.*`, `**/vitest.config.*`, `playwright.config.*` and `**/playwright.config.*` after the existing seven entries. `packages/**` is still allowed, so the `packages/ossuary-core/scripts/**` denial is what blocks `test-tz.ts`.
+- **Unchanged settings:** `shell.allowedCommands` is still the same five exact strings, `autoAllowReadonly` is still `false`, and `allowedTools` is still `read`, `grep` and `glob`.
+- **Prompt:** I added two bullets after the "Write only inside the allowed paths" rule. The first says the agent may not edit anything under `scripts/`, `packages/ossuary-core/scripts/` or any vitest or playwright config, because the allowed commands run those files. It also says to stop and say so in the summary if a task needs such a change. The second says the allowlists are guard rails on the developer's own machine, not a sandbox.
+
+## stderr
+[tool] Reading bone-builder.json:1
+[tool] status: Completed
+[tool] Editing bone-builder.json
+[tool] Editing bone-builder.json
+[tool] Editing bone-builder.json
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Running: node -e "const j=JSON.parse(require('fs').readFileSync('.kiro/agents/bone-builder.json','utf8'));console.log(j.toolsSettings.write.allowedPaths,j.toolsSettings.write.deniedPaths,j.toolsSet...
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: node -e "const j=JSON.parse(require('fs').readFileSync('.kiro/agents/bone-builder.json','utf8'));console.log(j.toolsSettings.write.allowedPaths,j.toolsSettings.write.deniedPaths,j.toolsSet...
+[tool] Reading bone-builder.json:1
+[tool] status: Completed
