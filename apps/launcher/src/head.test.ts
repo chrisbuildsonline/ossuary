@@ -1,9 +1,9 @@
 // The launcher opens in the crypt, so the browser chrome around it is the crypt canvas, not a light bar over a dark page.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import tokens from '../../../packages/ossuary-core/src/ui/tokens.css?raw';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const tokens = readFileSync(new URL('../../../packages/ossuary-core/src/ui/tokens.css', import.meta.url), 'utf8');
 const cryptCanvas = /--canvas:\s*(#[0-9a-f]{6})/i.exec(tokens)?.[1];
 
 describe('launcher head', () => {
