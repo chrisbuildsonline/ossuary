@@ -63,6 +63,9 @@ function summonedWorker(): Plugin {
 export default defineConfig({
   plugins: [summonedWorker()],
   build: {
+    // core-sources is the core's own source text for the in-browser boundary check (about 780 kB, 200 kB gzipped). It loads
+    // on the first "Raise it", never with a page, so the size warning would only repeat that.
+    chunkSizeWarningLimit: 900,
     rolldownOptions: {
       input: {
         index: join(here, 'index.html'),
