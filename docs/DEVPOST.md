@@ -6,9 +6,14 @@ Every claim below names the file that backs it. `scripts/docs.test.ts` fails if 
 **Live demo:** https://chrisbuildsonline.github.io/ossuary/ (no account, nothing uploaded; each app, and each app
 you raise, works offline after its first visit; the launcher and the summon page need the network). Repo: https://github.com/chrisbuildsonline/ossuary (MIT).
 
+**The hook:** Warranty Wraith checks what you bought against 264 US CPSC recall notices, offline, and before the
+warranty runs out it saves a calendar event with the claim already written: item, model, shop, day, price
+(`apps/warranty-wraith/src/claim.ts`). And any other thing that expires gets its own app in four seconds: type its
+name on the launcher and press "Raise it". Every app is one bone.json on one skeleton.
+
 ## Inspiration
 
-The milk you poured out. The TV that died a week after its warranty ran out. The library fine.
+The TV that died a week after its warranty ran out. The milk you poured out. The library fine.
 
 Everything we own expires, and nothing warns us. Each of those losses has the same shape: an item, a start date, a
 lifespan, a few warning thresholds and a moment it dies. People rebuild that tracker from scratch for every kind of
@@ -38,8 +43,9 @@ click away:
   checks each purchase against 264 US CPSC recall notices bundled offline (`apps/warranty-wraith/SOURCE.md`, public
   domain), and a Claim reminder saves a calendar event on the warranty's last day with a ready-to-send claim message
   (`apps/warranty-wraith/src/claim.ts`).
-- **Library Lich** (`apps/library-lich`) tracks library loans. No code was written for it by hand: Kiro scaffolded it
-  through bone-forge from one spec (`apps/library-lich/bone.json`), and its source files are the template. Its
+- **Library Lich** (`apps/library-lich`) tracks library loans. Kiro scaffolded it through bone-forge from one spec
+  (`apps/library-lich/bone.json`). Since then its `src/app.ts` is kept identical to the template's, its spec gained
+  an end word ("Due"), and Kiro's agent added one test (`apps/library-lich/src/end-word.test.ts`). Its
   hourglass drains as a loan comes due; hover it and the sand falls, tap it and it turns over.
 
 **Warn me.** Every app, and every app you raise, has an opt-in "Warn me" control

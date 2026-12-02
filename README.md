@@ -1,8 +1,10 @@
 # Ossuary
 
-The milk you poured out. The TV that died a week after its warranty ran out. The library fine.
-Everything expires, and nothing warns you. Ossuary is one skeleton for all of it: describe a lifespan in one JSON
-file, a **bone spec**, and get a local-first countdown app. Raise a new one in the browser in four seconds.
+The TV that died a week after its warranty ran out. The milk you poured out. The library fine.
+Everything expires, and nothing warns you. Warranty Wraith checks what you bought against US recall notices and
+writes the claim before the warranty dies; Pantry Reaper and Library Lich count down food and loans. All three are
+one skeleton: each app is one JSON file, a **bone spec**. Type any other thing that expires on the launcher, press
+"Raise it", and its app runs in the browser in four seconds.
 
 **Live demo: https://chrisbuildsonline.github.io/ossuary/** (the launcher, the three apps and "Raise a new app".
 No account, nothing uploaded. Each app, and each app you raise, works offline after its first visit; the launcher
@@ -11,7 +13,7 @@ and the summon page itself need the network.)
 Built for [Kiroween 2026](https://kiroween.devpost.com/), category Skeleton Crew. Kiro wrote the specs, the steering,
 the hooks and the custom agent, and built the summon feature task by task (see [How Kiro was used](#how-kiro-was-used)).
 
-![One spec, three apps: a bone.json, the skeleton it describes and the three apps built on it](docs/thumbnail.png)
+![One skeleton, every app one bone.json: a bone.json, the skeleton it describes and the three apps built on it](docs/thumbnail.png)
 
 ## Raise a new app
 
@@ -89,8 +91,10 @@ It checks each item's name and model against a snapshot of 264 US CPSC recalls. 
 recall match" banner with a link to the notice and a "Not my model" button that hides it. Purchases fade like a
 ghost.
 
-Library Lich (`apps/library-lich`) counts down library loans: on loan, due soon, due today, overdue. Nobody wrote
-code for it. bone-forge scaffolded it from its `bone.json`, and its source files are the template, unchanged. There
+Library Lich (`apps/library-lich`) counts down library loans: on loan, due soon, due today, overdue. bone-forge
+scaffolded it from its `bone.json`. Since then its `src/app.ts` has been kept byte-identical to the template's (each
+template change is copied over), its `bone.json` gained an end word ("Due"), and bone-builder added one test
+(`src/end-word.test.ts`); the template's own `app.test.ts` is not copied into it. There
 is no public dataset for loans, so a first visit shows six sample books from `samples.json`, with a note on the page
 that says they are samples and a "Clear samples" button. Loans run out like an hourglass.
 
