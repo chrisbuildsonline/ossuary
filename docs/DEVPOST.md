@@ -93,8 +93,8 @@ line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`. Sin
 commands run, and trusts no write or shell tool. Every other command it tried (`cat >>`, `echo`, `echo skip`) was
 refused and logged. It runs on the developer's machine, so these are guard rails, not a sandbox.
 
-**Share.** By `git blame` at HEAD (`scripts/kiro-share.ts`), Kiro wrote 37% of the repo's lines: nearly all of
-`.kiro/` and 31% of the code and tests. Claude Code (the reviewer) wrote the code of the earlier features from
+**Share.** By `git blame` at HEAD (`scripts/kiro-share.ts`), Kiro wrote 40% of the repo's lines: nearly all of
+`.kiro/` and 34% of the code and tests. Claude Code (the reviewer) wrote the code of the earlier features from
 Kiro's specs, ran the Playwright suite the agent may not run and fixed what broke; the README has the step-by-step
 who-built-what table.
 
@@ -122,9 +122,9 @@ and the agent's allowlist is exact commands only. Three times the agent tried so
 
 ## Accomplishments
 
-Measured test counts from one full `bun run test` run: 1,795 unit and property tests in 147 files, all
+Measured test counts from one full `bun run test` run: 1,905 unit and property tests in 150 files, all
 passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 1,084 tests
-each). `bun run e2e` adds 222 Playwright tests that drive the three apps, the summon flow, the launcher and the
+each). `bun run e2e` adds 239 Playwright tests that drive the three apps, the summon flow, the launcher and the
 component gallery in a real browser, with axe at desktop and phone sizes.
 
 Library Lich took one Kiro call: kiro-cli read the spec, called bone-forge's `validate_spec` and then `scaffold_app`,
