@@ -67,7 +67,11 @@ export function renderLauncher(root: ParentNode, cards: readonly CardData[], opt
       // What people lose comes first, as plain text, then the sentence about the bone spec.
       h('span', { class: 'stakes' }, STAKES),
       ' ',
-      h('span', { class: 'spec-line' }, 'One JSON bone spec turns any lifespan into a local-first countdown app. These three share every bone.'),
+      h(
+        'span',
+        { class: 'spec-line' },
+        'Warranty Wraith checks what you bought against US recall notices and writes the claim before the warranty runs out. Every app here is one bone.json; raise your own below.',
+      ),
     ),
   );
   // The one primary pill is the submit of the name box. A name goes to the summon page, which starts raising it; with no name the

@@ -83,7 +83,7 @@ for (const size of sizes) {
       await inView(page.locator('.lede .stakes'));
       await expect(page.locator('.chip')).toHaveText('bone.json');
       await inView(page.locator('.chip'));
-      await expect(page.locator('figure.hero figcaption')).toHaveText('One spec, three apps');
+      await expect(page.locator('figure.hero figcaption')).toHaveText('Each app is one bone.json');
       for (const name of ['Pantry Reaper', 'Warranty Wraith', 'Library Lich']) await inView(page.getByRole('link', { name, exact: true }));
       const box = page.getByLabel('Name a thing that expires');
       await inView(box);

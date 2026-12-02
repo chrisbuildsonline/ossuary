@@ -35,27 +35,29 @@ afterEach(() => {
 describe('the stakes line', () => {
   it('is plain text in the lede, with the headline and the bone spec sentence kept', () => {
     start(false);
-    expect(STAKES).toBe('The milk you poured out. The TV that died a week after its warranty. The library fine.');
+    expect(STAKES).toBe('The TV that died a week after its warranty. The milk you poured out. The library fine.');
     const stakes = one('.lede .stakes');
     expect(stakes.textContent).toBe(STAKES);
     expect(stakes.children).toHaveLength(0);
     expect(stakes.closest('[aria-hidden="true"]')).toBeNull();
-    expect(one('.lede').textContent).toContain('One JSON bone spec turns any lifespan into a local-first countdown app.');
-    expect(one('.lede').textContent).toContain('These three share every bone.');
+    // The most original feature leads: the recall check and the ready claim, then raising your own app.
+    expect(one('.lede').textContent).toContain('Warranty Wraith checks what you bought against US recall notices and writes the claim before the warranty runs out.');
+    expect(one('.lede').textContent).toContain('Every app here is one bone.json; raise your own below.');
+    expect(one('.lede').textContent).not.toContain('three share');
     expect(all('h1').map((h) => h.textContent)).toEqual(['Everything expires. Know when.']);
     expect(all('.lede')).toHaveLength(1);
   });
 
-  it('comes before the sentence about the bone spec', () => {
+  it('comes before the sentence about the recall check and bone.json', () => {
     start(false);
     const text = one('.lede').textContent ?? '';
     expect(text.indexOf(STAKES)).toBe(0);
-    expect(text.indexOf('One JSON bone spec')).toBeGreaterThan(STAKES.length - 1);
+    expect(text.indexOf('Warranty Wraith checks')).toBeGreaterThan(STAKES.length - 1);
   });
 });
 
 describe('the chip', () => {
-  it('reads bone.json with the caption "One spec, three apps", and is text: not a link, a button or a tab stop', () => {
+  it('reads bone.json with the caption "Each app is one bone.json", and is text: not a link, a button or a tab stop', () => {
     start(false);
     const figure = one('figure.hero');
     const chip = one('.chip');
@@ -65,7 +67,8 @@ describe('the chip', () => {
     expect(chip.hasAttribute('tabindex')).toBe(false);
     expect(chip.hasAttribute('role')).toBe(false);
     expect(chip.classList.contains('pill')).toBe(false);
-    expect(CAPTION).toBe('One spec, three apps');
+    // Each app has its own bone.json, so the caption says that, not "one spec, three apps".
+    expect(CAPTION).toBe('Each app is one bone.json');
     expect(figure.querySelector('figcaption')?.textContent).toBe(CAPTION);
     expect(figure.contains(chip)).toBe(true);
   });

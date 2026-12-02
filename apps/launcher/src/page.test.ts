@@ -24,7 +24,7 @@ beforeEach(() => {
 describe('launcher page', () => {
   it('has one headline, one supporting line, three app cards and one primary pill', () => {
     expect(all('h1').map((h) => h.textContent)).toEqual(['Everything expires. Know when.']);
-    expect(all('.lede').map((p) => p.textContent)).toEqual([expect.stringMatching(/bone spec/)]);
+    expect(all('.lede').map((p) => p.textContent)).toEqual([expect.stringMatching(/recall notices[\s\S]*one bone\.json/)]);
     expect(all('a.card')).toHaveLength(3);
     expect(all('.pill')).toHaveLength(1);
     expect(all('button.pill')).toHaveLength(1);

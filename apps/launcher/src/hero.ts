@@ -1,13 +1,13 @@
 // The launcher hero (requirement 13): what people lose, and what the skeleton does about it, in the first screen.
-// A small chip reads bone.json with the caption "One spec, three apps", and three beams run from it to the three app cards.
+// A small chip reads bone.json with the caption "Each app is one bone.json", and three beams run from it to the three app cards.
 // The chip is plain text, the beams are decoration (aria-hidden), and the meaning of the page never depends on them.
 import { h, isDesktop, svg } from '../../../packages/ossuary-core/src/ui/elements/base.ts';
 import { type BeamHandle, type Effect, createBeam, isCrypt, onModeChange, reducedMotion } from '../../../packages/ossuary-core/src/ui/effects/index.ts';
 import { glyph } from '../../../packages/ossuary-core/src/ui/glyphs.ts';
 
 /** What people lose. Plain text in the lede, above the sentence about the bone spec. */
-export const STAKES = 'The milk you poured out. The TV that died a week after its warranty. The library fine.';
-export const CAPTION = 'One spec, three apps';
+export const STAKES = 'The TV that died a week after its warranty. The milk you poured out. The library fine.';
+export const CAPTION = 'Each app is one bone.json';
 
 export type HeroLayout = 'phone' | 'desktop';
 
