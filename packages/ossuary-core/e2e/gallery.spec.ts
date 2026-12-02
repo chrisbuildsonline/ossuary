@@ -252,7 +252,8 @@ test('keyboard: sheet traps and returns focus, arrows change the segmented contr
   await page.keyboard.press('Escape');
   expect(await deepSheetOpen(page, 'oss-sheet')).toBe(false);
   expect((await focused(page)).host).toBe('oss-button');
-  expect((await focused(page)).text).toBe('');
+  // The add button now carries its short "Add" label in its shadow root (the full label stays its accessible name).
+  expect((await focused(page)).text).toBe('Add');
 });
 
 test('keyboard: Tab from the top reaches every visible action, each with a focus ring', async ({ page }) => {

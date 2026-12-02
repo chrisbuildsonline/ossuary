@@ -110,10 +110,14 @@ export function gutterSpecs(app: string, days: number, shots: string): void {
           await shootCard(page, dying, `${shots}${app}-gutter-${width}-${ms === 60_000 ? 'end' : `${ms}ms`}.png`);
         }
         await settle(page);
-        // At rest it is the still ghost card: the motif grey and faded, and on desktop no slab and a dashed outline.
+        // At rest it is the still ghost card: the motif grey and faded, and on desktop a dashed --text-3 outline round a faint wash (no slab).
         expect(await dying.locator('oss-decay').evaluate((d) => [getComputedStyle(d).opacity, getComputedStyle(d).filter])).toEqual(['0.55', 'grayscale(1)']);
         if (width >= 900) {
-          expect(await dying.locator('a').evaluate((a) => [getComputedStyle(a).borderTopStyle, getComputedStyle(a).backgroundColor])).toEqual(['dashed', 'rgba(0, 0, 0, 0)']);
+          const [style, background] = await dying.locator('a').evaluate((a) => [getComputedStyle(a).borderTopStyle, getComputedStyle(a).backgroundColor]);
+          expect(style).toBe('dashed');
+          const alpha = Number(/([\d.]+)\)$/.exec(background ?? '')?.[1]);
+          expect(alpha).toBeGreaterThan(0);
+          expect(alpha).toBeLessThanOrEqual(0.1);
         }
 
         // Once per crossing: a reload of the same dead item stays still.

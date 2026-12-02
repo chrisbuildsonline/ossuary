@@ -47,8 +47,9 @@ ${toneCss}
   animation: ember 2.8s var(--ease-in-out) infinite alternate;
 }
 @keyframes ember { from { opacity: .55; } to { opacity: 1; } }
-/* Dead: a ghost of a card. No slab, a dashed outline, a faded grey motif. */
-.card.ghost { background: transparent; box-shadow: none; border-color: var(--line-strong); border-style: dashed; }
+/* Dead: a ghost of a card. No slab: a brighter dashed outline (--text-3, 4.5:1 on the canvas) round a faint milky body
+   (3%: at 6% --text-3 words fell to 4.39:1 in light), a faded grey motif and the dead pill. */
+.card.ghost { background: color-mix(in srgb, var(--text-3) 3%, transparent); box-shadow: none; border-color: var(--text-3); border-style: dashed; }
 .ghost oss-decay { opacity: .55; filter: grayscale(1); }
 .ghost .value { color: var(--text); } /* only the motif fades; the words stay full strength */
 /* First load: cards rise in one after another, and the dead fade from a slab to their ghost. */

@@ -100,7 +100,7 @@ test.describe('phone', () => {
     await expect(page.getByRole('button', { name: 'Download backup' })).toBeVisible();
   });
 
-  test('a long Add label is cut with an ellipsis, keeps its name and never covers a tab', async ({ page }) => {
+  test('a long Add label shows "Add", keeps its full name and never covers a tab', async ({ page }) => {
     await page.goto('/');
     await addBook(page, { title: 'Jane Eyre' });
     const pill = page.locator('oss-shell > oss-button[slot="primary"]:visible');
@@ -108,6 +108,10 @@ test.describe('phone', () => {
       b.textContent = 'Add Smoke alarm battery';
     });
     await expect(page.getByRole('button', { name: 'Add Smoke alarm battery' })).toBeVisible();
+    // The visible word is the short label (requirement 33), the full words stay the name.
+    await expect(pill.locator('.short')).toBeVisible();
+    await expect(pill.locator('.short')).toHaveText('Add');
+    await expect(pill.locator('button')).toHaveAttribute('aria-label', 'Add Smoke alarm battery');
     const box = await pill.boundingBox();
     expect(box?.width).toBeLessThanOrEqual(160);
     const bar = page.getByRole('navigation', { name: 'Tabs' });

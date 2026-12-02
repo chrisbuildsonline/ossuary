@@ -1,4 +1,5 @@
-// <oss-button variant="primary|ghost|link|icon" icon? label? disabled? block?>: a native button inside.
+// <oss-button variant="primary|ghost|link|icon" icon? label? short? disabled? block?>: a native button inside.
+// A label of two words or more shows its first word (or `short`) when the full label does not fit; the full words stay the name.
 import { type GlyphName, glyph, glyphNames } from '../glyphs';
 import { OssElement, define, h, svg } from './base';
 
@@ -6,7 +7,7 @@ const variants = ['primary', 'ghost', 'link', 'icon'] as const;
 export type ButtonVariant = (typeof variants)[number];
 
 export class OssButton extends OssElement {
-  static observedAttributes = ['variant', 'icon', 'label', 'disabled', 'pressed', 'current'];
+  static observedAttributes = ['variant', 'icon', 'label', 'short', 'disabled', 'pressed', 'current'];
   static override delegatesFocus = true;
   static override styles = `
 :host { display: inline-flex; vertical-align: middle; }
@@ -31,6 +32,9 @@ export class OssButton extends OssElement {
 .icon:hover { background: var(--surface-sunken); }
 .b:disabled { cursor: not-allowed; }
 .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.short { display: none; }
+.b[data-short] .short { display: inline; }
+.b[data-short] slot { display: none; }
 @media (max-width: 899px) { .primary { min-height: 56px; font-size: 16px; } }
 `;
 
@@ -46,6 +50,8 @@ export class OssButton extends OssElement {
   protected render(): void {
     const icon = this.getAttribute('icon');
     const pressed = this.getAttribute('pressed');
+    const slot = h('slot');
+    slot.addEventListener('slotchange', () => this.refit());
     const button = h(
       'button',
       {
@@ -58,9 +64,79 @@ export class OssButton extends OssElement {
         'aria-current': this.getAttribute('current'),
       },
       icon && (glyphNames as string[]).includes(icon) ? svg(glyph(icon as GlyphName)) : null,
-      h('span', { class: 'label' }, h('slot')),
+      h('span', { class: 'label' }, slot),
     );
     this.root.replaceChildren(button);
+    this.refit();
+  }
+
+  /** Keeps the (hidden until needed) short label in step with the current words. */
+  #syncShort(): void {
+    const label = this.root.querySelector('.label');
+    if (!label) return;
+    const text = this.#shortText();
+    let el = label.querySelector('.short');
+    if (!text) {
+      el?.remove();
+      return;
+    }
+    if (!el) {
+      el = h('span', { class: 'short', 'aria-hidden': 'true' });
+      label.append(el);
+    }
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  /** The text of the button as a reader gets it: the slotted words on one line. */
+  #fullText(): string {
+    return (this.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** The short label: the `short` attribute, else the first word of a label of two words or more, else none. */
+  #shortText(): string {
+    const own = this.getAttribute('short')?.trim();
+    if (own) return own;
+    const words = this.#fullText().split(' ');
+    return words.length > 1 ? (words[0] ?? '') : '';
+  }
+
+  /** Whether the full label is wider than the room it has. The one measurement, so a test can replace it (no layout in happy-dom). */
+  overflows(): boolean {
+    const label = this.root.querySelector<HTMLElement>('.label');
+    return !!label && label.scrollWidth > label.clientWidth + 1;
+  }
+
+  /**
+   * Shows the short label while the full one does not fit, and the full one again when it does. The full words stay the
+   * accessible name while the short one shows. Clearing and setting happen in one go, so no frame paints between them.
+   */
+  refit(): void {
+    const button = this.root.querySelector('button');
+    if (!button) return;
+    const explicit = this.hasAttribute('label');
+    this.#syncShort();
+    button.removeAttribute('data-short');
+    if (!explicit) button.removeAttribute('aria-label');
+    if (!this.root.querySelector('.short')) return;
+    if (!this.overflows()) return;
+    button.setAttribute('data-short', '');
+    if (!explicit) button.setAttribute('aria-label', this.#fullText());
+  }
+
+  #resize?: ResizeObserver;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (typeof ResizeObserver !== 'function') return;
+    this.#resize?.disconnect();
+    this.#resize = new ResizeObserver(() => this.refit());
+    this.#resize.observe(this);
+    void document.fonts?.ready.then(() => this.refit());
+  }
+
+  disconnectedCallback(): void {
+    this.#resize?.disconnect();
+    this.#resize = undefined;
   }
 }
 

@@ -138,4 +138,18 @@ describe('contrast of the token sources', () => {
     });
     expect(failing(pairs)).toEqual([]);
   });
+
+  it.each(modes)('keeps card text and the dashed outline at 4.5:1 on the ghost card wash in every theme (%s)', (mode) => {
+    // A dead card is --text-3 at 3% over the canvas (oss-item .card.ghost); its outline is --text-3 itself.
+    // 6% was tried first: --text-3 text on it fell to 4.39:1 in light, so the wash is 3%.
+    const pairs = themes.flatMap(([name, theme]): Pair[] => {
+      const t = resolved(theme, mode);
+      const wash = mixHex(token('--text-3', mode), t.canvas, 0.03);
+      return [
+        ...['--text', '--text-2', '--text-3'].map((fg): Pair => [`${name} ${fg} on the ghost wash ${wash}`, token(fg, mode), wash, 4.5]),
+        [`${name} ghost outline --text-3 on canvas`, token('--text-3', mode), t.canvas, 4.5],
+      ];
+    });
+    expect(failing(pairs)).toEqual([]);
+  });
 });

@@ -66,7 +66,21 @@ for (const width of WIDTHS) {
       // On a phone the dead item is a row in its group card: a faded grey motif and a muted name.
       expect(await ghost.locator('oss-decay').evaluate((d) => [getComputedStyle(d).opacity, getComputedStyle(d).filter])).toEqual(['0.55', 'grayscale(1)']);
       if (width >= 900) {
-        expect(await ghost.evaluate((a) => [getComputedStyle(a).borderTopStyle, getComputedStyle(a).backgroundColor])).toEqual(['dashed', 'rgba(0, 0, 0, 0)']);
+        // The ended card (requirement 32): a dashed outline in --text-3 round a faint wash, not a slab.
+        const look = await ghost.evaluate((a) => {
+          const probe = document.createElement('i');
+          probe.style.color = 'var(--text-3)';
+          document.body.append(probe);
+          const text3 = getComputedStyle(probe).color;
+          probe.remove();
+          const s = getComputedStyle(a);
+          return { style: s.borderTopStyle, colour: s.borderTopColor, text3, background: s.backgroundColor };
+        });
+        expect(look.style).toBe('dashed');
+        expect(look.colour).toBe(look.text3);
+        const alpha = Number(/([\d.]+)\)$/.exec(look.background)?.[1]);
+        expect(alpha).toBeGreaterThan(0);
+        expect(alpha).toBeLessThanOrEqual(0.1);
       }
       await settle(page);
       await checkAxe(page);
