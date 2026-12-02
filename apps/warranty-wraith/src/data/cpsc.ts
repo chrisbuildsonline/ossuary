@@ -12,6 +12,8 @@ export interface Recall {
   names: string[]; // product names
   brands: string[]; // from Manufacturers, Importers and Distributors
   models: string[]; // product model strings
+  /** RemedyOptions[].Option in the order of the notice, e.g. ["Repair", "Refund"]. Missing in data built before it was kept. */
+  remedies?: string[];
 }
 export interface MapResult {
   recalls: Recall[];
@@ -30,7 +32,12 @@ const rowSchema = z.object({
   Importers: named,
   Distributors: named,
   Hazards: named,
+  RemedyOptions: z.unknown().optional(), // read leniently by remediesOf: a bad list never skips a recall
 });
+
+/** The Option strings of RemedyOptions, trimmed, without blanks or repeats; [] for anything that is not a list of them. */
+const remediesOf = (list: unknown): string[] =>
+  Array.isArray(list) ? unique(list.map((o: unknown) => (o && typeof o === 'object' && typeof (o as { Option?: unknown }).Option === 'string' ? (o as { Option: string }).Option : ''))) : [];
 
 const unique = (values: Iterable<string>) => [...new Set([...values].map((v) => v.trim()).filter((v) => v !== ''))];
 /** Text over 160 characters ends at the last word break that leaves room for "…", trailing punctuation dropped. */
@@ -90,6 +97,7 @@ export function mapCpscRecalls(raw: unknown): MapResult {
       names,
       brands: unique([...namesOf(r.Manufacturers), ...namesOf(r.Importers), ...namesOf(r.Distributors)].flatMap(brandsOf)),
       models: unique(r.Products.flatMap((p) => (p.Model ?? '').split(/[,;]|\band\b/))),
+      remedies: remediesOf(r.RemedyOptions),
     });
   });
   return { recalls, skipped };

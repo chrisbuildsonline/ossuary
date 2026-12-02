@@ -42,10 +42,37 @@ describe('mapCpscRecalls', () => {
           names: ['DREO Space Heaters, model DR-HSH015'],
           brands: ['Hesung Innovation Corp', 'DREO'],
           models: [],
+          remedies: [],
         },
       ],
       skipped: [],
     });
+  });
+
+  it('keeps the recall number as the id', () => {
+    expect(mapCpscRecalls([row({ RecallNumber: ' 27060 ' })]).recalls[0]?.id).toBe('27060');
+  });
+
+  it('keeps the remedy options in the order of the notice', () => {
+    const r = mapCpscRecalls([row({ RemedyOptions: [{ Option: 'Repair' }, { Option: 'Refund' }, { Option: 'Replace' }] })]);
+    expect(r.recalls[0]?.remedies).toEqual(['Repair', 'Refund', 'Replace']);
+  });
+
+  it('trims remedy options and drops blank, missing and repeated ones', () => {
+    const r = mapCpscRecalls([row({ RemedyOptions: [{ Option: ' Refund ' }, { Option: '' }, { Option: null }, {}, { Option: 'Refund' }, { Option: 'Repair' }] })]);
+    expect(r.recalls[0]?.remedies).toEqual(['Refund', 'Repair']);
+  });
+
+  it('maps a row with no usable remedy options to an empty list and does not skip it', () => {
+    for (const RemedyOptions of [[], null, undefined, [{ Option: '  ' }]]) {
+      const r = mapCpscRecalls([row({ RemedyOptions })]);
+      expect(r.skipped).toEqual([]);
+      expect(r.recalls[0]?.remedies).toEqual([]);
+    }
+    const { RemedyOptions: _, ...without } = row();
+    const r = mapCpscRecalls([without]);
+    expect(r.skipped).toEqual([]);
+    expect(r.recalls[0]?.remedies).toEqual([]);
   });
 
   it('keeps a www.cpsc.gov URL as it is', () => {
