@@ -6,9 +6,10 @@ Every claim below names the file that backs it. `scripts/docs.test.ts` fails if 
 **Live demo:** https://chrisbuildsonline.github.io/ossuary/ (no account, nothing uploaded; each app, and each app
 you raise, works offline after its first visit; the launcher and the summon page need the network). Repo: https://github.com/chrisbuildsonline/ossuary (MIT).
 
-**The hook:** Warranty Wraith checks what you bought against 264 US CPSC recall notices, offline, and before the
-warranty runs out it saves a calendar event with the claim already written: item, model, shop, day, price
-(`apps/warranty-wraith/src/claim.ts`). And any other thing that expires gets its own app in four seconds: type its
+**The hook:** Warranty Wraith checks what you bought against 264 US CPSC recall notices, offline, and writes the
+request for you: a return while the return window is open, the recall remedy (citing the notice) when a recall
+matches, otherwise a warranty claim with item, model, shop, day and price (`apps/warranty-wraith/src/claim.ts`). Copy
+it, email it, or tap "Add to calendar" to save a reminder on the last day. And any other thing that expires gets its own app in four seconds: type its
 name on the launcher and press "Raise it". Every app is one bone.json on one skeleton.
 
 ## Inspiration
@@ -77,11 +78,11 @@ same server.
 (`.kiro/agents/bone-builder.json`, written by kiro-cli), takes a spec's `.kiro/specs/stage-alerts/tasks.md` (or another) and does each task in order: amend
 the spec when the ask is new, write the failing test, see it fail, write the code, run the whole suite, tick the
 task. That is how Kiro built the summon feature (`docs/kiro-runs/summon-build-1.txt` to
-`docs/kiro-runs/summon-build-5.txt`), all six rounds of fixes our own jurors asked for
+`docs/kiro-runs/summon-build-5.txt`), all seven rounds of fixes our own jurors asked for
 (`docs/kiro-runs/summon-fix-1.txt`, `docs/kiro-runs/summon-fix-2.txt`, `docs/kiro-runs/hero-raise.txt`,
 `docs/kiro-runs/app-wording.txt`, `docs/kiro-runs/warn-now.txt`, `docs/kiro-runs/app-look.txt`, `docs/kiro-runs/finale.txt`,
 `docs/kiro-runs/share-link.txt`, `docs/kiro-runs/claim-sheet.txt`, `docs/kiro-runs/launcher-motion.txt`,
-`docs/kiro-runs/finale-real.txt`) and the "Warn me" alerts from a new spec (`docs/kiro-runs/stage-alerts.txt`). The
+`docs/kiro-runs/finale-real.txt`, `docs/kiro-runs/recall-claim.txt`, `docs/kiro-runs/richer-apps.txt`) and the "Warn me" alerts from a new spec (`docs/kiro-runs/stage-alerts.txt`). The
 jurors' finds were real: a green tick next to "76 core files mention name", then "4 core files mention smoke,
 battery" (words from the candle motif's art), a typed name that kept Passport's 10 years, a 4-month item reading "Last
 days", small bones and an empty app at the end. It also
@@ -90,7 +91,7 @@ CSS, and the launcher hero (`docs/kiro-runs/summon-spec-effects.txt`).
 
 **Agent hooks that fire.** `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks that only append a
 line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`. Since they were added they fired
-12, 1,371 and 12 times (userPromptSubmit, postToolUse, stop), one prompt and one stop per run over twelve bone-builder runs; most of them ran two or three at a time, so their lines interleave.
+14, 1,567 and 14 times (userPromptSubmit, postToolUse, stop), one prompt and one stop per run over fourteen bone-builder runs; most of them ran two or three at a time, so their lines interleave.
 
 **Walls around the agent.** It may run five exact commands (`bun run test`, `bun run test:one`,
 `bun run typecheck`, `bun run hook:boundary`, `bun run hook:spec`), may not write the scripts or test configs those
@@ -126,9 +127,9 @@ and the agent's allowlist is exact commands only. Three times the agent tried so
 
 ## Accomplishments
 
-Measured test counts from one full `bun run test` run: 1,966 unit and property tests in 154 files, all
+Measured test counts from one full `bun run test` run: 2,015 unit and property tests in 154 files, all
 passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 1,097 tests
-each). `bun run e2e` adds 253 Playwright tests that drive the three apps, the summon flow, the launcher and the
+each). `bun run e2e` adds 259 Playwright tests that drive the three apps, the summon flow, the launcher and the
 component gallery in a real browser, with axe at desktop and phone sizes.
 
 Library Lich took one Kiro call: kiro-cli read the spec, called bone-forge's `validate_spec` and then `scaffold_app`,
