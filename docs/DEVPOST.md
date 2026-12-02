@@ -42,6 +42,12 @@ click away:
   through bone-forge from one spec (`apps/library-lich/bone.json`), and its source files are the template. Its
   hourglass drains as a loan comes due; hover it and the sand falls, tap it and it turns over.
 
+**Warn me.** Every app, and every app you raise, has an opt-in "Warn me" control
+(`packages/ossuary-core/src/ui/elements/oss-alerts.ts`, spec `.kiro/specs/stage-alerts/requirements.md`). After you
+allow notifications it announces each stage change through the browser's Notification API. It works while the app
+is open in a tab or as an installed app window. When it is closed nothing is sent, because there is no push server,
+and the next open sends one catch-up summary; for a warning while it is closed, Add to calendar is the way.
+
 The apps keep everything in IndexedDB on the device, work offline as installable PWAs, and fetch nothing over the
 network at run time; a network guard in every e2e test fails on any request that leaves the machine. Nothing uses AI
 at run time.
@@ -64,19 +70,26 @@ that kept the preset's lifespan, an empty app at the end, small bones, no scroll
 first (Requirements 14 to 18), then wrote the failing tests, then the code (`docs/kiro-runs/summon-fix-1.txt`). The
 agent now has `userPromptSubmit`, `postToolUse` and `stop` hooks that only append a line to
 `docs/kiro-runs/hook-log.txt`; in that run they fired 1, 125 and 1 times. By `git blame` at HEAD
-(`scripts/kiro-share.ts`), Kiro wrote 29% of the repo's lines: nearly all of `.kiro/` and 22% of the code and tests.
+(`scripts/kiro-share.ts`), Kiro wrote 34% of the repo's lines: nearly all of `.kiro/` and 28% of the code
+and tests.
+
+A second juror found more: "Smoke alarm battery" gave a green tick next to "4 core files mention smoke, battery"
+(the words come from the candle motif's art), a typed name still kept Passport's 10 years, and a 4-month item read
+"Last days". Kiro fixed those the same way, spec first (`docs/kiro-runs/summon-fix-2.txt`), and built the "Warn me"
+alerts end to end from a new spec (`docs/kiro-runs/stage-alerts.txt`).
 
 Kiro also amended its own spec when the design asked for more: the effects ported from Magic UI (MIT) into plain
 TypeScript and CSS (`packages/ossuary-core/src/ui/effects/border-beam.ts` and six more) and the launcher hero with the
 stakes line (`docs/kiro-runs/summon-spec-effects.txt`).
 
 A custom MCP server, bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`), validates a spec,
-previews countdowns and scaffolds a new app folder. Three Kiro IDE hooks run on save: engine tests, the core boundary
-check and bone spec validation (`.kiro/hooks/core-boundary.kiro.hook`); in the CLI those same checks are the only
-commands the agent may run.
+previews countdowns and scaffolds a new app folder. Three Kiro IDE hooks (`.kiro/hooks/core-boundary.kiro.hook` and
+two more) are written for the IDE's on-save trigger: engine tests, the core boundary check and bone spec validation.
+We built with the CLI, so they were never run in the IDE; in the CLI those same checks are the only commands the
+agent may run. The agent's own CLI hooks did fire, and every firing is a line in `docs/kiro-runs/hook-log.txt`.
 
 Which Kiro: everything was built with the Kiro CLI (kiro-cli 2.33), not the IDE or Kiro Web. Kiro powers were not
-used. Property-based testing: yes, fast-check in 20 test files, from the date engine to the spec builder. Steering holds the rules every session follows
+used. Property-based testing: yes, fast-check in 22 test files, from the date engine to the spec builder. Steering holds the rules every session follows
 (`.kiro/steering/tech.md`). Specs are markdown so that a person reviews them in a pull request and an agent reads
 them as instructions, and so a test, a task and a commit can all point at the same numbered requirement.
 
