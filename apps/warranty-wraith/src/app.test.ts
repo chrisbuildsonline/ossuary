@@ -595,6 +595,159 @@ describe('warranty wraith app: recall banner, dismissal and home line', () => {
   });
 });
 
+describe('warranty wraith app: the claim sheet chooses its message', () => {
+  // A recall record in the shape of the rebuilt recalls.json (with remedies), and the same without the field.
+  const dreo: Recall = {
+    id: '27054',
+    date: '2026-10-29',
+    title: 'DREO Recalls DR-HSH015 Space Heaters Due to Fire and Burn Hazards',
+    hazard: 'The recalled space heaters can overheat and ignite, posing fire and burn hazards.',
+    url: 'https://www.cpsc.gov/Recalls/2027/DREO-Recalls-DR-HSH015-Space-Heaters-Due-to-Fire-and-Burn-Hazards',
+    names: ['DREO Space Heaters, model DR-HSH015'],
+    brands: ['Hesung Innovation Corp', 'DREO'],
+    models: [],
+    remedies: ['Repair', 'Refund'],
+  };
+  const { remedies: _, ...dreoOld } = dreo;
+  // Bought on 1 Aug 2026: the 30-day return window closed on 31 Aug, the warranty runs to 1 Aug 2027.
+  const heater: Values = { name: 'DREO space heater', retailer: 'Target', bought: '2026-08-01', model: 'DR-HSH015' };
+  const claim = () => document.querySelector<HTMLElement>('.ww-detail [data-action="claim"]');
+  const text = () => shadow(sheet(), '.text')?.textContent ?? '';
+  const title = () => shadow(sheet(), 'h2')?.textContent;
+  const subjectOf = () => decodeURIComponent(/subject=([^&]*)/.exec(action('Email').getAttribute('href') ?? '')?.[1] ?? '');
+  const downloaded = (d: AppDeps) => vi.mocked(d.download as NonNullable<AppDeps['download']>).mock.calls;
+
+  async function openClaim(items: Values[], extra: Partial<AppDeps>, name = 'DREO space heater'): Promise<AppDeps> {
+    const d = deps(await seeded(...items), extra);
+    app = await mountApp(document.body, d);
+    await openItem(name);
+    claim()?.click();
+    return d;
+  }
+
+  it('asks for the recall remedy when a possible match is open and the return window is closed', async () => {
+    const d = await openClaim([heater], { recalls: [dreo] });
+    expect(title()).toBe('Recall remedy request');
+    expect(text()).toBe(
+      [
+        'Hello,',
+        '',
+        `My DREO space heater (model DR-HSH015), bought at Target on 1 August 2026, may be covered by CPSC recall 27054: ${dreo.title}`,
+        `Notice: ${dreo.url}`,
+        '',
+        'Please provide the remedy the notice states: a repair or a refund.',
+        'I can provide my receipt.',
+      ].join('\n'),
+    );
+    expect(sheetActions().map((a) => a.textContent?.trim())).toEqual(['Copy', 'Email', 'Add to calendar']);
+    expect(subjectOf()).toBe('Recall remedy request: DREO space heater');
+    expect(decodeURIComponent(/body=(.*)$/.exec(action('Email').getAttribute('href') ?? '')?.[1] ?? '')).toBe(text());
+    expect(downloaded(d)).toHaveLength(0);
+  });
+
+  it('asks what remedy the recall offers when the recall data has no remedies', async () => {
+    await openClaim([heater], { recalls: [dreoOld] });
+    expect(title()).toBe('Recall remedy request');
+    expect(text()).toContain('CPSC recall 27054');
+    expect(text()).toContain('Please tell me what remedy the recall offers.');
+    expect(text()).not.toMatch(/undefined|null|attached/);
+  });
+
+  it('uses the match with the highest score when there are several', async () => {
+    const other: Recall = { ...dreo, id: '27101', title: 'DREO Recalls DR-HSH004 Space Heaters', names: ['DREO Space Heaters, model DR-HSH004'], url: 'https://www.cpsc.gov/Recalls/2027/DREO-Recalls-DR-HSH004', remedies: ['Replace'] };
+    await openClaim([heater], { recalls: [other, dreo] });
+    expect(text()).toContain('CPSC recall 27054:');
+    expect(text()).not.toContain('27101');
+  });
+
+  it('goes back to the warranty claim once the match is dismissed with "Not my model"', async () => {
+    const d = deps(await seeded(heater), { recalls: [dreo] });
+    app = await mountApp(document.body, d);
+    await openItem('DREO space heater');
+    (document.querySelector('.ww-detail [data-action="dismiss"]') as HTMLElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.ww-detail oss-banner')).toBeNull());
+    claim()?.click();
+    expect(title()).toBe('Claim reminder');
+    expect(text()).toContain('I would like to make a warranty claim for my DREO space heater (model DR-HSH015), bought at Target on 1 August 2026.');
+    expect(text()).not.toContain('27054');
+    expect(subjectOf()).toBe('Warranty claim: DREO space heater');
+  });
+
+  it('keeps the warranty claim for a purchase with no recall match', async () => {
+    await openClaim([{ ...heater, name: 'Desk lamp', model: 'L-1' }], { recalls: [dreo] }, 'Desk lamp');
+    expect(title()).toBe('Claim reminder');
+    expect(text()).toContain('warranty claim for my Desk lamp');
+  });
+
+  it('offers a return request, titled "Return it", while the return window is open, even with a recall match', async () => {
+    // Bought on 6 Nov 2026: the window ends on 6 Dec.
+    const d = await openClaim([{ ...heater, bought: '2026-11-06' }], { recalls: [dreo] });
+    expect(title()).toBe('Return it');
+    expect(text()).toBe(
+      [
+        'Hello,',
+        '',
+        'I would like to return my DREO space heater (model DR-HSH015), bought at Target on 6 November 2026 within the return window ending 6 December 2026.',
+        '',
+        'Please let me know how to send it back and how I will be refunded.',
+        'I can provide my receipt.',
+      ].join('\n'),
+    );
+    expect(subjectOf()).toBe('Return request: DREO space heater');
+    expect(sheetActions().map((a) => a.textContent?.trim())).toEqual(['Copy', 'Email', 'Add to calendar']);
+    expect(downloaded(d)).toHaveLength(0);
+  });
+
+  it('copies the message the sheet shows, whatever its kind', async () => {
+    const writeText = vi.fn(async () => {});
+    clipboard({ writeText });
+    await openClaim([heater], { recalls: [dreo] });
+    action('Copy').click();
+    await vi.waitFor(() => expect(shadow(sheet(), '.status')?.textContent).toBe('Copied'));
+    expect(writeText).toHaveBeenCalledWith(text());
+    expect(text()).toContain('CPSC recall 27054');
+  });
+
+  it('saves a calendar file only when "Add to calendar" is pressed, the same warranty reminder in every kind', async () => {
+    for (const [values, recalls, kind] of [
+      [heater, [dreo], 'Recall remedy request'],
+      [{ ...heater, bought: '2026-11-06' }, [dreo], 'Return it'],
+      [heater, [], 'Claim reminder'],
+    ] as const) {
+      const d = await openClaim([{ ...values }], { recalls: [...recalls] });
+      expect(title()).toBe(kind);
+      action('Copy').click();
+      expect(downloaded(d)).toHaveLength(0);
+      action('Add to calendar').click();
+      expect(downloaded(d)).toHaveLength(1);
+      const [filename, ics, mime] = downloaded(d)[0] ?? [];
+      expect([filename, mime]).toEqual(['warranty-wraith-claim.ics', 'text/calendar']);
+      const events = new ICAL.Component(ICAL.parse(String(ics))).getAllSubcomponents('vevent');
+      expect(events).toHaveLength(1);
+      expect(String(events[0]?.getFirstPropertyValue('summary'))).toBe('Warranty claim: DREO space heater');
+      expect(String(events[0]?.getFirstPropertyValue('description'))).toContain('I would like to make a warranty claim for my DREO space heater');
+      expect(toastText()).toBe('Claim reminder saved');
+      app?.close();
+      app = undefined;
+      document.body.replaceChildren();
+    }
+  });
+
+  it('opens the recall request for the Harkla sensory swing sample, from the bundled recall list', async () => {
+    const bundled = (await import('./data/recalls.json')).default as Recall[];
+    const d = deps(new IDBFactory(), { samples, recalls: bundled, storage: { getItem: () => null, setItem: () => {} } });
+    app = await mountApp(document.body, d);
+    await openItem('Harkla sensory swing');
+    claim()?.click();
+    expect(title()).toBe('Recall remedy request');
+    expect(text()).toContain('My Harkla sensory swing, bought at Online marketplace on 3 October 2026 for $129, may be covered by CPSC recall 27060:');
+    expect(text()).toContain('Notice: https://www.cpsc.gov/Recalls/2027/Harkla-Recalls-Childrens-Sensory-Swings');
+    // The remedy line reads the rebuilt data when it has the field, and asks otherwise; either way it names the recall.
+    expect(text()).toMatch(/Please (provide the remedy the notice states: a repair\.|tell me what remedy the recall offers\.)/);
+    expect(downloaded(d)).toHaveLength(0);
+  });
+});
+
 describe('warranty wraith app: import and backup', () => {
   const shell = () => document.querySelector('oss-shell');
   const importOpen = () => shadow(document.querySelector('oss-import'), 'dialog')?.hasAttribute('open') ?? false;

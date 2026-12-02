@@ -38,13 +38,16 @@ test('demo: a DREO space heater, its recall banner and the calendar file', async
   const events = new ICAL.Component(ICAL.parse(ics)).getAllSubcomponents('vevent').map((e) => new ICAL.Event(e));
   expect(events.map((e) => e.summary).sort()).toEqual([`${name} - Return window`, `${name} - Warranty`]);
 
-  // The claim reminder: a sheet with the written claim, whose "Add to calendar" saves one event on the warranty's last
-  // day, carrying the same claim note.
+  // The claim reminder: a sheet with the written message, whose "Add to calendar" saves one event on the warranty's last
+  // day, carrying the warranty claim note. The heater was bought 20 days ago, so its 30-day return window is still open
+  // and the sheet offers the return request first; the file stays the warranty reminder.
   expect(script).toContain('Claim reminder');
   const warrantyDay = events.find((e) => e.summary === `${name} - Warranty`)?.startDate.toString();
   await detail.getByRole('button', { name: 'Claim reminder' }).click();
-  const claimSheet = page.getByRole('dialog', { name: 'Claim reminder' });
+  const claimSheet = page.getByRole('dialog', { name: 'Return it' });
   await expect(claimSheet).toBeVisible();
+  await expect(claimSheet).toContainText(`I would like to return my ${name}, bought at Corner shop on `);
+  await expect(claimSheet).toContainText('within the return window ending ');
   const [claimFile] = await Promise.all([page.waitForEvent('download'), claimSheet.getByRole('button', { name: 'Add to calendar' }).click()]);
   expect(claimFile.suggestedFilename()).toBe('warranty-wraith-claim.ics');
   const claims = new ICAL.Component(ICAL.parse(readFileSync((await claimFile.path()) ?? '', 'utf8'))).getAllSubcomponents('vevent');

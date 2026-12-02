@@ -27,7 +27,7 @@ import {
   shortDay,
   titleOf,
 } from '@ossuary/core/ui';
-import { claimNote, longDay } from './claim';
+import { claimMessage, claimNote, longDay } from './claim';
 import type { Recall } from './data/cpsc';
 import { type RecallMatch, matchRecalls } from './data/match';
 import { boneSpec, defaults, nowFromClock } from './spec';
@@ -293,20 +293,28 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     calendar.addEventListener('click', () => {
       saveCalendar(boneSpec, [{ id: entry.id, values: v }], now(), { show: (m) => say(m) }, deps.download ?? downloadText);
     });
-    // Claim reminder: the written claim in a sheet, to copy, email or put in the calendar, while the warranty is still live.
+    // Claim reminder: the written message in a sheet, to copy, email or put in the calendar, while the warranty is still live.
+    // The message follows the purchase: a return request while the return window is open, a recall remedy request when a
+    // possible recall match is open, else the warranty claim.
     const warranty = entry.evaluation.lifespans.find((l) => l.lifespanId === 'warranty');
     const claim = el('oss-button', { variant: 'ghost', icon: 'calendar', 'data-action': 'claim' }, 'Claim reminder');
     claim.addEventListener('click', () => {
       if (!warranty) return;
-      const note = claimNote(v, warranty.expiresAt);
-      const subject = `Warranty claim: ${titleOf(boneSpec, v)}`;
-      claimOpen = { entry, note };
+      const returnWindow = entry.evaluation.lifespans.find((l) => l.lifespanId === 'return_window');
+      const message = claimMessage(v, {
+        warrantyEnds: warranty.expiresAt,
+        returnEnds: returnWindow?.expiresAt,
+        returnOpen: returnWindow !== undefined && returnWindow.stage.tone !== 'dead',
+        recall: matches.get(entry.id)?.[0]?.recall,
+      });
+      // The calendar file is always the warranty claim reminder, so its text stays the warranty claim.
+      claimOpen = { entry, text: message.text, calendarNote: claimNote(v, warranty.expiresAt) };
       sheet.showText({
-        title: 'Claim reminder',
-        text: note,
+        title: message.title,
+        text: message.text,
         actions: [
           { id: 'copy', label: 'Copy', primary: true },
-          { id: 'email', label: 'Email', href: `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(note)}` },
+          { id: 'email', label: 'Email', href: `mailto:?subject=${encodeURIComponent(message.subject)}&body=${encodeURIComponent(message.text)}` },
           { id: 'calendar', label: 'Add to calendar', icon: 'calendar' },
         ],
       });
@@ -367,11 +375,11 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     void run?.();
   });
 
-  /** The purchase and message of the open claim sheet; undefined while the sheet is closed or holds a form. */
-  let claimOpen: { entry: ListEntry; note: string } | undefined;
+  /** The purchase of the open claim sheet, the text it shows and the warranty claim its calendar file carries; undefined while the sheet is closed or holds a form. */
+  let claimOpen: { entry: ListEntry; text: string; calendarNote: string } | undefined;
 
-  /** The claim reminder file: the warranty alone, with the claim note as the event text. */
-  function saveClaim({ entry, note }: { entry: ListEntry; note: string }): void {
+  /** The claim reminder file: the warranty alone, with the warranty claim as the event text. */
+  function saveClaim({ entry, calendarNote }: { entry: ListEntry; calendarNote: string }): void {
     const v = entry.values;
     // The alarms say what they are for: "Warranty claim: Acme kettle: 30 days left to claim".
     const lifespans = boneSpec.lifespans
@@ -379,7 +387,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
       .map((l) => ({ ...l, stages: l.stages.map((s) => (s.enterAtDays === undefined ? s : { ...s, label: `${s.enterAtDays} days left to claim` })) }));
     const spec = { ...boneSpec, lifespans };
     const values = { ...v, [boneSpec.entity.titleField]: `Warranty claim: ${titleOf(boneSpec, v)}` };
-    const { ics } = exportIcs(spec, [{ id: entry.id, values }], { now: now(), describe: () => note });
+    const { ics } = exportIcs(spec, [{ id: entry.id, values }], { now: now(), describe: () => calendarNote });
     (deps.download ?? downloadText)(`${boneSpec.id}-claim.ics`, ics, 'text/calendar');
     say('Claim reminder saved');
   }
@@ -400,7 +408,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     const open = claimOpen;
     if (!open) return;
     const { id } = (e as CustomEvent<{ id: string }>).detail;
-    if (id === 'copy') void copyClaim(open.note);
+    if (id === 'copy') void copyClaim(open.text);
     if (id === 'calendar') saveClaim(open);
   });
   sheet.addEventListener('oss-cancel', () => {
