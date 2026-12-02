@@ -27,7 +27,8 @@ click away:
   tick. The spec is validated with the same `parseBoneSpec` that bone-forge uses; the core boundary rules of the Kiro
   hook run in the browser over the core's own source (`scripts/boundary-rules.ts`); the engine counts a first item.
   Then the frame runs the real bone-forge template app on that spec, with its items in IndexedDB on the device
-  (`tools/bone-forge/template/src/app.ts`). It survives a reload, opens in its own tab and works offline
+  (`tools/bone-forge/template/src/app.ts`), starting with three sample items, one already a ghost
+  (`apps/launcher/src/summon/samples.ts`). It survives a reload, opens in its own tab and works offline
   (`apps/launcher/e2e/summon.spec.ts`). "Download bone.json" hands the same spec to bone-forge.
 - **Pantry Reaper** (`apps/pantry-reaper`) tracks food. It maps 640 foods from the public USDA FoodKeeper data
   (`apps/pantry-reaper/SOURCE.md`, CC0) to a shelf life per storage method, counts down to spoilage, and explains each
@@ -57,6 +58,13 @@ the whole suite, tick. Its runs are saved unedited (`docs/kiro-runs/summon-build
 `docs/kiro-runs/summon-build-5.txt`). The agent may run five exact commands and cannot write the scripts or test
 configs those commands run; I (Claude Code) reviewed each run, ran the Playwright suite the agent may not run, and
 fixed what broke. The README has the full who-built-what table, step by step.
+
+When our own juror tried it and found five faults (a green tick next to "76 core files mention name", a typed name
+that kept the preset's lifespan, an empty app at the end, small bones, no scroll on desktop), Kiro amended its spec
+first (Requirements 14 to 18), then wrote the failing tests, then the code (`docs/kiro-runs/summon-fix-1.txt`). The
+agent now has `userPromptSubmit`, `postToolUse` and `stop` hooks that only append a line to
+`docs/kiro-runs/hook-log.txt`; in that run they fired 1, 125 and 1 times. By `git blame` at HEAD
+(`scripts/kiro-share.ts`), Kiro wrote 29% of the repo's lines: nearly all of `.kiro/` and 22% of the code and tests.
 
 Kiro also amended its own spec when the design asked for more: the effects ported from Magic UI (MIT) into plain
 TypeScript and CSS (`packages/ossuary-core/src/ui/effects/border-beam.ts` and six more) and the launcher hero with the

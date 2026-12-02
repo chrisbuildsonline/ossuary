@@ -22,11 +22,14 @@ tick in order:
 
 1. The spec is valid: `parseBoneSpec`, the same function bone-forge's `validate_spec` uses.
 2. The core boundary holds: the rules of `bun run hook:boundary` run in the browser over the core's own source,
-   bundled as text, and count the core files that mention the new app's words (zero).
+   bundled as text, and count the core files that mention the new app's own words. Words the skeleton itself uses
+   (name, date, day and the like) are left out; the count is 0 for the four presets, and the line gets a tick only
+   at 0.
 3. The engine counted a first item: `evaluate` on an item started today.
 
 Then the frame swaps to the real bone-forge template app, running the new spec from `localStorage`, with its items
-in IndexedDB. Add an item, reload, open it in its own tab, go offline: it keeps working. "Download bone.json" gives
+in IndexedDB. It starts with three sample items, one with time left, one ending soon and one already a ghost. Add
+an item, reload, open it in its own tab, go offline: it keeps working. "Download bone.json" gives
 the same spec to `bun run bone-forge` to scaffold it as a fourth app folder. With reduced motion the finished frame
 and the three ticked checks appear at once.
 
@@ -234,7 +237,8 @@ the CLI as the only commands the agent may run. Kiro powers were not used; bone-
 | Steering | 3 always-included files in `.kiro/steering/`: product (the no-domain-words rule), tech (pure engine, tests first, local-first) and structure (dependency direction) |
 | Hooks | 3 in `.kiro/hooks/` for the Kiro IDE: the core boundary check, the engine tests and bone spec validation, each on save. In the CLI the same three scripts are the agent's allowed commands |
 | MCP | bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`): `validate_spec`, `preview_countdown`, `scaffold_app`. Kiro used it to scaffold Library Lich |
-| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature |
+| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature and its fixes |
+| Agent hooks | `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks. They only append a line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`, using git and coreutils. In the `summon-fix-1` run they fired 1, 125 and 1 times |
 | Property-based tests | fast-check in 20 test files: the engine, the schema, the store, the spec builder, bone-forge |
 | Run logs | every kiro-cli call of this round, unedited, in `docs/kiro-runs/` (header, prompt, stdout, stderr with each tool call) |
 
@@ -261,8 +265,16 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | Summon page, ritual, offline worker, launcher hero (tasks 7, 8, 12) | Kiro | `492642c` to `d80f6b6` | `summon-build-4.txt` |
 | Summon e2e, remix guide line (tasks 9, 10.1) | Kiro | `395b6f3`, `fde6466` | `summon-build-5.txt` |
 | Fixes after running e2e: Playwright hook signature, finished-animation and worker-scope checks, list role on the checks, phone layout, first-screen layout, core sources loaded on the first raise | Claude | `ae7c0ac`, `db0add0`, `3abac07`, `740fba4`, `41173cc`, `4dbd821` | |
+| Agent hooks that log each run | Kiro | `3c5a4d8` | `agent-hooks.txt` |
+| Juror fixes (tasks 13 to 17): the mention count skips the skeleton's own words and ticks only at 0; your own name clears the preset and names lifespan 1; real labels for added lifespans; three samples in a summoned app, one dead; bigger bones; the frame scrolls into view on desktop | Kiro (spec first, then failing tests, then code) | `f1391ed` to `9731e04` | `summon-fix-1.txt` |
+| One expectation in that e2e (it forgot the added lifespan's word) | Claude | inside `9731e04` | |
 
-Kiro's commits in this feature add 7,130 lines (code and tests); my fixes and tooling this round add under 1,000. The agent may run
+Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
+12,207 of 41,871 lines (29%): 4,619 of the 4,813 lines of `.kiro/` (the rest are task ticks committed with code)
+and 7,537 of 34,758 lines of code and tests (22%). By
+feature: Kiro wrote every spec, the steering, the hooks and the agent; built the summon feature and its juror fixes
+end to end; and scaffolded Library Lich through bone-forge. Claude Code wrote the code of the earlier features from
+Kiro's specs. The agent may run
 only `bun run test`, `bun run test:one`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`, and
 the logs show it ran them after each task. Its three attempts to run anything else (`cat >>`, `echo`, `echo skip`) were refused.
 It runs locally on the developer's machine, and the allowlists are guard rails, not a sandbox.
