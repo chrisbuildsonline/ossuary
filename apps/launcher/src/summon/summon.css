@@ -210,3 +210,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   .summon *, .summon *::before, .summon *::after { transition: none !important; animation: none !important; }
 }
+
+/* An app already raised under the launcher's name: one line, with the way to open it. */
+.saved-note { margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--surface-sunken); font: var(--t-label); color: var(--text); }
+.saved-note .link { display: inline-flex; min-height: 44px; align-items: center; margin-left: var(--s-1); }

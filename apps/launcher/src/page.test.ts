@@ -95,16 +95,17 @@ describe('the name box', () => {
     return event.defaultPrevented;
   };
 
-  it('sends a typed name to the summon page with raise=1, in the same tab', () => {
+  it('sends a typed name to the summon page in the same tab, with the raise intent in session storage', () => {
     expect(submit('Smoke alarm & co')).toBe(true);
-    expect(go).toEqual(['summon.html?name=Smoke%20alarm%20%26%20co&raise=1']);
+    expect(go).toEqual(['summon.html?name=Smoke%20alarm%20%26%20co']);
+    expect(sessionStorage.getItem('ossuary:summon:raise')).toBe('Smoke alarm & co');
   });
 
   it('trims the name and cuts it to 60 characters', () => {
     submit('  Gym pass  ');
-    expect(go).toEqual(['summon.html?name=Gym%20pass&raise=1']);
+    expect(go).toEqual(['summon.html?name=Gym%20pass']);
     submit('a'.repeat(90));
-    expect(go).toEqual([`summon.html?name=${'a'.repeat(60)}&raise=1`]);
+    expect(go).toEqual([`summon.html?name=${'a'.repeat(60)}`]);
   });
 
   it('opens the plain summon page for an empty or blank name, as the old link did', () => {

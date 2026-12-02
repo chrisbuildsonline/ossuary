@@ -14,7 +14,8 @@ import { ensureDocumentTokens } from '../../../../packages/ossuary-core/src/ui/s
 import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
 import { type Motif, type PaletteId, type SummonInput, type Unit, buildSpec } from './build-spec';
 import { palettes, presets } from './presets';
-import { cleanName, readSummonParams } from './params';
+import { type IntentStorage, cleanName, readSummonParams, takeRaise } from './params';
+import { loadSpec } from './saved';
 import { runRitual } from './ritual';
 
 /** The pieces of the page the ritual moves things between. */
@@ -52,6 +53,8 @@ export interface SummonDeps {
   effects?: boolean;
   /** From the launcher's name box (requirement 27): a name to fill as if typed, and whether to start the ritual after load. */
   initial?: { name: string; raise: boolean };
+  /** Whether a spec is already saved under this id on the device. Default: the saved specs in local storage. */
+  isSaved?: (id: string) => boolean;
 }
 
 export interface SummonPage {
@@ -591,7 +594,12 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   if (deps.initial && initialName !== '') {
     nameInput.value = initialName;
     nameInput.dispatchEvent(new Event('input'));
-    if (deps.initial.raise && spec) {
+    const saved = spec ? (deps.isSaved ?? ((id: string) => loadSpec(id) !== undefined))(spec.id) : false;
+    if (deps.initial.raise && spec && saved) {
+      // An app is already kept under this name: never replace it by itself. Offer to open it; "Raise it" still replaces it.
+      const open = h('a', { class: 'link open-saved', href: `summoned.html?app=${encodeURIComponent(spec.id)}` }, 'Open it');
+      formPanel.prepend(h('p', { class: 'saved-note', role: 'status' }, `${initialName} is already raised on this device. `, open));
+    } else if (deps.initial.raise && spec) {
       const win = doc.defaultView;
       const begin = (): void => {
         cancelStart = undefined;
@@ -639,15 +647,29 @@ export function nowOf(date: Date): Now {
  * Reads the launcher's name and raise flag from the address, once: when there is a name, the query is then removed from the
  * address bar, so a reload or a copied address shows the plain form and never raises a second time.
  */
-export function takeSummonParams(win: Pick<Window, 'location' | 'history'>): { name: string; raise: boolean } | undefined {
+export function takeSummonParams(
+  win: Pick<Window, 'location' | 'history'>,
+  intent: IntentStorage | null = sessionIntent(),
+): { name: string; raise: boolean } | undefined {
   const found = readSummonParams(win.location.search);
   if (!found) return undefined;
+  // Only the launcher in this tab can ask for a raise (a one-time session intent); an address alone only prefills.
+  const raise = takeRaise(intent, found.name);
   try {
     win.history.replaceState(null, '', win.location.pathname);
   } catch {
     // An address that cannot be rewritten still gave us the name.
   }
-  return found;
+  return { name: found.name, raise };
+}
+
+/** This tab's session storage, or nothing when it is blocked. */
+function sessionIntent(): IntentStorage | null {
+  try {
+    return globalThis.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** The entry of summon.html: the core tokens, the faces, then the page. The page registers no service worker. */

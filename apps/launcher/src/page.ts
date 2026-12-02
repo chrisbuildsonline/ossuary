@@ -7,7 +7,7 @@ import { glyph } from '../../../packages/ossuary-core/src/ui/glyphs.ts';
 import { applyTheme } from '../../../packages/ossuary-core/src/ui/theme.ts';
 import { type CardData, REMIX_URL, REPO_URL } from './cards';
 import { type HeroHandle, STAKES, mountHero } from './hero';
-import { NAME_MAX, summonUrl } from './summon/params';
+import { NAME_MAX, markRaise, summonUrl } from './summon/params';
 
 const newTab = { target: '_blank', rel: 'noopener noreferrer' };
 
@@ -83,16 +83,24 @@ export function renderLauncher(root: ParentNode, cards: readonly CardData[], opt
     placeholder: 'For example, Passport',
   });
   const pill = h('button', { class: 'pill', type: 'submit' }, 'Raise it', svg(glyph('arrow')));
-  // Without script the form is a plain GET to the summon page, which reads the same two parameters.
+  // Without script the form is a plain GET to the summon page, which then only fills in the name.
   const raiseBox = h(
     'form',
     { class: 'raise-box', action: 'summon.html', method: 'get' },
     h('label', { class: 'raise-label', for: nameInput.id }, 'Name a thing that expires'),
-    h('div', { class: 'raise-row' }, nameInput, h('input', { type: 'hidden', name: 'raise', value: '1' }), pill),
+    h('div', { class: 'raise-row' }, nameInput, pill),
   );
   const go = options.navigate ?? ((url: string): void => void root.ownerDocument?.defaultView?.location.assign(url));
   raiseBox.addEventListener('submit', (e) => {
     e.preventDefault();
+    // The raise itself is asked for through this tab's session storage, which no other site can write.
+    let session: Storage | null = null;
+    try {
+      session = root.ownerDocument?.defaultView?.sessionStorage ?? null;
+    } catch {
+      session = null;
+    }
+    markRaise(session, nameInput.value);
     go(summonUrl(nameInput.value));
   });
   const apps = h('ul', { class: 'apps', 'aria-label': 'Apps' }, cards.map(appCard));

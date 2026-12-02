@@ -598,20 +598,31 @@ describe('summon page: started from the launcher box (requirement 27)', () => {
 });
 
 describe('summon page: reading the address once (requirement 27.4)', () => {
+  const session = (intent?: string) => {
+    const m = new Map<string, string>(intent === undefined ? [] : [['ossuary:summon:raise', intent]]);
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
+  };
   const win = (search: string) => {
     const replaceState = vi.fn();
     return { replaceState, window: { location: { search, pathname: '/ossuary/summon.html' }, history: { replaceState } } as unknown as Pick<Window, 'location' | 'history'> };
   };
 
-  it('reads the name and raise, then removes the query from the address bar', () => {
-    const { window, replaceState } = win('?name=Smoke%20alarm&raise=1');
-    expect(takeSummonParams(window)).toEqual({ name: 'Smoke alarm', raise: true });
+  it('raises only with the intent the launcher left in this tab, then clears both the query and the intent', () => {
+    const { window, replaceState } = win('?name=Smoke%20alarm');
+    const store = session('Smoke alarm');
+    expect(takeSummonParams(window, store)).toEqual({ name: 'Smoke alarm', raise: true });
     expect(replaceState).toHaveBeenCalledWith(null, '', '/ossuary/summon.html');
+    expect(store.m.size).toBe(0);
+  });
+
+  it('never raises from a crafted link: ?raise=1 with no intent only prefills the name', () => {
+    const { window } = win('?name=Smoke%20alarm&raise=1');
+    expect(takeSummonParams(window, session())).toEqual({ name: 'Smoke alarm', raise: false });
   });
 
   it('leaves the address alone when there is no name', () => {
     const { window, replaceState } = win('?raise=1');
-    expect(takeSummonParams(window)).toBeUndefined();
+    expect(takeSummonParams(window, session())).toBeUndefined();
     expect(replaceState).not.toHaveBeenCalled();
   });
 
@@ -620,6 +631,24 @@ describe('summon page: reading the address once (requirement 27.4)', () => {
     replaceState.mockImplementation(() => {
       throw new Error('blocked');
     });
-    expect(takeSummonParams(window)).toEqual({ name: 'Passport', raise: false });
+    expect(takeSummonParams(window, session())).toEqual({ name: 'Passport', raise: false });
+  });
+});
+
+describe('summon page: an app already saved under the name (requirement 27)', () => {
+  const pending = () => vi.fn(async (_spec: BoneSpec) => undefined);
+  const later = (ms = 30) => new Promise((done) => setTimeout(done, ms));
+
+  it('does not raise it again by itself, and offers "Open it" instead', async () => {
+    const raiseFn = pending();
+    const saved = (id: string) => id === 'smoke-alarm-battery';
+    mount({ effects: false, raise: raiseFn, initial: { name: 'Smoke alarm battery', raise: true }, isSaved: saved });
+    await later();
+    expect(raiseFn).not.toHaveBeenCalled();
+    const open = q('a.open-saved') as HTMLAnchorElement;
+    expect(open.textContent).toContain('Open it');
+    expect(open.getAttribute('href')).toBe('summoned.html?app=smoke-alarm-battery');
+    // "Raise it" is still there to replace it on purpose.
+    expect(raise().disabled).toBe(false);
   });
 });
