@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Evaluation, LifespanEvaluation } from '../engine/evaluate';
 import type { Tone } from '../schema/stages';
-import { accessibleName, formatCountdown, longDay, shortDay } from './countdown';
+import { DEFAULT_END_WORD, accessibleName, endClause, endLabel, formatCountdown, longDay, shortDay } from './countdown';
 
 const now = { day: '2026-11-14' };
 
@@ -44,6 +44,55 @@ describe('dates', () => {
     expect(longDay('2026-11-20', now)).toBe('Friday 20 November');
     expect(longDay('2028-02-29', now)).toBe('Tuesday 29 February 2028');
     expect(longDay('2026-11-14', now)).toBe('Saturday 14 November');
+  });
+});
+
+describe('endClause', () => {
+  it('keeps the default words exactly as they were when there is no word, or the word is the default', () => {
+    for (const word of [undefined, 'Expires', 'expires', 'EXPIRES']) {
+      expect(endClause(word, '2 days', 'future'), String(word)).toBe('expires in 2 days');
+      expect(endClause(word, 'today', 'today'), String(word)).toBe('expires today');
+      expect(endClause(word, '3 days ago', 'past'), String(word)).toBe('expired 3 days ago');
+    }
+  });
+
+  it('builds "<word> in N", "<word> today" and "<word> N ago" from another word, in lower case', () => {
+    expect(endClause('Due', '20 days', 'future')).toBe('due in 20 days');
+    expect(endClause('Due', 'today', 'today')).toBe('due today');
+    expect(endClause('Due', '3 days ago', 'past')).toBe('due 3 days ago');
+    expect(endClause('Renews', '1 day', 'future')).toBe('renews in 1 day');
+    expect(endClause('  Ends ', '1 day', 'future')).toBe('ends in 1 day');
+  });
+
+  it('is the default word for a blank one, so the sentence is never empty', () => {
+    expect(endClause('   ', '2 days', 'future')).toBe('expires in 2 days');
+  });
+
+  it('names the default word once, and holds no other word of the apps', () => {
+    expect(DEFAULT_END_WORD).toBe('Expires');
+    expect(endLabel(undefined)).toBe('Expires');
+    expect(endLabel('Due')).toBe('Due');
+    expect(endLabel('due ')).toBe('due');
+  });
+});
+
+describe('accessibleName with an endWord', () => {
+  const due = (l: LifespanEvaluation): LifespanEvaluation => ({ ...l, endWord: 'Due' });
+  const one = (l: LifespanEvaluation): Evaluation => ({ lifespans: [l], primaryIndex: 0 });
+
+  it('reads "Due in 20 days" for a lifespan that has the word, and the old words for one that has not', () => {
+    expect(accessibleName('Book', one(due(lifespan('2026-12-04', 20, {}, 'soon'))), now)).toBe('Book. Soon. Due in 20 days, Friday 4 December.');
+    expect(accessibleName('Book', one(due(lifespan('2026-11-14', 0))), now)).toBe('Book. Soon. Due today, Saturday 14 November.');
+    expect(accessibleName('Book', one(due(lifespan('2026-11-11', -3, {}, 'dead'))), now)).toBe('Book. Gone. Due 3 days ago, Wednesday 11 November.');
+    expect(accessibleName('Book', one(lifespan('2026-12-04', 20, {}, 'soon')), now)).toBe('Book. Soon. Expires in 20 days, Friday 4 December.');
+  });
+
+  it('uses each lifespan\'s own word in a list of several', () => {
+    const loan = due(lifespan('2026-11-16', 2, { lifespanId: 'loan', label: 'Loan' }, 'urgent'));
+    const cover = lifespan('2026-12-01', 17, { lifespanId: 'cover', label: 'Cover' });
+    expect(accessibleName('Gizmo', { lifespans: [loan, cover], primaryIndex: 0 }, now)).toBe(
+      'Gizmo. Soon. Loan: due in 2 days, Monday 16 November. Cover: expires in 17 days, Tuesday 1 December.',
+    );
   });
 });
 

@@ -23,6 +23,8 @@ export interface LifespanEvaluation {
   fraction: number;
   stage: StageRef;
   trace: TraceLine[];
+  /** The spec's word for the end of this lifespan, when it sets one. */
+  endWord?: string;
 }
 
 export interface Evaluation {
@@ -81,6 +83,7 @@ export function evaluate(spec: BoneSpec, item: unknown, now: Now): Result<Evalua
       fraction: fractionOf(start, expiry, nowDay),
       stage: selectStage(lifespan.stages, remaining.days),
       trace: traceLines(spec, steps),
+      ...(lifespan.endWord === undefined ? {} : { endWord: lifespan.endWord }),
     };
   });
   return { ok: true, value: { lifespans, primaryIndex: pickPrimary(lifespans) } };

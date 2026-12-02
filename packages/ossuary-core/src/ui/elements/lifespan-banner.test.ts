@@ -43,6 +43,12 @@ describe('oss-lifespan', () => {
     expect(q(el, 'section')?.getAttribute('aria-label')).toBe('Return window: expired 44 days ago, Thursday 1 October.');
   });
 
+  it('uses the endWord of the lifespan in its label: "Loan: due in 2 days", "due 44 days ago"', () => {
+    expect(q(card({ ...live(), endWord: 'Due', label: 'Loan' }), 'section')?.getAttribute('aria-label')).toBe('Loan: due in 2 days, Monday 16 November.');
+    document.body.replaceChildren();
+    expect(q(card({ ...lapsed(), endWord: 'Due' }), 'section')?.getAttribute('aria-label')).toBe('Return window: due 44 days ago, Thursday 1 October.');
+  });
+
   it('hides the digits and the decay, and shows one pill and the date in a time element', () => {
     const el = card(live());
     expect(q(el, '.count')?.getAttribute('aria-hidden')).toBe('true');

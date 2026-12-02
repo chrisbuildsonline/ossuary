@@ -2,7 +2,7 @@
 import type { Evaluation, LifespanEvaluation, Now } from '../../engine/evaluate';
 import { toDayNumber } from '../../engine/iso-day';
 import type { TraceLine } from '../../engine/trace';
-import { shortDay } from '../countdown';
+import { endLabel, shortDay } from '../countdown';
 import { OssElement, define, h, isDesktop, nextId } from './base';
 import { dialogCss, openModal } from './dialog';
 import './oss-button';
@@ -137,7 +137,7 @@ dialog[open] li:nth-child(2) { animation-delay: 40ms; } dialog[open] li:nth-chil
           h('li', { class: t.changed && t.kind !== 'base' ? 'changed' : null }, h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'text' }, t.text), h('span', { class: 'delta' }, delta(t))),
         ),
       ),
-      h('p', { class: 'total' }, h('span', {}, `Expires ${shortDay(l.expiresAt, this.#now)}`), h('span', {}, `= ${days(total)}`)),
+      h('p', { class: 'total' }, h('span', {}, `${endLabel(l.endWord)} ${shortDay(l.expiresAt, this.#now)}`), h('span', {}, `= ${days(total)}`)),
     ];
   }
 }

@@ -19,6 +19,18 @@ function value(r: ReturnType<typeof evaluate>): Evaluation {
 }
 
 describe('evaluate', () => {
+  it('carries the lifespan endWord onto its evaluation when the spec sets one, and has no such key when it does not', () => {
+    const item = { name: 'Widget', place: 'cold', made: '2026-11-14', opened: 'yes' };
+    const plain = value(evaluate(widget, item, { day: '2026-11-20' }));
+    expect('endWord' in (plain.lifespans[0] ?? {})).toBe(false);
+
+    const withWord = parsed({ ...structuredClone(widgetSpec), lifespans: widgetSpec.lifespans.map((l) => ({ ...l, endWord: 'Due' })) });
+    const e = value(evaluate(withWord, item, { day: '2026-11-20' }));
+    expect(e.lifespans.map((l) => l.endWord)).toEqual(e.lifespans.map(() => 'Due'));
+    // The rest of the evaluation is the same: only the word is added.
+    expect(e.lifespans.map(({ endWord: _w, ...rest }) => rest)).toEqual(plain.lifespans);
+  });
+
   it('returns one evaluation for a one-lifespan spec, with primary index 0', () => {
     const r = evaluate(widget, { name: 'Widget', place: 'cold', made: '2026-11-14', opened: 'yes' }, { day: '2026-11-20' });
     expect(r).toStrictEqual({

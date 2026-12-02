@@ -62,7 +62,9 @@ test('the detail shows the due day, the trace, and saves it to the calendar', as
   await expect(detail(page).locator('.bone-meta')).toContainText('Riverside branch');
   const due = day(20);
   await expect(detail(page).locator('oss-lifespan time')).toHaveAttribute('datetime', due);
-  await expect(detail(page).locator('oss-lifespan section')).toHaveAttribute('aria-label', /^Loan: expires in 20 days/);
+  await expect(detail(page).locator('oss-lifespan section')).toHaveAttribute('aria-label', /^Loan: due in 20 days/);
+  // The trace total says "Due" too, never "Expires".
+  await expect(detail(page).locator('oss-trace .total')).toContainText(/^Due /);
   const trace = detail(page).locator('oss-trace');
   if ((page.viewportSize()?.width ?? 0) < 900) await trace.getByRole('button', { name: /Why this date/ }).click();
   await expect(trace.locator('section.card')).toContainText('Loan period 28 days');

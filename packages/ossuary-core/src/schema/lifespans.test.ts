@@ -56,6 +56,22 @@ describe('lifespansSchema', () => {
     expect(issuesOf([bare])).toEqual([]);
   });
 
+  it('accepts an optional endWord of 1 to 24 characters and keeps it', () => {
+    const r = parseWith(lifespansSchema, [{ ...lifespan('main'), endWord: 'Due' }]);
+    expect(r.ok && r.value[0]?.endWord).toBe('Due');
+    expect(issuesOf([{ ...lifespan('main'), endWord: 'x'.repeat(24) }])).toEqual([]);
+    const without = parseWith(lifespansSchema, [lifespan('main')]);
+    expect(without.ok && 'endWord' in (without.value[0] ?? {})).toBe(false);
+  });
+
+  it('rejects an empty endWord, one over 24 characters and one that is not text, with the path', () => {
+    for (const endWord of ['', 'x'.repeat(25), 3, null]) {
+      const issues = issuesOf([{ ...lifespan('main'), endWord }]);
+      expect(issues.length, String(endWord)).toBeGreaterThan(0);
+      expect(issues.every((i) => i.path === '[0].endWord'), String(endWord)).toBe(true);
+    }
+  });
+
   it('accepts a date field as the base', () => {
     expect(issuesOf([{ ...lifespan('main'), base: { type: 'field', field: 'ends', sourceId: 'ref1' } }])).toEqual([]);
   });

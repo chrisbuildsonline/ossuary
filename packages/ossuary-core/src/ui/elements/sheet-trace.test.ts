@@ -56,6 +56,21 @@ describe('oss-sheet', () => {
     expect(q(el, '.source')?.textContent).toBe('Based on Example reference');
   });
 
+  it('says "Due in 4 days" in the preview when the lifespan has the endWord "Due", and keeps "Expires" for one that has not', () => {
+    const withWord = copyOf(widgetSpec);
+    Object.assign(withWord.lifespans[0] ?? {}, { endWord: 'Due' });
+    const r = parseBoneSpec(withWord);
+    if (!r.ok) throw new Error(JSON.stringify(r.error));
+    const { el } = sheet(r.value);
+    el.show({ place: 'cold' });
+    const fields = qa(el, 'oss-field') as OssField[];
+    type(fields[0] as OssField, 'Blue widget');
+    type(fields[2] as OssField, '2026-11-04');
+    expect(q(el, '.expires')?.textContent).toBe('Due in 4 days · Wed 18 Nov');
+    type(fields[2] as OssField, '2026-09-01');
+    expect(q(el, '.expires')?.textContent).toMatch(/^Due \d+ days ago · /);
+  });
+
   it('shows the other lifespans in the preview', () => {
     const { el } = sheet(gizmo);
     el.show(gizmoEntry().values);
@@ -157,6 +172,17 @@ function trace(e: Entry, mode: 'card' | 'drawer' = 'card'): OssTrace {
 }
 
 describe('oss-trace', () => {
+  it('writes the lifespan\'s endWord in the total, and "Expires" when there is none', () => {
+    const e = widgets()[0] as Entry;
+    const due = { ...e, evaluation: { ...e.evaluation, lifespans: e.evaluation.lifespans.map((l) => ({ ...l, endWord: 'Due' })) } };
+    expect(q(trace(due), '.total')?.textContent).toBe('Due Wed 18 Nov= 14 days');
+    document.body.replaceChildren();
+    expect(q(trace(e), '.total')?.textContent).toBe('Expires Wed 18 Nov= 14 days');
+    document.body.replaceChildren();
+    // The drawer on a phone is the same text.
+    expect(q(trace(due, 'drawer'), '.total')?.textContent).toBe('Due Wed 18 Nov= 14 days');
+  });
+
   it('lists one line per step that counts, with signed deltas and a total', () => {
     const el = trace(widgets()[0] as Entry);
     expect(qa(el, 'ol')).toHaveLength(1);

@@ -73,13 +73,38 @@ export function longDay(day: IsoDay, now?: Now): string {
   return p ? `${p.weekday} ${p.date} ${p.month}${p.year}` : day;
 }
 
-/** "expires in 2 days, Friday 20 November" (lower case; callers capitalise). */
-export function expirySentence(l: Lifespan, now: Now): string {
+/** The word a countdown uses for the end of a lifespan when its spec sets none. */
+export const DEFAULT_END_WORD = 'Expires';
+
+/** The spec's word for the end (trimmed), or the default one: for the start of a line ("Due Wed 18 Nov"). */
+export function endLabel(word: string | undefined): string {
+  const w = word?.trim();
+  return w ? w : DEFAULT_END_WORD;
+}
+
+/**
+ * The end clause in lower case: "expires in 2 days", "expires today", "expired 3 days ago" with the default word, and
+ * "due in 2 days", "due today", "due 3 days ago" with another. A past tense of any word cannot be built, so another word
+ * stays as it is and takes "ago" from the spoken countdown.
+ */
+export function endClause(word: string | undefined, spoken: string, when: 'future' | 'today' | 'past'): string {
+  const w = endLabel(word).toLowerCase();
+  if (w === DEFAULT_END_WORD.toLowerCase()) {
+    if (when === 'past') return `expired ${spoken}`;
+    return when === 'today' ? 'expires today' : `expires in ${spoken}`;
+  }
+  if (when === 'past') return `${w} ${spoken}`;
+  return when === 'today' ? `${w} today` : `${w} in ${spoken}`;
+}
+
+type Ending = Lifespan & { endWord?: string };
+
+/** "expires in 2 days, Friday 20 November" (lower case; callers capitalise), with the lifespan's own end word. */
+export function expirySentence(l: Ending, now: Now): string {
   const c = formatCountdown(l, now);
   const date = longDay(l.expiresAt, now);
-  if (l.remaining.days < 0 || l.stage.tone === 'dead') return `expired ${c.spoken}, ${date}`;
-  if (c.spoken === 'today') return `expires today, ${date}`;
-  return `expires in ${c.spoken}, ${date}`;
+  const when = l.remaining.days < 0 || l.stage.tone === 'dead' ? 'past' : c.spoken === 'today' ? 'today' : 'future';
+  return `${endClause(l.endWord, c.spoken, when)}, ${date}`;
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

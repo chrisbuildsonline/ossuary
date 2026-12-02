@@ -40,6 +40,7 @@
       "id": "loan",
       "label": "Loan",
       "startField": "borrowed",
+      "endWord": "Due",
       "base": {
         "label": "Loan period",
         "type": "duration",

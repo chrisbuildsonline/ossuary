@@ -26,6 +26,13 @@ describe('boneSpecJsonSchema', () => {
     expect(text).toContain('"amountField"');
   });
 
+  it('lets a lifespan carry an optional endWord of 1 to 24 characters', () => {
+    const lifespan = (boneSpecJsonSchema as { properties: { lifespans: { items: { properties: Record<string, unknown>; required: string[] } } } })
+      .properties.lifespans.items;
+    expect(lifespan.properties.endWord).toEqual({ type: 'string', minLength: 1, maxLength: 24 });
+    expect(lifespan.required).not.toContain('endWord');
+  });
+
   it('describes the structure and says the cross-field checks are not in it', () => {
     const schema = boneSpecJsonSchema as {
       title: string;

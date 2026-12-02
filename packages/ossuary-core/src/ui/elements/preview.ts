@@ -1,13 +1,13 @@
 // Countdown lines shared by the sheet preview and the import preview.
 import type { LifespanEvaluation, Now } from '../../engine/evaluate';
-import { formatCountdown, shortDay } from '../countdown';
+import { endClause, formatCountdown, shortDay } from '../countdown';
 import { toneGlyph } from '../glyphs';
 import { h, svg } from './base';
 
-/** "Expires in 4 days · Fri 20 Nov" (with "Label: expires ..." when there are several lifespans). */
+/** "Expires in 4 days · Fri 20 Nov" (with "Label: expires ..." when there are several lifespans), in the lifespan's own end word. */
 export function expiresLine(l: LifespanEvaluation, now: Now, several: boolean): string {
   const c = formatCountdown(l, now);
-  const verb = l.remaining.days < 0 ? `expired ${c.spoken}` : c.spoken === 'today' ? 'expires today' : `expires in ${c.spoken}`;
+  const verb = endClause(l.endWord, c.spoken, l.remaining.days < 0 ? 'past' : c.spoken === 'today' ? 'today' : 'future');
   const text = several ? `${l.label}: ${verb}` : verb.charAt(0).toUpperCase() + verb.slice(1);
   return `${text} · ${shortDay(l.expiresAt, now)}`;
 }

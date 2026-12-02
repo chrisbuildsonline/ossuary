@@ -20,6 +20,8 @@ export const lifespanSchema = z
     base: baseSchema,
     rules: rulesSchema.optional(),
     stages: stagesSchema,
+    /** The word for the end of this lifespan in countdown text and the trace ("Expires" when absent). */
+    endWord: z.string().min(1).max(24).optional(),
   })
   .strict()
   .superRefine((l, ctx) => checkUnique(l.rules ?? [], (r) => r.id, 'rule id', ctx, (i) => ['rules', i, 'id']));
