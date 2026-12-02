@@ -134,6 +134,51 @@ describe('template app: first-visit samples', () => {
     document.body.replaceChildren();
     app = await mountApp(document.body, deps(indexedDB, { samples, storage }));
     await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    // Opened again (a later visit, or the same app in its own tab): the samples are still there, so the note is too.
+    expect(note()?.getAttribute('action')).toBe('Clear samples');
+    expect(note()?.nextElementSibling).toBe(list());
+  });
+
+  it('shows the note on a later visit until the samples are cleared, and then never again', async () => {
+    const indexedDB = new IDBFactory();
+    const storage = memory();
+    app = await mountApp(document.body, deps(indexedDB, { samples: twoSamples, storage }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    app.close();
+    document.body.replaceChildren();
+
+    app = await mountApp(document.body, deps(indexedDB, { samples: twoSamples, storage }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    note()?.dispatchEvent(new CustomEvent('oss-action'));
+    await waitFor(() => shadow(list(), 'oss-empty'));
+    expect(note()).toBeNull();
+    app.close();
+    document.body.replaceChildren();
+
+    app = await mountApp(document.body, deps(indexedDB, { samples: twoSamples, storage }));
+    await waitFor(() => shadow(list(), 'oss-empty'));
+    expect(note()).toBeNull();
+  });
+
+  it('drops the note on a later visit once the last sample was removed, and never shows it for the visitor\'s own items', async () => {
+    const indexedDB = new IDBFactory();
+    const storage = memory();
+    app = await mountApp(document.body, deps(indexedDB, { samples: () => [sample], storage }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 1 || null);
+    app.close();
+    document.body.replaceChildren();
+
+    // The only sample is deleted from the store behind the app's back; a new item takes its place.
+    const opened = await openStore(boneSpec, { newId: () => 'mine', nowIso: () => '2026-11-18T08:00:00.000Z', indexedDB });
+    if (!opened.ok) throw new Error('store did not open');
+    const all = await opened.value.list();
+    if (!all.ok) throw new Error('list failed');
+    for (const item of all.value) await opened.value.remove(item.id);
+    await opened.value.create({ name: 'Mine', started: '2026-11-10' });
+    opened.value.close();
+
+    app = await mountApp(document.body, deps(indexedDB, { samples: () => [sample], storage }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 1 || null);
     expect(note()).toBeNull();
   });
 
@@ -486,5 +531,45 @@ describe('template app: stage alerts', () => {
     await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
     expect(storage.getItem('ossuary:passport-test:alerts')).not.toBeNull();
     expect(storage.getItem('ossuary:bone-template:alerts')).toBeNull();
+  });
+});
+
+
+describe('template app: the words for the end', () => {
+  const first = boneSpec.lifespans[0] as (typeof boneSpec.lifespans)[number];
+  const due = { ...boneSpec, lifespans: [{ ...first, endWord: 'Due' }] };
+
+  it('reads "due" in the headline and the line when the spec sets an end word, with no repeated label', async () => {
+    app = await mountApp(document.body, deps(await seeded(sample, { name: 'Late one', started: '2026-10-22' }), { spec: due }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    expect(document.querySelector('h1')?.textContent).toBe('1 due this week');
+    expect(document.querySelector('.bone-hero p')?.textContent).toBe('Late one: due in 3 days.');
+  });
+
+  it('says "today" and "tomorrow" in the same words', async () => {
+    // The window is 30 days: started 2026-10-19 ends today (18 Nov), started 2026-10-22 ends 21 Nov.
+    app = await mountApp(document.body, deps(await seeded({ name: 'Dracula', started: '2026-10-19' }, { name: 'Frankenstein', started: '2026-10-22' }), { spec: due }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    expect(document.querySelector('h1')?.textContent).toBe('2 due this week');
+    expect(document.querySelector('.bone-hero p')?.textContent).toBe('Dracula: due today, Frankenstein: due in 3 days.');
+  });
+
+  it('says "Nothing due this week" for a quiet week', async () => {
+    app = await mountApp(document.body, deps(await seeded({ name: 'Early', started: '2026-11-17' }), { spec: due }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 1 || null);
+    expect(document.querySelector('h1')?.textContent).toBe('Nothing due this week');
+  });
+
+  it('keeps the old words without an end word', async () => {
+    app = await mountApp(document.body, deps(await seeded({ name: 'Late one', started: '2026-10-22' })));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 1 || null);
+    expect(document.querySelector('h1')?.textContent).toBe('1 ends this week');
+    expect(document.querySelector('.bone-hero p')?.textContent).toBe('Late one: Window ends in 3 days.');
+  });
+
+  it('leaves out a label that repeats the item name', async () => {
+    app = await mountApp(document.body, deps(await seeded({ name: 'Spare window', started: '2026-10-22' })));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 1 || null);
+    expect(document.querySelector('.bone-hero p')?.textContent).toBe('Spare window: ends in 3 days.');
   });
 });

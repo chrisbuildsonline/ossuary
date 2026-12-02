@@ -34,7 +34,7 @@ for (const size of [
 
     await addBook(page, { title: 'Wuthering Heights', library: 'Central Library' });
     await expect(item(page, 'Wuthering Heights')).toContainText('Central Library');
-    await expect(page.locator('.bone-home .bone-hero h1')).toHaveText('Nothing ends this week');
+    await expect(page.locator('.bone-home .bone-hero h1')).toHaveText('Nothing due this week');
   });
 }
 
@@ -50,8 +50,8 @@ test('each book lands in the stage its days left say: on loan, due soon, due tod
   // Overdue is the dead stage, open from the start so its ghost card shows.
   await expect(page.getByRole('button', { name: /Overdue/ })).toHaveAttribute('aria-expanded', 'true');
   expect(await groupTone(page, 'The Turn of the Screw')).toBe('dead');
-  await expect(page.locator('.bone-home .bone-hero h1')).toHaveText('2 end this week');
-  await expect(page.locator('.bone-home .bone-hero p')).toHaveText('Dracula: Loan ends today, Frankenstein: Loan ends in 2 days.');
+  await expect(page.locator('.bone-home .bone-hero h1')).toHaveText('2 due this week');
+  await expect(page.locator('.bone-home .bone-hero p')).toHaveText('Dracula: due today, Frankenstein: due in 2 days.');
 });
 
 test('the detail shows the due day, the trace, and saves it to the calendar', async ({ page }) => {
@@ -98,5 +98,26 @@ test.describe('phone', () => {
     await bar.getByRole('button', { name: 'Backup' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Backup' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Download backup' })).toBeVisible();
+  });
+
+  test('a long Add label is cut with an ellipsis, keeps its name and never covers a tab', async ({ page }) => {
+    await page.goto('/');
+    await addBook(page, { title: 'Jane Eyre' });
+    const pill = page.locator('oss-shell > oss-button[slot="primary"]:visible');
+    await pill.evaluate((b) => {
+      b.textContent = 'Add Smoke alarm battery';
+    });
+    await expect(page.getByRole('button', { name: 'Add Smoke alarm battery' })).toBeVisible();
+    const box = await pill.boundingBox();
+    expect(box?.width).toBeLessThanOrEqual(160);
+    const bar = page.getByRole('navigation', { name: 'Tabs' });
+    for (const name of ['Items', 'Import', 'Backup']) {
+      const tab = await bar.getByRole('button', { name }).boundingBox();
+      if (!box || !tab) throw new Error('no box');
+      expect(box.x + box.width <= tab.x || tab.x + tab.width <= box.x, `the pill covers the ${name} tab`).toBe(true);
+    }
+    // Import is reachable by a tap at its centre.
+    await bar.getByRole('button', { name: 'Import' }).click();
+    await expect(page.locator('oss-import dialog')).toBeVisible();
   });
 });

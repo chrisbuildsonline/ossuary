@@ -37,15 +37,15 @@ for (const width of WIDTHS) {
       expect(await groupTone(page, 'Frankenstein')).toBe('soon');
       expect(await groupTone(page, 'Dracula')).toBe('urgent');
       await expect(page.getByRole('button', { name: /Overdue/ })).toBeVisible();
-      await expect(page.locator('.bone-home .bone-hero h1')).toHaveText('3 end this week');
+      await expect(page.locator('.bone-home .bone-hero h1')).toHaveText('3 due this week');
       await settle(page);
       await checkAxe(page);
       await page.screenshot({ path: `${shots}lich-crypt-${width}.png`, fullPage: true });
 
-      // A second visit keeps the samples and says nothing.
+      // A second visit keeps the samples and the note that names them, while they are there.
       await page.reload();
       await expect(items(page)).toHaveCount(samples.length);
-      await expect(note(page)).toHaveCount(0);
+      await expect(note(page)).toContainText('These are sample items');
       guard.check();
     });
 
@@ -69,6 +69,10 @@ test('Clear samples takes them away and leaves the empty crypt', async ({ page }
   await expect(items(page)).toHaveCount(0);
   await expect(note(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'No books haunting you yet.' })).toBeVisible();
+  // Gone for good: a reload brings back neither the samples nor the note.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'No books haunting you yet.' })).toBeVisible();
+  await expect(note(page)).toHaveCount(0);
   await settle(page);
   await checkAxe(page);
 });

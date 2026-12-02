@@ -17,10 +17,13 @@ import {
   applyTheme,
   createAlerts,
   downloadText,
+  endLine,
   ensureDocumentTokens,
+  forgetSampleIds,
   glyph,
   loadDisplayFont,
   orderLifespans,
+  readSampleIds,
   saveCalendar,
   seedFirstVisit,
   shortLine,
@@ -94,7 +97,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const inDays = (d: number) => (d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`);
 const listed = (words: string[]) => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
 /** Prefill for a new item: today on every lifespan start day, and each duration base amount in its number field. */
@@ -218,11 +220,16 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
       .flatMap((e) => e.evaluation.lifespans.map((l) => ({ name: titleOf(boneSpec, e.values), l })))
       .filter(({ l }) => l.stage.tone !== 'dead' && l.remaining.days <= 7)
       .sort((a, b) => a.l.remaining.days - b.l.remaining.days);
-    headline.textContent = soon.length ? `${soon.length} ${soon.length === 1 ? 'ends' : 'end'} this week` : 'Nothing ends this week';
+    // A spec whose lifespans all name their end the same way ("Due") has it in the headline: "2 due this week".
+    const words = new Set(boneSpec.lifespans.map((l) => l.endWord?.trim().toLowerCase() ?? ''));
+    const shared = words.size === 1 ? [...words][0] : '';
+    headline.textContent = soon.length
+      ? `${soon.length} ${shared || (soon.length === 1 ? 'ends' : 'end')} this week`
+      : `Nothing ${shared || 'ends'} this week`;
     support.textContent = soon.length
       ? `${soon
           .slice(0, 2)
-          .map(({ name, l }) => `${name}: ${l.label} ends ${inDays(l.remaining.days)}`)
+          .map(({ name, l }) => endLine({ label: l.label, lifespanCount: boneSpec.lifespans.length, endWord: l.endWord, title: name, appName: boneSpec.name }, l.remaining.days))
           .join(', ')}.`
       : `Every ${listed(lifespanLabels)} runs past this week.`;
   }
@@ -314,17 +321,23 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
       const evaluation = evaluateItem(boneSpec, item.values, today);
       return evaluation ? [{ id: item.id, values: item.values, evaluation }] : [];
     });
-    if (!entries.some((e) => samples.includes(e.id))) sampleNote.remove();
+    if (!entries.some((e) => samples.includes(e.id))) {
+      sampleNote.remove();
+      // None is left, so the next visit has nothing to remember.
+      if (samples.length > 0) forgetSampleIds(boneSpec.id, deps.storage);
+      samples = [];
+    }
     render();
     loaded = true;
     void alerts.start();
   }
 
-  /** Ids of the samples added on this visit; the note goes once none of them is left. */
+  /** Ids of the samples this device was given (added on this visit or remembered); the note goes once none is left. */
   let samples: string[] = [];
   sampleNote.addEventListener('oss-action', async () => {
     for (const id of samples) await store?.remove(id);
     samples = [];
+    forgetSampleIds(boneSpec.id, deps.storage);
     await reload();
   });
 
@@ -335,8 +348,9 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     importer.store = store;
     selected = /^#item-(.+)$/.exec(location.hash)?.[1];
     const added = deps.samples ? await seedFirstVisit({ specId: boneSpec.id, store, samples: deps.samples(now().day), storage: deps.storage }) : [];
-    samples = added;
-    if (added.length > 0) list.before(sampleNote);
+    // Just added, or added on an earlier visit (the same app in its own tab) and still in the list.
+    samples = added.length > 0 ? added : readSampleIds(boneSpec.id, deps.storage);
+    if (samples.length > 0) list.before(sampleNote);
     await reload();
   }
 
