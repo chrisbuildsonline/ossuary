@@ -228,6 +228,36 @@ for (const size of sizes) {
       }
     });
 
+    test('different typed names look different, and a pick of the visitor wins (requirement 31)', async ({ page, baseURL }) => {
+      await openSummon(page, baseURL);
+      const json = page.getByRole('region', { name: 'Bone spec JSON' });
+      const looks = new Set<string>();
+      for (const name of ['Fire extinguisher', 'Smoke alarm battery', 'Driving licence', 'Contact lenses', 'Fishing permit']) {
+        await page.getByLabel('What expires?').fill(name);
+        const motif = await page.locator('input[name="motif"]:checked').inputValue();
+        const palette = await page.locator('input[name="palette"]:checked').inputValue();
+        looks.add(`${motif}/${palette}`);
+        // The JSON shows the derived motif.
+        await expect(json).toContainText(`"motif": "${motif}"`);
+      }
+      expect(looks.size).toBeGreaterThan(1);
+      // The same name always gives the same look.
+      await page.getByLabel('What expires?').fill('Fire extinguisher');
+      const first = `${await page.locator('input[name="motif"]:checked').inputValue()}/${await page.locator('input[name="palette"]:checked').inputValue()}`;
+      await page.getByLabel('What expires?').fill('Smoke alarm battery');
+      await page.getByLabel('What expires?').fill('Fire extinguisher');
+      expect(`${await page.locator('input[name="motif"]:checked').inputValue()}/${await page.locator('input[name="palette"]:checked').inputValue()}`).toBe(first);
+      // A motif the visitor picks stays, whatever is typed next.
+      const pick = first.startsWith('ghost') ? 'hourglass' : 'ghost';
+      const choice = page.getByLabel(pick === 'ghost' ? 'Ghost' : 'Hourglass', { exact: true });
+      // On a phone the sticky "Raise it" bar sits over the bottom of the screen: bring the choice to the middle first.
+      await choice.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await choice.check({ force: true });
+      await page.getByLabel('What expires?').fill('Driving licence');
+      await expect(page.locator('input[name="motif"]:checked')).toHaveValue(pick);
+      await expect(json).toContainText(`"motif": "${pick}"`);
+    });
+
     test('the flying bones are clipped to the frame, so none is drawn over "Download bone.json" or the checks', async ({ page, baseURL }) => {
       test.skip(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), 'reduced motion draws no bones');
       await openSummon(page, baseURL);

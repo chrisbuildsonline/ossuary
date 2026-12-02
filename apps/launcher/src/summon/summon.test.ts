@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type BoneSpec, parseBoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
 import { stubReducedMotion } from '../../../../packages/ossuary-core/src/ui/effects/stubs.ts';
+import { DEFAULT_LOOK, deriveLook } from './look';
 import { palettes, presets } from './presets';
 import { type SummonPage, renderSummon, takeSummonParams } from './summon';
 
@@ -650,5 +651,97 @@ describe('summon page: an app already saved under the name (requirement 27)', ()
     expect(open.getAttribute('href')).toBe('summoned.html?app=smoke-alarm-battery');
     // "Raise it" is still there to replace it on purpose.
     expect(raise().disabled).toBe(false);
+  });
+});
+
+describe('summon page: a typed name gets its own look (requirement 31)', () => {
+  const MOTIF_IDS = ['candle', 'ghost', 'hourglass'];
+  const NAMES = ['Fire extinguisher', 'Smoke alarm battery', 'Driving licence', 'Contact lenses', 'Fishing permit', 'Tax return'];
+
+  it('sets the motif and palette radios to the derived look, and shows it in the JSON', () => {
+    mount();
+    type(nameInput(), 'Fire extinguisher');
+    const look = deriveLook('Fire extinguisher');
+    expect(checked('motif')).toBe(look.motif);
+    expect(checked('palette')).toBe(look.palette);
+    expect(jsonSpec().theme?.motif).toBe(look.motif);
+    const palette = palettes.find((p) => p.id === look.palette);
+    expect(jsonSpec().theme?.accent).toBe(palette?.theme.accent);
+    expect(q('.skeleton oss-decay').getAttribute('motif')).toBe(look.motif);
+  });
+
+  it('gives different names different looks', () => {
+    mount();
+    const seen = new Set<string>();
+    for (const name of NAMES) {
+      type(nameInput(), name);
+      seen.add(`${checked('motif')}/${checked('palette')}`);
+    }
+    expect(seen.size).toBeGreaterThan(2);
+  });
+
+  it('gives the default look for a blank name', () => {
+    mount();
+    type(nameInput(), 'Fire extinguisher');
+    type(nameInput(), '  ');
+    expect(checked('motif')).toBe(DEFAULT_LOOK.motif);
+    expect(checked('palette')).toBe(DEFAULT_LOOK.palette);
+  });
+
+  it('keeps a motif the visitor picked while the palette still follows the name', () => {
+    mount();
+    const derived = deriveLook('Fire extinguisher');
+    const pick = MOTIF_IDS.find((m) => m !== derived.motif) ?? 'ghost';
+    choose('motif', pick);
+    type(nameInput(), 'Fire extinguisher');
+    expect(checked('motif')).toBe(pick);
+    expect(checked('palette')).toBe(derived.palette);
+    expect(jsonSpec().theme?.motif).toBe(pick);
+    type(nameInput(), 'Driving licence');
+    expect(checked('motif')).toBe(pick);
+    expect(checked('palette')).toBe(deriveLook('Driving licence').palette);
+  });
+
+  it('keeps a palette the visitor picked while the motif still follows the name', () => {
+    mount();
+    const derived = deriveLook('Fire extinguisher');
+    const pick = palettes.map((p) => p.id).find((id) => id !== derived.palette) ?? 'slate';
+    choose('palette', pick);
+    type(nameInput(), 'Fire extinguisher');
+    expect(checked('palette')).toBe(pick);
+    expect(checked('motif')).toBe(derived.motif);
+    type(nameInput(), 'Driving licence');
+    expect(checked('palette')).toBe(pick);
+    expect(checked('motif')).toBe(deriveLook('Driving licence').motif);
+  });
+
+  it('gives a preset chip the default look for the axes not picked, and never derives from the preset name', () => {
+    mount();
+    type(nameInput(), 'Fire extinguisher');
+    click(q('[data-preset="Gym pass"]'));
+    expect(checked('motif')).toBe(DEFAULT_LOOK.motif);
+    expect(checked('palette')).toBe(DEFAULT_LOOK.palette);
+    choose('motif', 'ghost');
+    type(nameInput(), 'Fire extinguisher');
+    click(q('[data-preset="Gym pass"]'));
+    expect(checked('motif')).toBe('ghost');
+    expect(checked('palette')).toBe(DEFAULT_LOOK.palette);
+  });
+
+  it('derives the look for a name that arrives from the launcher, as typing does', () => {
+    mount({ effects: false, initial: { name: 'Fire extinguisher', raise: false } });
+    const look = deriveLook('Fire extinguisher');
+    expect(checked('motif')).toBe(look.motif);
+    expect(checked('palette')).toBe(look.palette);
+    expect(jsonSpec().theme?.motif).toBe(look.motif);
+  });
+
+  it('updates the radios in place and keeps the name field focused', () => {
+    mount();
+    const radioBefore = all<HTMLInputElement>('input[name="motif"]')[0];
+    nameInput().focus();
+    type(nameInput(), 'Smoke alarm battery');
+    expect(all<HTMLInputElement>('input[name="motif"]')[0]).toBe(radioBefore);
+    expect(document.activeElement).toBe(nameInput());
   });
 });

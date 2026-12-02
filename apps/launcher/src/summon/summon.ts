@@ -14,6 +14,7 @@ import { ensureDocumentTokens } from '../../../../packages/ossuary-core/src/ui/s
 import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
 import { type Motif, type PaletteId, type SummonInput, type Unit, buildSpec } from './build-spec';
 import { palettes, presets } from './presets';
+import { DEFAULT_LOOK, type Look, deriveLook } from './look';
 import { type IntentStorage, cleanName, readSummonParams, takeRaise } from './params';
 import { loadSpec } from './saved';
 import { runRitual } from './ritual';
@@ -174,6 +175,9 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   let followName = first ? first.lifespans[0]?.label === first.name : true;
   /** Whether the visitor has changed lifespan 1's length or unit since the last preset. A typed name resets it until then. */
   let lengthTouched = false;
+  /** Whether the visitor has picked a motif or a palette themselves. A pick wins for the rest of the visit, per axis. */
+  let motifPicked = false;
+  let palettePicked = false;
   let busy = false;
   let json = '';
   const fx: Effect[] = [];
@@ -495,8 +499,24 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   }
 
   // ---- events --------------------------------------------------------------------------------------------------------
+  /** Gives each axis the visitor has not picked the look's value, and ticks the matching radio in place (no rebuild, no lost focus). */
+  function applyLook(look: Look): void {
+    if (!motifPicked) {
+      state.motif = look.motif;
+      const radio = motifs.querySelector<HTMLInputElement>(`input[value="${look.motif}"]`);
+      if (radio) radio.checked = true;
+    }
+    if (!palettePicked) {
+      state.palette = look.palette;
+      const radio = swatches.querySelector<HTMLInputElement>(`input[value="${look.palette}"]`);
+      if (radio) radio.checked = true;
+    }
+  }
+
   nameInput.addEventListener('input', () => {
     state.name = nameInput.value;
+    // Typing your own name gives it its own look, from the name, unless the visitor has picked that part themselves.
+    applyLook(deriveLook(state.name));
     // Typing your own name leaves the preset behind, even when the words happen to match it.
     pressed = undefined;
     // The first label follows the name while it is untouched, and holds its last words when the name is emptied.
@@ -528,6 +548,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     pressed = preset.name;
     lengthTouched = false;
     followName = preset.lifespans[0]?.label === preset.name;
+    applyLook(DEFAULT_LOOK);
     nameInput.value = state.name;
     renderRows();
     refresh();
@@ -545,8 +566,14 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   for (const group of [motifs, swatches]) {
     group.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement;
-      if (input.name === 'motif') state.motif = input.value as Motif;
-      if (input.name === 'palette') state.palette = input.value as PaletteId;
+      if (input.name === 'motif') {
+        state.motif = input.value as Motif;
+        motifPicked = true;
+      }
+      if (input.name === 'palette') {
+        state.palette = input.value as PaletteId;
+        palettePicked = true;
+      }
       refresh();
     });
   }
