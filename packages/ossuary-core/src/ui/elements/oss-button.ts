@@ -81,7 +81,9 @@ export class OssButton extends OssElement {
       return;
     }
     if (!el) {
-      el = h('span', { class: 'short', 'aria-hidden': 'true' });
+      // Read, not hidden: while it shows, the slot leaves the accessibility tree instead, so the visible word is read
+      // once and is the start of the name (axe label-content-name-mismatch).
+      el = h('span', { class: 'short' });
       label.append(el);
     }
     if (el.textContent !== text) el.textContent = text;
@@ -115,11 +117,14 @@ export class OssButton extends OssElement {
     if (!button) return;
     const explicit = this.hasAttribute('label');
     this.#syncShort();
+    const slot = this.root.querySelector('slot');
     button.removeAttribute('data-short');
+    slot?.removeAttribute('aria-hidden');
     if (!explicit) button.removeAttribute('aria-label');
     if (!this.root.querySelector('.short')) return;
     if (!this.overflows()) return;
     button.setAttribute('data-short', '');
+    slot?.setAttribute('aria-hidden', 'true');
     if (!explicit) button.setAttribute('aria-label', this.#fullText());
   }
 

@@ -77,6 +77,20 @@ describe('the short label (requirement 33)', () => {
     expect(b.textContent).toBe('Add Fire extinguisher');
   });
 
+  it('reads its visible words once, inside the name (axe label-in-name): the hidden slot leaves the tree, the short word stays', () => {
+    overflow(true);
+    const b = make('Returned or replaced');
+    const slot = b.shadowRoot?.querySelector('slot') as HTMLSlotElement;
+    expect(slot.getAttribute('aria-hidden')).toBe('true');
+    expect(short(b)?.hasAttribute('aria-hidden')).toBe(false);
+    expect(button(b).getAttribute('aria-label')).toBe('Returned or replaced');
+    expect(button(b).getAttribute('aria-label')?.startsWith(short(b)?.textContent ?? '?')).toBe(true);
+    // Back at full width, the slot is read again.
+    vi.spyOn(OssButton.prototype, 'overflows').mockReturnValue(false);
+    b.refit();
+    expect(slot.hasAttribute('aria-hidden')).toBe(false);
+  });
+
   it('shows the full label and drops the aria-label again when it fits after a resize', () => {
     const spy = overflow(true);
     const b = make('Add Fire extinguisher');
