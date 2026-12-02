@@ -113,7 +113,7 @@ async function capture(browser: Browser, base: string): Promise<void> {
     const app = page.frameLocator('.frame iframe');
     await app.getByRole('button', { name: 'Add Sourdough starter' }).filter({ visible: true }).first().click();
     const sheet = app.locator('oss-sheet dialog');
-    await sheet.getByLabel('Sourdough starter', { exact: true }).fill('Rye starter');
+    await sheet.getByLabel('Name', { exact: true }).fill('Rye starter');
     await sheet.getByRole('button', { name: 'Save item' }).click();
     // The "Added" toast leaves before the picture, so it never covers the list.
     await app.locator('oss-toast .toast').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => undefined);
