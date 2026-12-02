@@ -699,3 +699,70 @@ A fifth juror read the rows with `innerText` and got "( files checked)" and ": d
 38.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e` that assert the old behaviour, and the run summary SHALL list each one changed or added. Playwright is not run by the builder.
 
 38.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 38 to 44. A failure only in the files of the parallel share-link work (its new module and its small change in `summon.ts`) is noted and does not block. None of those files is edited by this spec, and this spec makes no change to `summon.ts`.
+
+
+## Requirement 40: The finale grows the real app
+
+**User story:** As a judge, I want the full-screen finale to show the app I raised, with its candle burning or its ghost card, not a grey wireframe, and I do not want a blank frame between the finale and the app.
+
+A sixth juror saw the grown frame draw the skeleton (dashed grey slots) and then a blank frame for about 0.4 s before the app appeared, because the app was saved and loaded only after the frame had settled. This amends 39.4 and 39.6: the app is loaded before the grow, not after the settle.
+
+### Acceptance criteria
+
+40.1 WHEN "Raise it" runs with a valid spec, THE SYSTEM SHALL compute the three checks before it writes anything. IF all three pass, THEN it SHALL, in the frame step (beside the 400 ms wait of `RITUAL_TIMINGS.frame`), save the spec and load `summoned.html?app=<id>` into the frame's iframe, so the load starts before the grow. The checks are still drawn one by one (39.6) and each row still ticks only after its check has passed, because the result is already known when the row ticks.
+
+40.2 THE SYSTEM SHALL keep the loading iframe out of sight and out of reach until the app is ready: fully transparent, without pointer events and `inert`, with the skeleton still drawn under it. The iframe SHALL be the one element that stays in the frame from then on, never reloaded and never replaced.
+
+40.3 THE SYSTEM SHALL treat the app as ready when its document has at least one item and every item has drawn its motif (a candle, a ghost or an hourglass with its SVG in the shadow root of `oss-decay`). THE SYSTEM SHALL wait for that, polling at most every 50 ms after the iframe's `load`, and SHALL stop waiting 4000 ms after `load` and go on, so a frame that never draws cannot hold the ritual. A page that cannot be read (another origin) counts as ready.
+
+40.4 WHEN the app is ready, THE SYSTEM SHALL show it (the iframe becomes opaque, the frame gets `data-app="ready"`) and only then start the grow. THE SYSTEM SHALL therefore never grow the skeleton: the grown frame shows the real app, with its samples (the burning candle, the ghost, the hourglass, and the ghost card), at every frame of the grow, the hold and the settle.
+
+40.5 THE SYSTEM SHALL leave no moment after the settle in which the frame shows neither the skeleton nor the app: the iframe is already loaded and drawn when the grow starts, and the skeleton is removed only at `running`, after the settle (7.1, 9.4).
+
+40.6 WHILE the finale runs, the iframe SHALL stay `inert` and take no pointer events, so a click on the grown frame reaches the frame and ends the hold (39.7), and no focus enters the app (39.10). WHEN the app starts (`data-state="running"`), THE SYSTEM SHALL make the iframe interactive.
+
+40.7 IF a check fails, THEN THE SYSTEM SHALL save nothing, load nothing and keep the finale as 39.7 states (the skeleton frame settles at once). IF the frame cannot be loaded, THEN THE SYSTEM SHALL show the three rows as they settled, add the error note of 7.1 and not start the finale.
+
+40.8 THE SYSTEM SHALL keep the steps in this order for a run that passes: `flying`, `framed`, `saved`, then the `finale:*` steps with the three `check:*` steps, then `running`. The three `finale:*` steps still appear once each, in order, and after `saved`.
+
+40.9 WHERE `prefers-reduced-motion: reduce` is set, THE SYSTEM SHALL show the end state at once as today: no finale, no wait except the readiness of 40.3, which is not motion, and the same order of `saved` before the checks.
+
+40.10 THE SYSTEM SHALL keep the whole ritual within 3 to 5 seconds when the app is ready within the 400 ms frame step (39.8). A slower app extends the frame step by its own load time, never beyond the 4000 ms of 40.3 after `load`.
+
+## Requirement 41: A check row shows its final number or "Checking..."
+
+**User story:** As a judge watching the ritual, I do not want to read "326 days" or "176 files" and then see a different number.
+
+A sixth juror caught the rows mid-count: the tickers counted up, so a row said "326 days left" before it said "3652 days left". This amends 12.6 for the check rows and replaces 37.1 to 37.4 for them.
+
+### Acceptance criteria
+
+41.1 UNTIL its check has a final result, a row SHALL show the neutral line "Checking..." (the open ring glyph, `--text-2`) and no digit of its own count. A row that has not started yet shows the same line.
+
+41.2 WHEN a check settles, THE SYSTEM SHALL write its whole sentence with its final number as plain text in the row ("The core boundary holds (197 files checked)", "The engine counted a first item: Passport: 3652 days left"), at once. THE SYSTEM SHALL NOT count up, tween or animate the number in the row, so no partial count is ever drawn.
+
+41.3 THE SYSTEM SHALL NOT put an `oss-ticker` or a visually hidden copy of the number in a check row. The number is read once, from the row's own text (`textContent`, `innerText` and the accessible name agree).
+
+41.4 THE SYSTEM SHALL do the same under reduced motion, and SHALL leave a failed check as its one sentence with no number, and the rows after it as "Not run".
+
+41.5 THE SYSTEM SHALL cover this with a test that samples every row's text at each step of a run and finds in it either no digit of the count or the final number, never anything else.
+
+## Requirement 42: Room for the raised app
+
+**User story:** As a judge on a laptop, I want to open the raised app full screen with one click.
+
+### Acceptance criteria
+
+42.1 WHEN the app is running, THE SYSTEM SHALL show a link "Open full screen" next to "Open in its own tab" in the actions under the frame, with the address `summoned.html?app=<id>`. It opens in the same tab, so the app fills the window. WHEN the ritual starts or resets, THE SYSTEM SHALL hide it, together with "Open in its own tab".
+
+42.2 THE SYSTEM SHALL style it as the quiet link that "Open in its own tab" is (not a primary pill, 44 px or more, a visible focus ring, tokens only), and SHALL keep one primary pill on the page ("Raise it").
+
+42.3 THE SYSTEM SHALL leave the form, the JSON panel and the layout of the three panels as they are, so both stay reachable after a raise, and SHALL write nothing to storage when the link is shown or followed.
+
+## Requirement 43: The gate stays green
+
+43.1 THE SYSTEM SHALL keep every existing unit test green. A test that asserts an old behaviour (the step order with `saved` last, the loading of the app after the settle, tickers in the check rows, the "Waiting" line, the `.sr-only` number) SHALL be updated in the same task that changes it and keep checking what it checked before.
+
+43.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e/summon.spec.ts` that assert the old behaviour, and the run summary SHALL list each one. Playwright is not run by the builder.
+
+43.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 45 to 49. A failure only in the files of the parallel Warranty Wraith, bone-forge template, core schema or launcher page and hero runs is noted and does not block. This spec edits only `apps/launcher/src/summon/*` and `apps/launcher/e2e/summon.spec.ts`.

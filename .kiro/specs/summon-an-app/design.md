@@ -497,3 +497,63 @@ I could not check this in a browser from here. The e2e case asserts `scrollY` is
 ### 38. Gate
 
 Each task updates the unit tests that assert an old behaviour in the same step: the exact step list (new `finale:*` steps), the 4 s sum (replaced by the sum with the finale), the unconditional scroll and the `sentence()` helper. The e2e edits are listed in the run summary. Playwright is not run by the builder.
+
+
+## Sixth juror fixes: the real app in the finale, honest numbers, room for the app (Requirements 40 to 43)
+
+A sixth juror saw a grey wireframe in the grown frame and a blank frame of about 0.4 s before the app, read "326 days" in a row that later said "3652 days left", and found no way to give the app room after a raise. The changes are in `ritual.ts`, a new `app-ready.ts`, `summon.ts` (one link) and `summon.css`. Only `apps/launcher/src/summon/*` and `apps/launcher/e2e/summon.spec.ts` change.
+
+```
+apps/launcher/src/summon/app-ready.ts        appDrawn(doc), waitForApp(iframe, deps)
+apps/launcher/src/summon/app-ready.test.ts   the probe, with fake documents and a fake clock
+apps/launcher/src/summon/ritual.ts           checks computed first, save and load before the finale, rows without tickers, the full screen link
+apps/launcher/src/summon/summon.ts           `fullScreen` link in `SummonParts` and in the actions
+apps/launcher/src/summon/summon.css          iframe hidden, inert and then shown; the sr-only number rule goes
+```
+
+### 40. The real app in the finale (`ritual.ts`, `app-ready.ts`, `summon.css`)
+
+*Why it showed a wireframe.* `runRitual` grew the frame during the checks and saved and loaded the app after the settle. The frame held only the skeleton while it was full screen, and the iframe was attached afterwards, on top of the skeleton and blank until its first paint.
+
+*New order.*
+
+```
+0      1600   2000 ........ app ready ........ +500 grow  +1000 hold  +450 settle
+|-- fly --|frame step (400 ms wait) | save + load iframe, wait for the samples |--- finale: the app, grown ---|  running
+          \_ the three results are computed here, before anything is written _/   \_ the rows tick during grow and hold _/
+```
+
+1. After `framed`, `runRitual` computes the three results (`checkSpecValid`, `checkBoundary`, `checkEngine`) with the same functions as before. They are pure and fast, and the rows still tick one by one later, so each row still ticks only after its check has passed.
+2. IF one failed: the old failure path stays. The finale starts with the skeleton, the rows tick up to the failing one, the finale ends and settles, nothing is saved or loaded.
+3. IF all passed: `Promise.all([sleep(frame), prepare()])`, where `prepare` saves the spec (step `saved`), sets `frame.dataset.app = 'loading'`, and calls `loadFrame` (attach the iframe, `inert`, wait for `load`, then `waitForApp`). The load overlaps the 400 ms step. Then `frame.dataset.app = 'ready'` and `startFinale` runs with the checks ticking beside it, as before. After `finale.settled` the frame is set to `running`, the iframe loses `inert`, the links show and focus moves to the heading. `loadFrame` is not called again, so nothing reloads.
+4. IF `loadFrame` throws: the rows are settled at once to their results, the error note is shown, no finale, `{ ok: false, failed: 'frame' }`.
+
+*The probe (`app-ready.ts`).* `appDrawn(doc: Document): boolean` walks the document and every open shadow root, collects the `oss-item` elements and returns true when there is at least one and each has an `oss-decay` (in its shadow root) whose own shadow root holds an `svg`. A motif with no items yet, or an item whose motif has not drawn, is not ready. `waitForApp(iframe, { sleep, now, interval = 50, ceiling = 4000 })` loops: read `iframe.contentDocument` inside a `try` (a throw means it cannot be read, so resolve true), return when `appDrawn`, else `sleep(interval)` until `ceiling` ms have passed, then resolve false. The clock and sleep are parameters, so the test runs it with fake ones. The default `loadFrame` is `attach, await load (8000 ms guard as today), await waitForApp`.
+
+*The iframe states (`summon.css`).*
+
+```
+.frame iframe                                   opacity: 0; pointer-events: none        (loading: the skeleton shows through)
+.frame[data-app="ready"] iframe                 opacity: 1                              (the app, and the grown frame shows it)
+.frame[data-state="running"] iframe             pointer-events: auto
+```
+
+`inert` is set on the iframe by the ritual when it attaches it and removed at `running`, so the keyboard and a screen reader never reach the app early, and a click on the grown frame lands on the frame (39.7). Under reduced motion `data-app` is set to `ready` at once and `running` follows in the same run. `reset()` clears `data-app`, `inert` and the iframe, as before. The skeleton is removed by the existing `data-state="running"` rule, after the settle, so there is always the skeleton or the app in the frame.
+
+*Why the iframe is not scaled with a transform for the grow.* The frame grows by its box (39.4), and the app inside reflows at the new width: the panel is narrow (phone layout) and the screen wide (desktop layout). That is the same app at two widths, and a visitor sees the real layout change, which is the point. The cost is a reflow per frame for 500 ms in one iframe with three cards.
+
+*Alternatives considered.* (a) Keep loading after the settle but fade the skeleton in the grown frame: still a wireframe. (b) Load the iframe at `flying`: the three checks may still fail and the app would already be saved, so no. (c) Make the checks async and tick them while the iframe loads: more states for no gain, the checks cost milliseconds. Computing first keeps "save only after the checks passed".
+
+### 41. Check rows (`ritual.ts`, `summon.css`)
+
+`row()` writes "Checking..." in the sub line (it was "Waiting"). `sentenceOf(result)` returns `[result.text]`: the sentence with its number as plain text. The `oss-ticker`, the `.sr-only` span, the `TICK` duration of the ticker and the `.sr-only` rule in `summon.css` go. A row therefore changes in one step from "Checking..." to its whole sentence. `oss-ticker` stays in core for other users; the ritual no longer imports `oss-ticker` through the effects barrel for rows.
+
+*Test.* `ritual.test.ts` records `textContent` of every row at every `onStep` and once more at the end, and checks that no row text contains a digit before its own `check:*` step, and that after it the number equals `checkEngine(...).count` or the number of core files. The old "numbers in text" tests are rewritten for plain text (no ticker, no `.sr-only`).
+
+### 42. Full screen link (`summon.ts`, `ritual.ts`, `summon.css`)
+
+`SummonParts` gains `fullScreen: HTMLAnchorElement`, a `link full-screen` anchor with the text "Open full screen", `hidden`, and no `target`. `renderSummon` puts it first in `.actions` and `ritual.ts` hides it in `reset()` and shows it with `ownTab` at `running`, with `href = summoned.html?app=<id>`. `summon.css` gives it the same rule as `.own-tab[hidden]`. It is a quiet link, so the page keeps one primary pill. It opens in the same tab so the app fills the window; the browser's Back button returns to the summon page. The form and JSON panels are unchanged. Alternative considered: make the frame the dominant column after a raise. Rejected for now: it moves the form and the JSON, and the juror's wish ("give the app room") is met by one click.
+
+### 43. Gate
+
+Each task updates the tests that assert the old behaviour in the same step. `apps/launcher/e2e/summon.spec.ts` is edited for: the step order and the loading after the settle, the check rows' ticker, "Waiting", and a new case for the real app in the grown frame and the full screen link. The summary lists each. Playwright is not run by the builder.

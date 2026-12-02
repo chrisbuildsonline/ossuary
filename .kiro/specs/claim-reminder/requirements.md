@@ -26,7 +26,9 @@ A ready-to-send warranty claim reminder in Warranty Wraith. From a purchase that
 
 2.1 THE SYSTEM SHALL export a pure function `claimNote(values, warrantyEnds)` from `apps/warranty-wraith/src/claim.ts` that returns plain text.
 
-2.2 THE SYSTEM SHALL write in that text: a greeting, the item name, the model and price when present, where and when it was bought, the day the warranty ends, the closing line `Please let me know how to get it repaired or replaced.`, and, just after it, a note that the receipt is attached (`My receipt is attached.`). The text SHALL NOT contain a blank `The fault: ` line. The retailer is optional, so the words about where it was bought are left out when it is empty.
+2.2 THE SYSTEM SHALL write in that text: a greeting, the item name, the model and price when present, where and when it was bought, the day the warranty ends, the closing line `Please let me know how to get it repaired or replaced.`, and, just after it, the line `I can provide my receipt.`. The text SHALL NOT say `My receipt is attached.` (nothing is attached) and SHALL NOT contain a blank `The fault: ` line. The retailer is optional, so the words about where it was bought are left out when it is empty.
+
+2.5 WHEN the item has no model (the field is missing or empty), THE SYSTEM SHALL leave out the model line, that is the words `(model ...)`, and keep every other line unchanged.
 
 2.3 THE SYSTEM SHALL write days as, for example, `5 November 2026`, from the `YYYY-MM-DD` string without a `Date` object, so no time zone changes the day.
 
@@ -42,9 +44,11 @@ A ready-to-send warranty claim reminder in Warranty Wraith. From a purchase that
 
 3.2 WHEN the warranty has lapsed, THE SYSTEM SHALL NOT show the button.
 
-3.3 WHEN the user clicks it, THE SYSTEM SHALL download `warranty-wraith-claim.ics` with one all-day event for the warranty lifespan only, the summary `Warranty claim: <item>`, the core stage alarms (90, 30 and 7 days before) with claim wording, so each alarm `DESCRIPTION` reads `Warranty claim: <item>: N days left to claim` (N = 90, 30 or 7), and the `claimNote` text as `DESCRIPTION`.
+3.3 WHEN the user chooses `Add to calendar` in the claim sheet (requirement 5), THE SYSTEM SHALL download `warranty-wraith-claim.ics` with one all-day event for the warranty lifespan only, the summary `Warranty claim: <item>`, the core stage alarms (90, 30 and 7 days before) with claim wording, so each alarm `DESCRIPTION` reads `Warranty claim: <item>: N days left to claim` (N = 90, 30 or 7), and the `claimNote` text as `DESCRIPTION`.
 
 3.4 WHEN the file has been saved, THE SYSTEM SHALL show the toast `Claim reminder saved`.
+
+3.5 WHEN the user clicks `Claim reminder`, THE SYSTEM SHALL open the claim sheet and SHALL NOT download anything yet.
 
 ## Requirement 4: Docs and tests
 
@@ -61,3 +65,53 @@ A ready-to-send warranty claim reminder in Warranty Wraith. From a purchase that
 4.4 THE SYSTEM SHALL have a step in `apps/warranty-wraith/e2e/demo.spec.ts` that downloads the claim file and reads its description.
 
 4.5 THE SYSTEM SHALL pass the gate before the spec is closed.
+
+## Requirement 5: Claim sheet (core sheet, app wiring)
+
+**User story:** As a buyer, I want to read the claim message, then copy it, email it or put it in my calendar, without leaving the purchase.
+
+### Acceptance criteria
+
+5.1 THE SYSTEM SHALL give `<oss-sheet>` in core a generic `showText({ title, text, actions })` method that opens the same modal side sheet (bottom sheet on a phone) as the add and edit sheets, with the title in the heading, `text` as readable text with its line breaks kept, a `Close` icon button, and one foot button per action. An action has an `id`, a `label`, an optional `icon` and an optional `href`. The core SHALL NOT know what the text is about.
+
+5.2 WHEN an action without `href` is activated, THE SYSTEM SHALL emit `oss-sheet-action` with `{ id }` and keep the sheet open. An action with `href` SHALL be a real link (`<a>`) styled as a ghost button.
+
+5.3 THE SYSTEM SHALL give `<oss-sheet>` a `say(message)` method that shows the message in a `role="status"` line inside the sheet, and a `selectText()` method that selects the text, so a person can copy it by hand.
+
+5.4 WHEN the user presses Escape or `Close`, THE SYSTEM SHALL close the sheet, emit `oss-cancel` and return focus to the element that was focused when it opened. Focus stays trapped in the sheet while it is open.
+
+5.5 THE SYSTEM SHALL show the claim sheet from the `Claim reminder` button, titled `Claim reminder`, with the `claimNote` text, and the actions `Copy`, `Email` and `Add to calendar` in that order. `Copy` is the primary pill of the sheet.
+
+5.6 WHEN the user chooses `Copy`, THE SYSTEM SHALL write the message with `navigator.clipboard.writeText` and say `Copied` in the sheet status line. IF the clipboard is missing or refuses, THEN THE SYSTEM SHALL select the text (`selectText()`) and say `Select the text and copy it`.
+
+5.7 THE SYSTEM SHALL make `Email` a link whose `href` is `mailto:?subject=<s>&body=<b>`, where `<s>` is `Warranty claim: <item>` and `<b>` is the claim message, each passed through `encodeURIComponent`.
+
+5.8 WHEN the user chooses `Add to calendar` in the sheet, THE SYSTEM SHALL do what requirement 3.3 and 3.4 say. The sheet stays open.
+
+5.9 WHEN the sheet closes by Escape or `Close`, THE SYSTEM SHALL leave focus on the `Claim reminder` button.
+
+## Requirement 6: Label of the primary action (core copy field, apps)
+
+**User story:** As an app author, I want to word the primary action of the detail screen for my own subject, so it is clear in every app.
+
+### Acceptance criteria
+
+6.1 THE SYSTEM SHALL accept an optional `copy.doneLabel` (1 to 80 characters, like the other copy fields) in the bone spec schema and in `bone-spec.schema.json`. An unknown `copy` field SHALL still be rejected.
+
+6.2 WHEN `copy.doneLabel` is absent, THE SYSTEM SHALL show the label each app and the bone-forge template used before: `Used it` in Pantry Reaper, `Done with it` in Warranty Wraith and `Done` in the template. The core has no default of its own.
+
+6.3 THE SYSTEM SHALL set `copy.doneLabel` to `Used it` in Pantry Reaper, `Returned or replaced` in Warranty Wraith and `Returned` in Library Lich, and each app's detail primary pill SHALL show it.
+
+6.4 THE SYSTEM SHALL have the bone-forge template read `copy.doneLabel` (default `Done`), and `apps/library-lich/src/app.ts` SHALL stay byte-identical to `tools/bone-forge/template/src/app.ts`.
+
+6.5 THE SYSTEM SHALL keep the core free of domain words, including in the field's name, comments and tests.
+
+## Requirement 7: Tests for the amendment
+
+### Acceptance criteria
+
+7.1 THE SYSTEM SHALL have core tests for `showText` (heading, text, actions, event, link, status, select, Escape and Close focus return) and for the schema field.
+
+7.2 THE SYSTEM SHALL have `claim.test.ts` cases for the receipt line and the missing model, and `app.test.ts` cases for the sheet, `Copy` (done and blocked), the `mailto:` link, the calendar download from the sheet, and the new primary label.
+
+7.3 THE SYSTEM SHALL have the e2e expectations in `apps/warranty-wraith/e2e` and `apps/library-lich/e2e` updated for the new labels, and an e2e case for the claim sheet. The agent cannot run Playwright, so the reviewer runs them.

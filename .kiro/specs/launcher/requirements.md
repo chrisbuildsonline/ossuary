@@ -77,3 +77,24 @@ Terms:
 5.3 THE SYSTEM SHALL include Playwright tests at 1280 and 390 widths: cards visible, each link navigates to its app, each worker controls only its sub-path and the app works offline, no console error, no non-local request, no horizontal scroll, 44px targets (2.3, 3.4, 4.1).
 
 5.4 THE SYSTEM SHALL pass `bun run test`, `bun run typecheck`, `bun run e2e`, `bun run hook:boundary` and `bun run hook:spec` before the spec is closed.
+
+
+## Requirement 6: A first screen that moves and says what is special
+
+**User story:** As a visitor, I want the first ten seconds of the launcher to show decay happening and to say what the most original app does, so that the page is not a still picture.
+
+### Acceptance criteria
+
+6.1 WHEN the launcher loads without `prefers-reduced-motion: reduce` THE SYSTEM SHALL loop the `fraction` of the three card motifs slowly: the candle burns down, the hourglass drains and the ghost fades, one step of 1/20 about every 1.2 seconds, then return to full and start again.
+
+6.2 THE SYSTEM SHALL set only the `fraction` attribute of each card's `oss-decay` for this loop, so the tween comes from the motif's own `--dur-4` transition. It SHALL NOT add a colour, a duration or a keyframe of its own.
+
+6.3 WHILE `prefers-reduced-motion: reduce` is set THE SYSTEM SHALL start no loop, and each motif SHALL stay at its first fraction. IF the setting changes while the page is open THEN THE SYSTEM SHALL stop the loop and restore that fraction.
+
+6.4 THE SYSTEM SHALL move nothing new apart from the three card motifs. The loop SHALL pause while the tab is hidden, and `stop()` on the launcher page SHALL clear its timer and listeners, and be safe to call twice.
+
+6.5 THE SYSTEM SHALL show, inside the Warranty Wraith card, one line of plain text under its description: "Checks 264 recalls · writes your claim". It SHALL be part of the card link, hidden from the accessible name (it is added to the card's description), and SHALL add no tab stop.
+
+6.6 THE SYSTEM SHALL keep the recall count in that line equal to the number of recalls in the Warranty Wraith snapshot (a test reads the committed snapshot).
+
+6.7 THE SYSTEM SHALL keep the headline, the stakes line, the `bone.json` chip, the three cards and the name box with its pill in the first screen at 1440x900 and at 390x844, with no horizontal scroll. On a phone the line replaces the card's description, so the card does not grow.
