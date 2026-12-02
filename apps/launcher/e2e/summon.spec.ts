@@ -126,6 +126,11 @@ for (const size of sizes) {
       const app = frameOf(page, 'Passport');
       await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
       await expect(page.getByRole('heading', { level: 2, name: 'Passport' })).toBeFocused();
+      // The mention line under the boundary check: nothing in the core uses "passport", so it is ticked.
+      await expect(page.locator('.check[data-check="boundary"] .check-sub[data-mention="clear"]')).toHaveText('0 core files mention passport');
+      // The first visit of a raised app shows three samples (fine, ending soon, dead) and the note with "Clear samples".
+      await expect(app.locator('oss-note.bone-sample')).toBeVisible(slow);
+      for (const name of ['Plenty of time', 'Ending soon', 'Already ended']) await expect(app.locator('oss-item', { hasText: name })).toBeVisible(slow);
       await expect(page.getByRole('link', { name: 'Open in its own tab' })).toBeVisible();
       await expect(page.getByText('bun run bone-forge')).toBeVisible();
       // The framed app registers its worker, scoped to summoned.html only, so nothing controls the summon page itself.
@@ -169,6 +174,34 @@ for (const size of sizes) {
       await addItem(tab, 'Passport', 'Sam passport');
       await expect(tab.locator('oss-item', { hasText: 'Sam passport' })).toBeVisible();
       await context.setOffline(false);
+    });
+
+    test('your own name: the chip lets go, the first label follows, added lifespans have real names, and the frame comes into view', async ({
+      page,
+      baseURL,
+    }) => {
+      await openSummon(page, baseURL);
+      await page.getByLabel('What expires?').fill('Domain name');
+      for (const chip of await page.locator('button.chip').all()) await expect(chip).toHaveAttribute('aria-pressed', 'false');
+      const labels = page.locator('.lifespan input[name="label"]');
+      await expect(labels.first()).toHaveValue('Domain name');
+      await page.getByRole('button', { name: 'Add a lifespan' }).click();
+      await expect(labels.nth(1)).toHaveValue('Renewal');
+      const json = page.getByRole('region', { name: 'Bone spec JSON' });
+      await expect(json).toContainText('"label": "Start of Renewal"');
+      await expect(json).toContainText('"label": "Active"');
+      await expect(json).not.toContainText('started on');
+
+      // Start from the top, so a desktop sees the frame scrolled into view when the bones fly.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await raise(page);
+      await expect(page.locator('.frame')).toBeInViewport({ ratio: 0.6 });
+      // "Domain" and "name" are words the skeleton uses itself, so only the added "Renewal" is looked for: no "76 core files".
+      const mention = page.locator('.check[data-check="boundary"] .check-sub');
+      await expect(mention).toHaveText('0 core files mention renewal');
+      await expect(mention).toHaveAttribute('data-mention', 'clear');
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      expect(errors).toEqual([]);
     });
 
     test('the summoned page of an unknown app shows its error note and a way back', async ({ page, baseURL }) => {
