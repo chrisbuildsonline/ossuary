@@ -239,7 +239,8 @@ function heroHtml(w: number, h: number, title: string, sub: string, s: number): 
 .left { position: absolute; left: ${px(72)}; top: ${px(62)}; width: ${px(790)}; }
 .brand { font-size: ${px(30)}; color: #efe8da; }
 .brand svg { width: ${px(36)}; height: ${px(36)}; }
-.title { font-size: ${px(128)}; margin-top: ${px(26)}; }
+.title { font-size: ${px(116)}; margin-top: ${px(26)}; }
+.title small { display: block; margin-top: ${px(14)}; font-size: ${px(54)}; letter-spacing: -0.02em; line-height: 1.05; }
 .title em { font-style: normal; color: #ffb27a; }
 .sub { margin-top: ${px(24)}; font-size: ${px(29)}; line-height: 1.35; color: #b9b2a5; font-weight: 500; max-width: ${px(740)}; }
 .flow { position: absolute; left: ${px(72)}; bottom: ${px(64)}; display: flex; align-items: center; gap: ${px(14)}; }
@@ -289,10 +290,22 @@ const phone = (shot: string, label: string) => `<div><img class="phone" src="${i
 
 const gallery: GalleryCard[] = [
   {
+    file: 'warranty-wraith',
+    title: 'Recalled? Claim ready.',
+    line: 'Warranty Wraith checks purchases against 264 CPSC recalls and writes the claim before the warranty dies.',
+    body: windowed('warranty-wraith-desktop.png', 'Warranty Wraith'),
+  },
+  {
     file: 'summon',
     title: 'Raise a new app in four seconds',
     line: 'A sourdough starter, from a form to a running app with three checks, all in the browser.',
     body: windowed('summon-desktop.png', 'Ossuary · Raise a new app'),
+  },
+  {
+    file: 'ritual',
+    title: 'Bones snap into the frame',
+    line: 'Then three real checks tick: the spec, the core boundary over 181 core files, the engine.',
+    body: windowed('summon-ritual.png', 'Ossuary · the ritual'),
   },
   {
     file: 'pantry-reaper',
@@ -307,12 +320,6 @@ const gallery: GalleryCard[] = [
     body: windowed('pantry-trace.png', 'Pantry Reaper · why this date'),
   },
   {
-    file: 'warranty-wraith',
-    title: 'The TV that died a week too late',
-    line: 'Warranty Wraith fades a ghost as each return window and warranty runs out, and checks CPSC recalls.',
-    body: windowed('warranty-wraith-desktop.png', 'Warranty Wraith'),
-  },
-  {
     file: 'library-lich',
     title: 'The library fine',
     line: 'Library Lich drains an hourglass as each loan nears its due date. bone-forge scaffolded it.',
@@ -323,12 +330,6 @@ const gallery: GalleryCard[] = [
     title: 'One skeleton, three costumes',
     line: 'The same core, engine and store. Only the bone spec and a little domain data differ.',
     body: [phone('pantry-reaper-phone.png', 'Pantry Reaper'), phone('warranty-wraith-phone.png', 'Warranty Wraith'), phone('library-lich-phone.png', 'Library Lich')].join(''),
-  },
-  {
-    file: 'ritual',
-    title: 'Bones snap into the frame',
-    line: 'Then three real checks tick: the spec, the core boundary over 181 core files, the engine.',
-    body: windowed('summon-ritual.png', 'Ossuary · the ritual'),
   },
 ];
 
@@ -355,8 +356,8 @@ async function main(): Promise<void> {
     if (!reuse) await capture(browser, base);
     if (problems.length > 0) throw new Error(`the build does not work from /ossuary/:\n${problems.join('\n')}`);
     mkdirSync(join(root, 'docs/gallery'), { recursive: true });
-    await render(browser, heroHtml(1500, 1000, 'One spec.<br>Three <em>apps.</em>', 'Describe anything that expires in one JSON file and get a local-first countdown app. Food, warranties, library loans.', 1), { width: 1500, height: 1000 }, 'docs/thumbnail.png');
-    await render(browser, heroHtml(1280, 720, 'One spec.<br>Three <em>apps.</em>', 'Anything that expires, as a local-first app.', 0.72), { width: 1280, height: 720 }, 'docs/youtube-thumb.png');
+    await render(browser, heroHtml(1500, 1000, 'One skeleton.<small>Every app is one <em>bone.json</em>.</small>', 'Recall checks and a ready claim before your warranty dies. Raise an app for anything else that expires in seconds.', 1), { width: 1500, height: 1000 }, 'docs/thumbnail.png');
+    await render(browser, heroHtml(1280, 720, 'One skeleton.<small>Every app is one <em>bone.json</em>.</small>', 'Recall checks and a ready claim before the warranty dies.', 0.72), { width: 1280, height: 720 }, 'docs/youtube-thumb.png');
     for (const [i, card] of gallery.entries()) {
       const needs = [...card.body.matchAll(/file:\/\/[^"]+/g)].map((m) => m[0].slice('file://'.length));
       if (!needs.every((f) => existsSync(f))) {
