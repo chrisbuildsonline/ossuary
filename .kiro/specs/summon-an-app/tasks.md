@@ -57,3 +57,19 @@ Build order: 1 to 6, then 11 (the effects that 7 and 8.2 use), then 7 and 8, the
 - [x] 10. Docs and wrap-up
   - [x] 10.1 Add a "Summon an app" paragraph and the two screenshots to `README.md`, and one line to `docs/REMIX.md` that the launcher can make a `bone.json` to feed `bun run bone-forge`. Add a credit line to `README.md` for the effects ported from Magic UI (MIT). The docs test stays green. _Requirements: 7.7, 12.1_
   - [x] 10.2 Run the full gate: `bun run test`, `bun run typecheck`, `bun run e2e`, `bun run hook:boundary` and `bun run hook:spec`. Fix every failure before closing the spec. _Requirements: 11.8, 12.12, 13.6_
+
+- [x] 13. Honest mention count. Test first, see it fail, then code. After each of tasks 13 to 17 run `bun run test` and `bun run typecheck`.
+  - [x] 13.1 Test first in `apps/launcher/src/summon/checks.test.ts` (a spec named "Domain name" counts no words and gives "No distinctive words to look for"; generic words are ignored; "Passport" still counts; all four presets count 0; a doctored source with a distinctive word counts above 0) and in `ritual.test.ts` (the mention line has a tick glyph at 0, a neutral glyph and plain words above 0, never the alert glyph). Then change `checks.ts` and `ritual.ts`. _Requirements: 14.1, 14.2, 14.3, 14.4, 18.1, 18.3_
+
+- [x] 14. Custom names
+  - [x] 14.1 Test first in `build-spec.test.ts` (one lifespan: "Start date"; several: "Start of <label>"; never "started on"; the first stage is "Active" with id `fresh` and tone `fresh`; every preset stays valid and the Sourdough preset reads "Discard") and in `summon.test.ts` (typing in the name clears the pressed chip; pressing a chip presses it; label 1 follows the name until edited; a preset with a different first label does not follow; "Add a lifespan" gives "Renewal", "Reminder", "Grace period" in order, skips a used one, never "Lifespan 2"). Then change `build-spec.ts`, `presets.ts` and `summon.ts`. _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 18.1, 18.3_
+
+- [x] 15. Samples
+  - [x] 15.1 Test first in `apps/launcher/src/summon/samples.test.ts` (3 items for every preset, with one to four lifespans and every unit; the stages are the first, the last before `dead` and `dead`; every required field is filled; deterministic for the same `today`; two `today` values shift the dates) and in `summoned.test.ts` (the mount receives `samples`, it returns `buildSamples` for the day, and every sample passes `validateItem` for every preset). Then add `samples.ts` and pass it from `summoned.ts`. _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 18.1, 18.3_
+
+- [x] 16. Ritual on desktop
+  - [x] 16.1 Test first in `ritual.test.ts` (at a desktop width the frame is scrolled into view, smooth, and `auto` under reduced motion; each bone is at least 40px and its keyframes scale up to 1.25 or more before settling to 1; the ritual still keeps to 4 seconds; reduced motion draws no bones). Then change `ritual.ts` and `summon.css`. _Requirements: 17.1, 17.2, 17.3, 17.4, 18.3_
+
+- [x] 17. E2E expectations and gate
+  - [x] 17.1 Update `apps/launcher/e2e/summon.spec.ts` where it asserts an old label (mention line, stage or field labels, "Lifespan 2", "Fresh"). List each edit in the summary. Do not run Playwright. _Requirements: 18.1, 18.2_
+  - [x] 17.2 Run `bun run test`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`. _Requirements: 18.3_
