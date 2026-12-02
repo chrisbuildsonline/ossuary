@@ -85,11 +85,19 @@ for (const size of sizes) {
       await inView(page.locator('.chip'));
       await expect(page.locator('figure.hero figcaption')).toHaveText('One spec, three apps');
       for (const name of ['Pantry Reaper', 'Warranty Wraith', 'Library Lich']) await inView(page.getByRole('link', { name, exact: true }));
-      const pill = page.getByRole('link', { name: 'Raise a new app' });
+      const box = page.getByLabel('Name a thing that expires');
+      await inView(box);
+      const pill = page.getByRole('button', { name: 'Raise it' });
       await inView(pill);
       await inView(page.getByRole('link', { name: 'How remixing works' }));
       expect(await page.evaluate(() => scrollY)).toBe(0);
-      expect(await page.locator('a.pill').count()).toBe(1);
+      expect(await page.locator('.pill').count()).toBe(1);
+      // The name box and its pill share one row, and the box is at least 44px tall.
+      const field = await box.boundingBox();
+      const button = await pill.boundingBox();
+      expect(field && button && Math.abs(field.y + field.height / 2 - (button.y + button.height / 2)) <= 2).toBe(true);
+      expect(field && button && button.x >= field.x + field.width - 1).toBe(true);
+      expect(field?.height ?? 0).toBeGreaterThanOrEqual(44);
       // The chip is text: not a link, not a button, not a tab stop.
       expect(await page.locator('.chip').evaluate((e) => e.closest('a, button') === null && !e.hasAttribute('tabindex'))).toBe(true);
 
@@ -145,7 +153,7 @@ for (const size of sizes) {
       await open(page);
       const m = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        small: [...document.querySelectorAll('a[href], button')]
+        small: [...document.querySelectorAll('a[href], button, input:not([type="hidden"])')]
           .map((e) => ({ e, r: e.getBoundingClientRect() }))
           .filter(({ r }) => r.width < 44 || r.height < 44)
           .map(({ e, r }) => `${e.textContent?.trim()} ${r.width}x${r.height}`),

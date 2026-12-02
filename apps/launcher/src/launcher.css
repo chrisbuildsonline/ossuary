@@ -26,14 +26,25 @@ h1 span { display: block; }
 .lede { max-width: 40ch; margin: var(--s-5) 0 0; font: 400 19px/28px var(--font-ui); color: var(--text-2); }
 /* What people lose leads the lede, in bone, as plain text. */
 .lede .stakes { display: block; margin-bottom: var(--s-3); color: var(--text); font-weight: 500; }
-.cta { grid-area: cta; align-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-6); margin-top: var(--s-8); }
+.cta { grid-area: cta; align-self: start; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); margin-top: var(--s-8); }
 .quiet { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .quiet:hover { color: var(--text); }
+/* The name box: a label above, then the field and the one primary pill in a single row, at every width. */
+.raise-box { display: grid; gap: var(--s-2); width: 100%; max-width: 440px; margin: 0; }
+.raise-label { font: var(--t-label); color: var(--text-2); }
+.raise-row { display: flex; align-items: stretch; gap: var(--s-2); }
+.name-box {
+  flex: 1; min-width: 0; min-height: 52px; margin: 0; padding: 0 var(--s-4); border: 0; border-radius: var(--r-sm);
+  background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font: var(--t-body);
+}
+.name-box::placeholder { color: var(--text-3); opacity: 1; }
+.name-box:focus-visible { background: var(--surface); }
 .pill {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 52px; padding: 0 var(--s-6);
-  border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font: var(--t-label); font-weight: 600; text-decoration: none;
+  border: 0; border-radius: var(--r-pill); background: var(--ink); color: var(--on-ink); font: var(--t-label); font-weight: 600; text-decoration: none; cursor: pointer;
   transition: background-color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
 }
+.raise-row .pill { flex: none; width: auto; }
 .pill:hover { background: var(--ink-hover); }
 .pill:active { transform: scale(.98); }
 
@@ -102,8 +113,16 @@ h1 span { display: block; }
   .blurb { font: var(--t-label); color: var(--text-2); }
   /* The whole card is the link; on a phone the arrow line would only make three cards too tall for one screen. */
   .go { display: none; }
-  .cta { align-self: end; flex-direction: column; align-items: stretch; gap: var(--s-1); margin: var(--s-4) 0 0; padding: 0 0 calc(var(--s-2) + env(safe-area-inset-bottom)); }
+  .cta { align-self: end; align-items: stretch; gap: var(--s-1); margin: var(--s-4) 0 0; padding: 0 0 calc(var(--s-2) + env(safe-area-inset-bottom)); }
+  .raise-box { max-width: none; min-width: 0; }
+  /* The field takes what the pill leaves, so the row never runs past the screen. */
+  .raise-row .name-box { width: 0; flex: 1 1 auto; min-height: 56px; }
+  /* One screen holds the headline, the stakes, the chip, three cards and the name box: the bone spec sentence is the
+     chip's caption on a phone ("one spec, three apps"), so it waits for the desktop. */
+  .lede .spec-line { display: none; }
   .pill { width: 100%; min-height: 56px; font-size: 16px; box-shadow: var(--shadow-3); }
+  /* In the box the pill takes only its own width and the field gets the rest of the row. */
+  .raise-row .pill { width: auto; padding: 0 var(--s-5); }
   .quiet { justify-content: center; }
 }
 

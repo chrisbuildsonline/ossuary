@@ -66,11 +66,15 @@ test('one headline, one line, three large app cards and one primary pill', async
     if (box) boxes.push(box);
   }
   const [a, b, c] = boxes;
-  const pill = page.getByRole('link', { name: 'Raise a new app' });
-  await expect(pill).toHaveAttribute('href', 'summon.html');
-  await expect(pill).not.toHaveAttribute('target', /.*/);
+  // The one primary pill is "Raise it", the submit of the name box; the box has its own visible label.
+  const pill = page.getByRole('button', { name: 'Raise it' });
+  await expect(pill).toHaveAttribute('type', 'submit');
   await expect(pill).toBeInViewport();
-  expect(await page.locator('a.pill').count()).toBe(1);
+  const nameBox = page.getByLabel('Name a thing that expires');
+  await expect(nameBox).toBeVisible();
+  await expect(nameBox).toHaveAttribute('maxlength', '60');
+  await expect(nameBox).toBeInViewport();
+  expect(await page.locator('.pill').count()).toBe(1);
   // The remix guide is a quiet link in a new tab, never a second pill.
   const guide = page.getByRole('link', { name: 'How remixing works' });
   await expect(guide).toHaveAttribute('href', remix);
@@ -108,7 +112,7 @@ test('one headline, one line, three large app cards and one primary pill', async
 test('on a short phone screen the pill never covers a card, at any scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await open(page);
-  const pill = page.getByRole('link', { name: 'Raise a new app' });
+  const pill = page.getByRole('button', { name: 'Raise it' });
   const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
   for (let y = 0; y <= max + 40; y += 40) {
     await page.evaluate((top) => scrollTo(0, top), Math.min(y, max));
@@ -135,9 +139,10 @@ test.describe('reduced motion', () => {
   });
 });
 
-test('the pill opens the summon page in the same tab, which has a way back and registers no worker', async ({ page, context, baseURL }) => {
+test('with no name, "Raise it" opens the plain summon page in the same tab, which has a way back and registers no worker', async ({ page, context, baseURL }) => {
   await open(page);
-  await page.getByRole('link', { name: 'Raise a new app' }).click();
+  await page.getByRole('button', { name: 'Raise it' }).click();
+  // No parameters: an empty name keeps the old link's behaviour.
   await expect(page).toHaveURL(`${baseURL}/summon.html`);
   await expect(page).toHaveTitle(/Raise a new app/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Raise a new app');
@@ -164,7 +169,7 @@ test('the effects are decoration: hidden from assistive technology, out of the w
   expect(layers.length).toBeGreaterThanOrEqual(5);
   for (const layer of layers) expect(layer).toEqual({ hidden: 'true', pointer: 'none', tabbable: false });
   // The label of the pill reads the same with the sweep behind it.
-  await expect(page.locator('a.pill')).toHaveText('Raise a new app');
+  await expect(page.locator('.pill')).toHaveText('Raise it');
   await expect(page.locator('canvas.fx-dust')).toHaveCount(1);
   await page.getByRole('button', { name: 'Light theme' }).click();
   await expect(page.locator('canvas.fx-dust')).toHaveCount(0);
@@ -188,7 +193,7 @@ test('no sideways scroll, 44px targets and a visible focus ring in reading order
   await open(page);
   const m = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    small: [...document.querySelectorAll('a[href], button')]
+    small: [...document.querySelectorAll('a[href], button, input:not([type="hidden"])')]
       .map((e) => ({ e, r: e.getBoundingClientRect() }))
       .filter(({ r }) => r.width < 44 || r.height < 44)
       .map(({ e, r }) => `${e.textContent?.trim()} ${r.width}x${r.height}`),
@@ -197,7 +202,7 @@ test('no sideways scroll, 44px targets and a visible focus ring in reading order
   expect(m.small).toEqual([]);
 
   const stops = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
     stops.push(
       await page.evaluate(() => {
@@ -205,14 +210,16 @@ test('no sideways scroll, 44px targets and a visible focus ring in reading order
         let a = document.activeElement as HTMLElement;
         while (a.shadowRoot?.activeElement) a = a.shadowRoot.activeElement as HTMLElement;
         const s = getComputedStyle(a);
-        return { href: a.getAttribute('href') ?? a.getAttribute('aria-label'), ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 };
+        // A link is known by its address, the name box by its id and "Raise it" by its text.
+        return { href: a.getAttribute('href') ?? a.getAttribute('aria-label') ?? (a.id || a.textContent?.trim()), ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 };
       }),
     );
   }
   expect(stops.map((s) => s.href)).toEqual([
     'Light theme',
     expect.stringMatching(/^https:\/\/github\.com\//),
-    'summon.html',
+    'raise-name',
+    'Raise it',
     expect.stringMatching(remix),
     './pantry-reaper/',
     './warranty-wraith/',

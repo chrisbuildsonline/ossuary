@@ -7,12 +7,15 @@ import { glyph } from '../../../packages/ossuary-core/src/ui/glyphs.ts';
 import { applyTheme } from '../../../packages/ossuary-core/src/ui/theme.ts';
 import { type CardData, REMIX_URL, REPO_URL } from './cards';
 import { type HeroHandle, STAKES, mountHero } from './hero';
+import { NAME_MAX, summonUrl } from './summon/params';
 
 const newTab = { target: '_blank', rel: 'noopener noreferrer' };
 
 export interface LauncherOptions {
   /** Starts the ported effects (shimmer, spotlight, blur-fade, dust). Off by default, so a test renders the bare page. */
   effects?: boolean;
+  /** Where "Raise it" goes. Default: the same tab, through `location.assign`. A test passes its own to see the address. */
+  navigate?: (url: string) => void;
 }
 
 export interface LauncherPage {
@@ -63,17 +66,41 @@ export function renderLauncher(root: ParentNode, cards: readonly CardData[], opt
       { class: 'lede' },
       // What people lose comes first, as plain text, then the sentence about the bone spec.
       h('span', { class: 'stakes' }, STAKES),
-      ' One JSON bone spec turns any lifespan into a local-first countdown app. These three share every bone.',
+      ' ',
+      h('span', { class: 'spec-line' }, 'One JSON bone spec turns any lifespan into a local-first countdown app. These three share every bone.'),
     ),
   );
-  // The one primary pill goes to the summon page in the same tab. The remix guide stays a quiet link in a new tab.
-  const pill = h('a', { class: 'pill', href: 'summon.html' }, 'Raise a new app', svg(glyph('arrow')));
+  // The one primary pill is the submit of the name box. A name goes to the summon page, which starts raising it; with no name the
+  // pill just opens the summon page, as the old link did. The remix guide stays a quiet link in a new tab.
+  const nameInput = h('input', {
+    id: 'raise-name',
+    class: 'name-box',
+    type: 'text',
+    name: 'name',
+    maxlength: String(NAME_MAX),
+    autocomplete: 'off',
+    spellcheck: 'false',
+    placeholder: 'For example, Passport',
+  });
+  const pill = h('button', { class: 'pill', type: 'submit' }, 'Raise it', svg(glyph('arrow')));
+  // Without script the form is a plain GET to the summon page, which reads the same two parameters.
+  const raiseBox = h(
+    'form',
+    { class: 'raise-box', action: 'summon.html', method: 'get' },
+    h('label', { class: 'raise-label', for: nameInput.id }, 'Name a thing that expires'),
+    h('div', { class: 'raise-row' }, nameInput, h('input', { type: 'hidden', name: 'raise', value: '1' }), pill),
+  );
+  const go = options.navigate ?? ((url: string): void => void root.ownerDocument?.defaultView?.location.assign(url));
+  raiseBox.addEventListener('submit', (e) => {
+    e.preventDefault();
+    go(summonUrl(nameInput.value));
+  });
   const apps = h('ul', { class: 'apps', 'aria-label': 'Apps' }, cards.map(appCard));
   const main = h(
     'main',
     { class: 'launcher' },
     intro,
-    h('div', { class: 'cta' }, pill, h('a', { class: 'link quiet', href: REMIX_URL, ...newTab }, 'How remixing works')),
+    h('div', { class: 'cta' }, raiseBox, h('a', { class: 'link quiet', href: REMIX_URL, ...newTab }, 'How remixing works')),
     apps,
   );
   root.append(top, main);

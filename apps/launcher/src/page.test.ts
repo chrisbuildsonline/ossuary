@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cryptTheme } from '../../../packages/ossuary-core/src/ui/crypt.ts';
 import { stubReducedMotion } from '../../../packages/ossuary-core/src/ui/effects/stubs.ts';
@@ -24,7 +26,8 @@ describe('launcher page', () => {
     expect(all('h1').map((h) => h.textContent)).toEqual(['Everything expires. Know when.']);
     expect(all('.lede').map((p) => p.textContent)).toEqual([expect.stringMatching(/bone spec/)]);
     expect(all('a.card')).toHaveLength(3);
-    expect(all('a.pill')).toHaveLength(1);
+    expect(all('.pill')).toHaveLength(1);
+    expect(all('button.pill')).toHaveLength(1);
   });
 
   it('links each card to its app folder, named after the app in its bone spec', () => {
@@ -42,14 +45,31 @@ describe('launcher page', () => {
     expect(all('a.card .eyebrow').map((e) => e.textContent)).toEqual([pantry.sources[0]?.name, wraith.sources[0]?.name, 'Made by bone-forge']);
   });
 
-  it('links the pill to the summon page in the same tab, and the remix guide is a quiet link in a new tab', () => {
-    const pill = document.body.querySelector('a.pill');
-    expect(pill?.textContent).toBe('Raise a new app');
-    expect(pill?.getAttribute('href')).toBe('summon.html');
-    expect(pill?.hasAttribute('target')).toBe(false);
-    expect(pill?.hasAttribute('rel')).toBe(false);
-    expect(all('a.pill')).toHaveLength(1);
+  it('has a name box labelled "Name a thing that expires" with the one primary pill "Raise it" beside it, in one form', () => {
+    const form = document.body.querySelector('form.raise-box');
+    const input = form?.querySelector<HTMLInputElement>('input.name-box');
+    const label = form?.querySelector<HTMLLabelElement>('label.raise-label');
+    expect(label?.textContent).toBe('Name a thing that expires');
+    expect(label?.htmlFor).toBe(input?.id);
+    expect(input?.type).toBe('text');
+    expect(input?.maxLength).toBe(60);
+    expect(input?.getAttribute('autocomplete')).toBe('off');
+    const pill = form?.querySelector<HTMLButtonElement>('button.pill');
+    expect(pill?.textContent).toBe('Raise it');
+    expect(pill?.type).toBe('submit');
+    // Without script the form still opens the summon page, in the same tab.
+    expect(form?.getAttribute('action')).toBe('summon.html');
+    expect(form?.getAttribute('method')).toBe('get');
+    expect(form?.hasAttribute('target')).toBe(false);
+    // The field and the pill share one row, and the pill is the only primary pill.
+    expect(form?.querySelector('.raise-row')?.contains(input as Node)).toBe(true);
+    expect(form?.querySelector('.raise-row')?.contains(pill as Node)).toBe(true);
+    expect(all('.pill')).toHaveLength(1);
+    expect(all('a.pill')).toHaveLength(0);
+  });
 
+  it('keeps the remix guide as a quiet link in a new tab, after the form', () => {
+    const form = document.body.querySelector('form.raise-box');
     const guide = document.body.querySelector('a.quiet');
     expect(guide?.textContent).toBe('How remixing works');
     expect(guide?.classList.contains('pill')).toBe(false);
@@ -57,10 +77,66 @@ describe('launcher page', () => {
     expect(REMIX_URL).toBe(`${REPO_URL}/blob/main/docs/REMIX.md`);
     expect(guide?.getAttribute('target')).toBe('_blank');
     expect(guide?.getAttribute('rel')).toBe('noopener noreferrer');
-    // The pill comes first, so the one primary action is the first thing after the words.
-    expect(pill?.compareDocumentPosition(guide as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // The box comes first, so the one primary action is the first thing after the words.
+    expect(form?.compareDocumentPosition(guide as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+});
+
+describe('the name box', () => {
+  const go: string[] = [];
+  const submit = (name: string): boolean => {
+    document.body.replaceChildren();
+    go.length = 0;
+    renderLauncher(document.body, cards, { navigate: (url) => go.push(url) });
+    const form = document.body.querySelector('form.raise-box') as HTMLFormElement;
+    (form.querySelector('input.name-box') as HTMLInputElement).value = name;
+    const event = new Event('submit', { cancelable: true, bubbles: true });
+    form.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('sends a typed name to the summon page with raise=1, in the same tab', () => {
+    expect(submit('Smoke alarm & co')).toBe(true);
+    expect(go).toEqual(['summon.html?name=Smoke%20alarm%20%26%20co&raise=1']);
   });
 
+  it('trims the name and cuts it to 60 characters', () => {
+    submit('  Gym pass  ');
+    expect(go).toEqual(['summon.html?name=Gym%20pass&raise=1']);
+    submit('a'.repeat(90));
+    expect(go).toEqual([`summon.html?name=${'a'.repeat(60)}&raise=1`]);
+  });
+
+  it('opens the plain summon page for an empty or blank name, as the old link did', () => {
+    submit('');
+    expect(go).toEqual(['summon.html']);
+    submit('   ');
+    expect(go).toEqual(['summon.html']);
+  });
+
+  it('sends the name once per submit', () => {
+    submit('Passport');
+    expect(go).toHaveLength(1);
+  });
+});
+
+describe('launcher source', () => {
+  it('copies no colour by hand', () => {
+    for (const file of ['page.ts', 'cards.ts', 'launcher.css']) {
+      const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(text, file).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+    }
+  });
+
+  it('keeps the box in one row at every width, as tall as the pill', () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'launcher.css'), 'utf8');
+    expect(css).toMatch(/\.raise-row\s*\{[^}]*display:\s*flex/);
+    expect(css).toMatch(/\.name-box\s*\{[^}]*min-height:\s*5[26]px/);
+    expect(css).toMatch(/\.name-box\s*\{[^}]*flex:\s*1/);
+  });
+});
+
+describe('launcher page, continued', () => {
   it('styles each card from the theme in its bone spec', () => {
     for (const [folder, spec, face] of [
       ['pantry-reaper', pantry, 'Fraunces'],
@@ -132,15 +208,15 @@ describe('launcher effects', () => {
   it('puts a sweep behind the label of the one pill, a light on each of the three cards and dust behind the page', () => {
     stubReducedMotion(false);
     start();
-    const pill = document.body.querySelector('a.pill');
+    const pill = document.body.querySelector('button.pill');
     expect(pill?.hasAttribute('data-shimmer')).toBe(true);
     expect(pill?.querySelector('.fx-layer')?.getAttribute('aria-hidden')).toBe('true');
     // The label reads the same with the sweep behind it.
-    expect(pill?.textContent).toBe('Raise a new app');
+    expect(pill?.textContent).toBe('Raise it');
     expect(all('a.card').map((a) => a.hasAttribute('data-spotlight'))).toEqual([true, true, true]);
     expect(document.querySelector('canvas.fx-dust')?.getAttribute('aria-hidden')).toBe('true');
     // The pill is still the only primary pill.
-    expect(all('a.pill')).toHaveLength(1);
+    expect(all('.pill')).toHaveLength(1);
   });
 
   it('adds no layer to the words of a card: its name, blurb and source are still its own', () => {

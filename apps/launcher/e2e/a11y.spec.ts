@@ -39,10 +39,11 @@ test('axe finds no WCAG 2.1 A or AA violation', async ({ page }) => {
   await page.screenshot({ path: `${shots}launcher-${page.viewportSize()?.width}.png`, fullPage: true });
 });
 
-test('Tab and Shift+Tab reach the theme toggle and every link, each with a focus ring', async ({ page }) => {
+test('Tab and Shift+Tab reach the theme toggle, the name box and every link, each with a focus ring', async ({ page }) => {
   await open(page);
   const walk = await tabThrough(page);
-  expect(walk.total).toBe(7);
+  // Theme toggle, GitHub, three cards, the name box, its Raise it pill and the remix link: the name box added one stop.
+  expect(walk.total).toBe(8);
   expect(walk.missed).toEqual([]);
   expect(walk.noRing).toEqual([]);
 });

@@ -77,7 +77,8 @@ describe('the chip', () => {
     const apps = one('ul.apps');
     expect(cta.compareDocumentPosition(figure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(figure.compareDocumentPosition(apps)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(all('a.pill')).toHaveLength(1);
+    expect(all('button.pill')).toHaveLength(1);
+    expect(all('a.pill')).toHaveLength(0);
     expect(all('.pill')).toHaveLength(1);
   });
 });

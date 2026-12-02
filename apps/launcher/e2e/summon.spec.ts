@@ -27,11 +27,11 @@ test.afterEach(() => {
   expect(external()).toEqual([]);
 });
 
-/** The launcher, then the pill "Raise a new app" (a link in the same tab) to the summon page. */
+/** The launcher, then "Raise it" with the name box left empty: the plain summon page, in the same tab. */
 async function openSummon(page: Page, baseURL: string | undefined): Promise<void> {
   await page.goto('/');
   await expect(page.locator('a.card oss-decay')).toHaveCount(3);
-  await page.getByRole('link', { name: 'Raise a new app' }).click();
+  await page.getByRole('button', { name: 'Raise it' }).click();
   await expect(page).toHaveURL(`${baseURL}/summon.html`);
   await expect(page.getByRole('heading', { level: 1, name: 'Raise a new app' })).toBeVisible();
   await settle(page);
@@ -279,6 +279,49 @@ for (const size of sizes) {
       }
     });
 
+    test('a name typed on the launcher: Raise it lands on the running app, with no second press', async ({ page, baseURL }) => {
+      await page.goto('/');
+      await expect(page.locator('a.card oss-decay')).toHaveCount(3);
+      await settle(page);
+      await page.getByLabel('Name a thing that expires').fill('Bike lock');
+      await page.getByRole('button', { name: 'Raise it' }).click();
+
+      // The summon page has the name as if it was typed, and starts the ritual by itself.
+      await expect(page.getByRole('heading', { level: 1, name: 'Raise a new app' })).toBeVisible();
+      await expect(page.getByLabel('What expires?')).toHaveValue('Bike lock');
+      for (const [key, title] of Object.entries(checkTitles)) {
+        await expect(page.locator(`.check[data-check="${key}"][data-state="ok"]`)).toContainText(title, slow);
+      }
+      await expect(page.locator('.check[data-state="failed"]')).toHaveCount(0);
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      await expect(page.locator('.frame')).toBeInViewport({ ratio: 0.6 });
+      await expect(page.getByRole('heading', { level: 2, name: 'Bike lock' })).toBeFocused();
+
+      // The custom-name rules of typing applied: no chip pressed, a 1 year length, its own id.
+      for (const chip of await page.locator('button.chip').all()) await expect(chip).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('.lifespan input[name="amount"]').first()).toHaveValue('1');
+      await expect(page.locator('.lifespan select').first()).toHaveValue('year');
+      await expect(page.getByRole('region', { name: 'Bone spec JSON' })).toContainText('"id": "bike-lock"');
+      // The query is gone from the address bar: it was read once.
+      await expect(page).toHaveURL(`${baseURL}/summon.html`);
+
+      // The real app is running in the frame, with its three samples, and takes an item.
+      const app = frameOf(page, 'Bike lock');
+      await expect(app.getByRole('heading', { level: 1 })).toBeVisible(slow);
+      for (const name of ['My bike lock', 'Spare bike lock', 'Old bike lock']) await expect(app.locator('oss-item', { hasText: name })).toBeVisible(slow);
+      await addItem(app, 'Bike lock', 'Alex bike lock');
+      await expect(app.locator('oss-item', { hasText: 'Alex bike lock' })).toBeVisible();
+      expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `${shots}launcher-raise-${width}.png`, fullPage: true });
+
+      // A reload shows the plain form again and raises nothing.
+      await page.reload();
+      await expect(page.getByLabel('What expires?')).toHaveValue('Passport');
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'idle');
+      await expect(page.locator('.check')).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+
     test('the summoned page of an unknown app shows its error note and a way back', async ({ page, baseURL }) => {
       await page.goto('/summoned.html?app=nothing-here');
       await expect(page.getByText('This app could not be found on this device')).toBeVisible();
@@ -346,7 +389,8 @@ for (const size of sizes) {
     test('the whole flow with the keyboard alone', async ({ page, baseURL }) => {
       await page.goto('/');
       await expect(page.locator('a.card oss-decay')).toHaveCount(3);
-      await tabTo(page, 'Raise a new app');
+      await tabTo(page, 'Raise it');
+      // The name box is left empty, so Enter on the pill opens the plain summon page.
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(`${baseURL}/summon.html`);
       await settle(page);
