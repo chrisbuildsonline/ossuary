@@ -71,6 +71,18 @@ describe('oss-field', () => {
     expect(help?.textContent).toBe('');
   });
 
+  it('shows a chosen date in the app\'s own words beside the input, whatever the browser\'s date format', () => {
+    const date: Field = { key: 'made', kind: 'date', label: 'Made on', required: true };
+    const el = field(date, '2026-12-05');
+    const said = q(el, '.as-day');
+    expect(said?.textContent).toBe('Sat 5 Dec 2026');
+    expect(said?.getAttribute('aria-hidden')).toBe('true');
+    const input = q(el, 'input') as HTMLInputElement;
+    input.value = '2026-12-07';
+    input.dispatchEvent(new Event('input'));
+    expect(q(el, '.as-day')?.textContent).toBe('Mon 7 Dec 2026');
+  });
+
   it('emits oss-change with typed values', () => {
     const el = field(fieldOf('count'));
     const seen: unknown[] = [];

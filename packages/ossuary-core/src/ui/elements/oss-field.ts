@@ -1,6 +1,7 @@
 // <oss-field>: one spec field with a visible label and a helper or error. Emits oss-change { key, value }.
 import type { Field } from '../../schema/fields';
 import type { Item } from '../../schema/item';
+import { shortDay } from '../countdown';
 import { glyph } from '../glyphs';
 import { OssElement, define, h, nextId, svg } from './base';
 
@@ -9,6 +10,8 @@ type Value = Item[string];
 export const fieldCss = `
 :host { display: block; }
 .field { display: grid; gap: var(--s-2); }
+.as-day { font: var(--t-caption); color: var(--text-2); }
+.as-day:empty { display: none; }
 label, .label { font: var(--t-label); color: var(--text); }
 .help { margin: 0; display: flex; align-items: center; gap: 6px; font: var(--t-caption); color: var(--text-3); }
 .help.error { color: var(--error); }
@@ -47,6 +50,8 @@ select { padding-right: 40px; cursor: pointer; }
 `;
 
 export class OssField extends OssElement {
+  /** The chosen day in the app's own words, beside a date input. */
+  #echo: HTMLElement | null = null;
   static override styles = fieldCss;
 
   #field?: Field;
@@ -144,7 +149,13 @@ export class OssField extends OssElement {
         if (input.value === '') return undefined;
         return f.kind === 'number' ? Number(input.value) : input.value;
       };
-      input.addEventListener('input', () => this.#change(read()));
+      // A date input writes the day in the browser's own format (12/05/2026); beside it the app says it its way.
+      const asDay = f.kind === 'date' ? h('span', { class: 'as-day', 'aria-hidden': 'true' }, input.value ? shortDay(input.value) : '') : null;
+      this.#echo = asDay;
+      input.addEventListener('input', () => {
+        if (asDay) asDay.textContent = input.value ? shortDay(input.value) : '';
+        this.#change(read());
+      });
       control = h('div', { class: 'control' }, input);
       if (f.kind === 'date') control.append(h('span', { class: 'cal' }, svg(glyph('calendar'))));
       if (f.kind === 'number' && f.step !== undefined) {
@@ -165,7 +176,7 @@ export class OssField extends OssElement {
         control.append(plus);
       }
     }
-    this.root.replaceChildren(h('div', { class: 'field' }, label, control, help));
+    this.root.replaceChildren(h('div', { class: 'field' }, label, control, this.#echo, help));
   }
 
   #helper(f: Field): string {
