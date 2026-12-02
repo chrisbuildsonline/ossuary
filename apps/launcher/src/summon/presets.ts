@@ -56,7 +56,7 @@ export const presets: readonly Preset[] = [
     name: 'Sourdough starter',
     lifespans: [
       { label: 'Feed', amount: 7, unit: 'day' },
-      { label: 'Discard by', amount: 90, unit: 'day' },
+      { label: 'Discard', amount: 90, unit: 'day' },
     ],
   },
   {

@@ -76,6 +76,13 @@ interface Errors {
 }
 
 const MAX_LIFESPANS = 4;
+/** Labels offered to "Add a lifespan", in order. Four names for at most three added rows, so one is always free. */
+const DEFAULT_LABELS = ['Renewal', 'Reminder', 'Grace period', 'Review'] as const;
+/** The first default label that no row uses (any case). */
+const nextLabel = (used: readonly string[]): string => {
+  const taken = new Set(used.map((l) => l.trim().toLowerCase()));
+  return DEFAULT_LABELS.find((l) => !taken.has(l.toLowerCase())) ?? DEFAULT_LABELS[0];
+};
 const UNITS: readonly (readonly [Unit, string])[] = [
   ['day', 'days'],
   ['week', 'weeks'],
@@ -153,6 +160,10 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     palette: palettes[0]?.id ?? 'ember',
   };
   let spec: BoneSpec | undefined;
+  /** The preset chip that is pressed: the one last clicked, until the name is typed in. */
+  let pressed: string | undefined = first?.name;
+  /** Whether the first lifespan's label follows the name: until the visitor edits that label. */
+  let followName = first ? first.lifespans[0]?.label === first.name : true;
   let busy = false;
   let json = '';
   const fx: Effect[] = [];
@@ -373,6 +384,8 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
 
         label.addEventListener('input', () => {
           row.label = label.value;
+          // The first label is the visitor's own once they have edited it.
+          if (i === 0) followName = false;
           refresh();
         });
         amount.addEventListener('input', () => {
@@ -385,6 +398,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
         });
         remove.addEventListener('click', () => {
           state.lifespans.splice(i, 1);
+          if (i === 0) followName = false;
           renderRows();
           refresh();
           rowsBox.querySelector<HTMLInputElement>('input[name="label"]')?.focus();
@@ -461,24 +475,22 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
       json = '';
       code.textContent = 'The bone spec appears here once the form is valid.';
     }
-    for (const chip of chips.querySelectorAll<HTMLElement>('.chip')) {
-      const p = presets.find((x) => x.name === chip.dataset.preset);
-      const same =
-        p !== undefined &&
-        p.name === state.name &&
-        p.lifespans.length === state.lifespans.length &&
-        toRows(p.lifespans).every((r, i) => {
-          const own = state.lifespans[i];
-          return own !== undefined && r.label === own.label && r.amount === own.amount && r.unit === own.unit;
-        });
-      chip.setAttribute('aria-pressed', String(same));
-    }
+    for (const chip of chips.querySelectorAll<HTMLElement>('.chip')) chip.setAttribute('aria-pressed', String(chip.dataset.preset === pressed));
     syncControls();
   }
 
   // ---- events --------------------------------------------------------------------------------------------------------
   nameInput.addEventListener('input', () => {
     state.name = nameInput.value;
+    // Typing your own name leaves the preset behind, even when the words happen to match it.
+    pressed = undefined;
+    // The first label follows the name while it is untouched, and holds its last words when the name is emptied.
+    const first = state.lifespans[0];
+    if (followName && first && state.name.trim() !== '') {
+      first.label = state.name;
+      const control = rowControls[0]?.label as HTMLInputElement | undefined;
+      if (control) control.value = state.name;
+    }
     refresh();
   });
   chips.addEventListener('click', (e) => {
@@ -488,13 +500,15 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     // A preset sets the name and the lifespans. The motif and the palette stay as the visitor chose them.
     state.name = preset.name;
     state.lifespans = toRows(preset.lifespans);
+    pressed = preset.name;
+    followName = preset.lifespans[0]?.label === preset.name;
     nameInput.value = state.name;
     renderRows();
     refresh();
   });
   addButton.addEventListener('click', () => {
     if (state.lifespans.length >= MAX_LIFESPANS) return;
-    state.lifespans.push({ label: `Lifespan ${state.lifespans.length + 1}`, amount: '1', unit: 'year' });
+    state.lifespans.push({ label: nextLabel(state.lifespans.map((l) => l.label)), amount: '1', unit: 'year' });
     renderRows();
     refresh();
     // The new label is selected, so typing replaces it.

@@ -30,7 +30,7 @@ const EMPTY_ART: Record<Motif, 'candle-jar-moon' | 'ghost-parcel' | 'hourglass-s
   hourglass: 'hourglass-side',
 };
 
-// The schema allows 80 characters for a label. The copy and the "<label> started on" labels add words around these.
+// The schema allows 80 characters for a label. The copy and the "Start of <label>" labels add words around these.
 const MAX_NAME = 64;
 const MAX_LABEL = 60;
 // The schema allows a stage threshold of at most 9999 days.
@@ -75,7 +75,7 @@ function stagesFor(days: number) {
     const previous = kept.at(-1)?.enterAtDays ?? Number.POSITIVE_INFINITY;
     if (stage.enterAtDays < previous) kept.push(stage);
   }
-  return [{ id: 'fresh', label: 'Fresh', tone: 'fresh' as const }, ...kept, { id: 'ended', label: 'Ended', tone: 'dead' as const }];
+  return [{ id: 'fresh', label: 'Active', tone: 'fresh' as const }, ...kept, { id: 'ended', label: 'Ended', tone: 'dead' as const }];
 }
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
@@ -130,7 +130,7 @@ export function buildSpec(input: SummonInput): BuildResult {
         ...input.lifespans.map((l, i) => ({
           key: `start_${i + 1}`,
           kind: 'date',
-          label: many ? `${l.label.trim()} started on` : 'Started on',
+          label: many ? `Start of ${l.label.trim()}` : 'Start date',
           required: true,
         })),
       ],

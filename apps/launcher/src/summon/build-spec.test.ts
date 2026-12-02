@@ -97,14 +97,34 @@ describe('the entity and lifespans', () => {
 
   it('adds one required date field per lifespan, labelled by count', () => {
     const one = buildSpec(input()).spec;
-    expect(one?.entity.fields.slice(1)).toEqual([{ key: 'start_1', kind: 'date', label: 'Started on', required: true }]);
+    expect(one?.entity.fields.slice(1)).toEqual([{ key: 'start_1', kind: 'date', label: 'Start date', required: true }]);
     const two = buildSpec(
       input({ lifespans: [{ label: 'Feed', amount: 7, unit: 'day' }, { label: 'Jar', amount: 3, unit: 'month' }] }),
     ).spec;
     expect(two?.entity.fields.slice(1).map((f) => [f.key, f.label, f.kind, f.required])).toEqual([
-      ['start_1', 'Feed started on', 'date', true],
-      ['start_2', 'Jar started on', 'date', true],
+      ['start_1', 'Start of Feed', 'date', true],
+      ['start_2', 'Start of Jar', 'date', true],
     ]);
+  });
+
+  it('words the date fields so they read naturally for every preset and default label, never "started on"', () => {
+    for (const p of presets) {
+      const fields = buildSpec(input({ name: p.name, lifespans: p.lifespans })).spec?.entity.fields.slice(1) ?? [];
+      const labels = fields.map((f) => f.label);
+      expect(labels, p.name).toEqual(p.lifespans.length === 1 ? ['Start date'] : p.lifespans.map((l) => `Start of ${l.label}`));
+      for (const label of labels) expect(label).not.toMatch(/started on|\bby\b/i);
+    }
+    const added = ['Renewal', 'Reminder', 'Grace period', 'Review'].map((label) => ({ label, amount: 1, unit: 'month' as const }));
+    expect(buildSpec(input({ lifespans: added })).spec?.entity.fields.slice(1).map((f) => f.label)).toEqual([
+      'Start of Renewal',
+      'Start of Reminder',
+      'Start of Grace period',
+      'Start of Review',
+    ]);
+  });
+
+  it('words the Sourdough starter preset so its labels read after "Start of"', () => {
+    expect(presets.find((p) => p.name === 'Sourdough starter')?.lifespans.map((l) => l.label)).toEqual(['Feed', 'Discard']);
   });
 
   it.each([1, 2, 3, 4])('builds %i lifespans with a duration base, a start field and no rules', (n) => {
@@ -157,7 +177,9 @@ describe('stage scaling', () => {
 
   it('labels the stages in plain words', () => {
     const labels = buildSpec(input()).spec?.lifespans[0]?.stages.map((s) => s.label);
-    expect(labels).toEqual(['Fresh', 'Ending soon', 'Last days', 'Ended']);
+    expect(labels).toEqual(['Active', 'Ending soon', 'Last days', 'Ended']);
+    const first = buildSpec(input()).spec?.lifespans[0]?.stages[0];
+    expect(first).toMatchObject({ id: 'fresh', tone: 'fresh' });
   });
 
   it('always has at least two stages, falling thresholds and a valid spec, for any amount and unit', () => {

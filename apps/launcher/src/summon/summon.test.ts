@@ -114,7 +114,7 @@ describe('summon page: presets and lifespans', () => {
     expect(nameInput().value).toBe('Sourdough starter');
     expect(rows().map((_, i) => [rowInput(i, 'label').value, rowInput(i, 'amount').value, (rows()[i]?.querySelector('select') as HTMLSelectElement).value])).toEqual([
       ['Feed', '7', 'day'],
-      ['Discard by', '90', 'day'],
+      ['Discard', '90', 'day'],
     ]);
     expect(checked('motif')).toBe('ghost');
     expect(checked('palette')).toBe('spectral');
@@ -156,6 +156,76 @@ describe('summon page: presets and lifespans', () => {
       expect(document.querySelector(`label[for="${field.id}"]`)?.textContent, field.name).toBeTruthy();
     }
     expect(all('button.remove').map((b) => b.getAttribute('aria-label'))).toEqual(['Remove lifespan 1', 'Remove lifespan 2']);
+  });
+});
+
+describe('summon page: your own name', () => {
+  const pressed = () => all('button.chip').map((b) => b.getAttribute('aria-pressed'));
+  const labels = () => rows().map((_, i) => rowInput(i, 'label').value);
+
+  it('clears the pressed chip as soon as the name is typed in, even to the same words, and presses it again with a click', () => {
+    mount();
+    expect(pressed()).toEqual(['true', 'false', 'false', 'false']);
+    type(nameInput(), 'Passport');
+    expect(pressed()).toEqual(['false', 'false', 'false', 'false']);
+    click(all('button.chip')[2] as HTMLElement);
+    expect(pressed()).toEqual(['false', 'false', 'true', 'false']);
+    type(nameInput(), 'Sourdough starter!');
+    expect(pressed()).toEqual(['false', 'false', 'false', 'false']);
+  });
+
+  it('keeps the first lifespan label equal to the name until the visitor edits that label', () => {
+    mount();
+    type(nameInput(), 'Domain name');
+    expect(labels()).toEqual(['Domain name']);
+    expect(jsonSpec().lifespans[0]?.label).toBe('Domain name');
+    type(nameInput(), 'Season ticket');
+    expect(labels()).toEqual(['Season ticket']);
+    type(rowInput(0, 'label'), 'Validity');
+    type(nameInput(), 'Library card');
+    expect(labels()).toEqual(['Validity']);
+    // A chip sets its own labels, and following resumes only when the preset's first label is its name.
+    click(all('button.chip')[0] as HTMLElement);
+    type(nameInput(), 'Visa');
+    expect(labels()).toEqual(['Visa']);
+  });
+
+  it('does not follow the name for a preset whose first label is not its name, and does not blank the label with the name', () => {
+    mount();
+    click(all('button.chip')[1] as HTMLElement);
+    type(nameInput(), 'Club card');
+    expect(labels()).toEqual(['Membership', 'Freeze']);
+    click(all('button.chip')[0] as HTMLElement);
+    type(nameInput(), '');
+    expect(labels()).toEqual(['Passport']);
+    expect(rowInput(0, 'label').hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('gives "Add a lifespan" real labels in order, skipping those in use, and never "Lifespan 2"', () => {
+    mount();
+    for (let n = 2; n <= 4; n++) click(q('button.add-lifespan'));
+    expect(labels()).toEqual(['Passport', 'Renewal', 'Reminder', 'Grace period']);
+    for (const label of labels()) expect(label).not.toMatch(/^Lifespan \d/);
+    click(all('button.remove')[1] as HTMLElement);
+    click(q('button.add-lifespan'));
+    expect(labels()).toEqual(['Passport', 'Reminder', 'Grace period', 'Renewal']);
+    type(rowInput(1, 'label'), 'renewal');
+    click(all('button.remove')[3] as HTMLElement);
+    click(q('button.add-lifespan'));
+    expect(labels()).toEqual(['Passport', 'renewal', 'Grace period', 'Reminder']);
+    expect(status().textContent).toContain('Valid bone spec');
+  });
+
+  it('reads the date fields naturally in the JSON for every default label', () => {
+    mount();
+    for (let n = 2; n <= 4; n++) click(q('button.add-lifespan'));
+    expect(jsonSpec().entity.fields.slice(1).map((f) => f.label)).toEqual([
+      'Start of Passport',
+      'Start of Renewal',
+      'Start of Reminder',
+      'Start of Grace period',
+    ]);
+    expect(jsonSpec().lifespans[0]?.stages[0]?.label).toBe('Active');
   });
 });
 
