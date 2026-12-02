@@ -115,3 +115,72 @@ A ready-to-send warranty claim reminder in Warranty Wraith. From a purchase that
 7.2 THE SYSTEM SHALL have `claim.test.ts` cases for the receipt line and the missing model, and `app.test.ts` cases for the sheet, `Copy` (done and blocked), the `mailto:` link, the calendar download from the sheet, and the new primary label.
 
 7.3 THE SYSTEM SHALL have the e2e expectations in `apps/warranty-wraith/e2e` and `apps/library-lich/e2e` updated for the new labels, and an e2e case for the claim sheet. The agent cannot run Playwright, so the reviewer runs them.
+
+
+## Amendment: recall remedy request and return wording
+
+A seventh juror wants the recall match and the claim joined. A purchase with a possible recall match should produce a recall remedy request, and a purchase still inside its return window should offer a return request. Where this amendment differs from requirements 2, 3 and 5, this amendment wins. Everything it does not mention (the sheet actions, `Copy`, `Email`, focus return, the file name and the alarm wording) is unchanged.
+
+## Requirement 8: Recall number and remedy options in the recall data (app)
+
+**User story:** As a buyer, I want the recall request to cite the recall number and ask for the remedy the notice offers.
+
+### Acceptance criteria
+
+8.1 THE SYSTEM SHALL keep the recall number of every mapped recall in `Recall.id`, read from `RecallNumber` (already the case), and SHALL keep the remedy options as `Recall.remedies`, the trimmed, non-empty, de-duplicated `RemedyOptions[].Option` strings in the order of the snapshot (for example `Repair`, `Refund`, `Replace`).
+
+8.2 WHEN a raw row has no `RemedyOptions`, an empty list, or entries without an `Option`, THE SYSTEM SHALL map it to `remedies: []` and SHALL NOT skip the row for that reason.
+
+8.3 THE SYSTEM SHALL type `Recall.remedies` as optional, so the recall list built before this change (without the field) still loads, and every function that reads it SHALL treat a missing value as no remedies. No test SHALL depend on `src/data/recalls.json` having the field, because the reviewer rebuilds that file with `bun run data:wraith` after the run.
+
+## Requirement 9: Recall remedy request (app)
+
+**User story:** As a buyer, I want the claim sheet to ask for the recall remedy when my purchase may be recalled, instead of a warranty repair.
+
+### Acceptance criteria
+
+9.1 THE SYSTEM SHALL export a pure function `claimMessage(values, context)` from `apps/warranty-wraith/src/claim.ts` that returns `{ kind, title, subject, text }`, where `kind` is `'return'`, `'recall'` or `'warranty'`. `claimNote` stays and is used for the `'warranty'` kind.
+
+9.2 WHEN the purchase has a possible recall match that the user has not dismissed with `Not my model`, and the return window is closed, THE SYSTEM SHALL return `kind: 'recall'` with the title `Recall remedy request`, the subject `Recall remedy request: <item>`, and a text that names the item (with its model when present, where and when it was bought), cites the CPSC recall number and the recall title, gives the notice link, and asks for the remedy the notice states.
+
+9.3 WHEN the recall has remedy options, THE SYSTEM SHALL name them in the notice's order and in plain words (`Refund` as `a refund`, `Repair` as `a repair`, `Replace` as `a replacement`, joined with commas and `or`). Options with other words SHALL be left out. WHEN none are left, or the field is missing, THE SYSTEM SHALL instead ask `Please tell me what remedy the recall offers.`
+
+9.4 THE SYSTEM SHALL end the recall text with `I can provide my receipt.`, never say a receipt is attached, and never contain `undefined`, `null` or an empty label.
+
+9.5 WHEN a purchase has no open recall match, THE SYSTEM SHALL keep the warranty claim of requirement 2 unchanged. WHEN the user dismisses the match with `Not my model`, THE SYSTEM SHALL use the warranty claim from then on.
+
+9.6 THE SYSTEM SHALL use the match with the highest score when there is more than one. The sample purchase `Harkla sensory swing` (recall 27060) is the demo case.
+
+## Requirement 10: Return wording while the return window is open (app)
+
+**User story:** As a buyer, I want the sheet to offer a return request while I can still just return the thing.
+
+### Acceptance criteria
+
+10.1 WHILE the return window of the purchase has not closed, THE SYSTEM SHALL return `kind: 'return'` from `claimMessage`, whether or not the purchase has a recall match, with the title `Return it`, the subject `Return request: <item>`, and a text that reads `I would like to return my <item>, bought on <day> within the return window ending <day>.` (the model, the shop and the price are added as in `claimNote` when present), then `Please let me know how to send it back and how I will be refunded.` and `I can provide my receipt.`.
+
+10.2 WHEN the return window has closed, THE SYSTEM SHALL use the recall request (requirement 9) when there is an open match, and the warranty claim otherwise.
+
+10.3 THE SYSTEM SHALL write days as in requirement 2.3, without a `Date` object.
+
+10.4 THE SYSTEM SHALL show the `Claim reminder` button under the conditions of requirement 3 (while the warranty has not lapsed). The sheet opened from it takes its title, text and `Email` subject from `claimMessage`, and keeps the actions `Copy`, `Email` and `Add to calendar` in that order.
+
+## Requirement 11: The calendar file is still opt-in
+
+### Acceptance criteria
+
+11.1 THE SYSTEM SHALL download a file only when `Add to calendar` is pressed in the sheet, in all three kinds. Opening the sheet, `Copy` and `Email` SHALL download nothing.
+
+11.2 THE SYSTEM SHALL keep the file of requirement 3.3 for all three kinds (the warranty lifespan, `Warranty claim: <item>`, the three alarms, the `claimNote` text).
+
+## Requirement 12: Tests for the amendment
+
+### Acceptance criteria
+
+12.1 THE SYSTEM SHALL have `cpsc.test.ts` cases, from fixtures, for `remedies` present, absent, empty and with blank or repeated options, and for the recall number.
+
+12.2 THE SYSTEM SHALL have `claim.test.ts` cases for the three kinds, the remedy wording, the missing-remedy line, and a recall list without `remedies`.
+
+12.3 THE SYSTEM SHALL have `app.test.ts` cases for: the Harkla sample opening the recall request, a dismissed match going back to the warranty claim, an open return window opening `Return it`, and no download until `Add to calendar`.
+
+12.4 THE SYSTEM SHALL update the e2e expectations in `apps/warranty-wraith/e2e` that the new wording changes, and add a case for the Harkla recall message. The agent cannot run Playwright, so the reviewer runs them.

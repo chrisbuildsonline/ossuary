@@ -766,3 +766,72 @@ A sixth juror caught the rows mid-count: the tickers counted up, so a row said "
 43.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e/summon.spec.ts` that assert the old behaviour, and the run summary SHALL list each one. Playwright is not run by the builder.
 
 43.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 45 to 49. A failure only in the files of the parallel Warranty Wraith, bone-forge template, core schema or launcher page and hero runs is noted and does not block. This spec edits only `apps/launcher/src/summon/*` and `apps/launcher/e2e/summon.spec.ts`.
+
+
+## Requirement 44: A place to keep it
+
+**User story:** As a visitor who raises "Passport", I want the app to know where each passport is kept, so a raised app differs from another by more than its motif and palette.
+
+A seventh juror found that raised apps differ only by motif and palette. This requirement gives a raised app one more field, driven only by the spec: the bone-forge template app has no word of it.
+
+### Acceptance criteria
+
+44.1 THE SYSTEM SHALL add one optional text field to the summon form, labelled "Where is it kept" with a hint that says it is optional and takes up to 6 places separated by commas ("Hallway, Kitchen, Garage"). The label SHALL be tied to the field with `for` and `id`, and the hint and any error SHALL be tied with `aria-describedby`. The field is not required, and an empty field leaves the built spec as it was before this requirement.
+
+44.2 THE SYSTEM SHALL provide `parsePlaces(text)` in `build-spec.ts`. It SHALL be pure and SHALL split the text on commas, trim each part, drop blank parts, and drop a part whose option value (its folded slug) repeats an earlier one, keeping the first spelling. It SHALL NOT cut the list, so `buildSpec` can report a list that is too long.
+
+44.3 THE SYSTEM SHALL accept an optional `places` list (an array of strings) in the `buildSpec` input. WHEN the list has 1 to 6 places, THE SYSTEM SHALL add to the entity an optional `enum` field with key `place` and label "Where", whose options are the places in order (value: the folded slug of the label, or `place-<n>` when the label has no usable letters or digits; label: the place as typed), and SHALL set `entity.summaryFields` to `["place"]`. Because the generic card, row and add sheet read the spec's fields and `summaryFields`, a raised app shows the place on its cards and in its add sheet with no code of its own.
+
+44.4 WHEN `places` is absent or empty, THE SYSTEM SHALL build exactly the spec it built before: no `place` field and no `summaryFields`.
+
+44.5 IF `places` is not an array of strings, has more than 6 entries, or has an entry that is blank or longer than 40 characters, THEN THE SYSTEM SHALL return an issue `places: <message>` ("Use 6 places or fewer.", "Each place needs a name of 40 characters or fewer.") and no spec. The form SHALL show that issue next to the field with `aria-describedby`, and "Raise it" SHALL be disabled, as for any other field (2.6).
+
+44.6 THE SYSTEM SHALL show the field and its result in the live JSON like every other input (4.1), and the spec SHALL pass `parseBoneSpec`.
+
+44.7 THE SYSTEM SHALL let a preset carry a list of places. Passport carries "Drawer, Safe, Travel bag", Gym pass "Wallet, Gym bag", Sourdough starter "Fridge, Counter" and Car inspection none. WHEN a preset chip is activated, THE SYSTEM SHALL set the field to the preset's list (or empty), and SHALL treat the field as not changed by the visitor again.
+
+44.8 WHEN the visitor types in the name field, THE SYSTEM SHALL empty the places field unless the visitor has edited it since the last preset chip, so a preset's places are not carried onto a thing of the visitor's own. The input is updated in place, so focus is not lost. This follows 20.1.
+
+44.9 WHEN a shared link (35.7) fills the form from a spec that has a `place` field of kind `enum`, THE SYSTEM SHALL fill the places field with the labels of its options, so raising from the form keeps them. `places` is a pure function of the spec (`placesOf(spec)`, in `build-spec.ts`), and it SHALL return an empty list for a spec with no such field.
+
+44.10 THE SYSTEM SHALL NOT add a string, a key or a branch to the bone-forge template, to `packages/ossuary-core` or to any app for this. The only new words are in the launcher's summon module, and `place` is a key of the built spec.
+
+## Requirement 45: Copy that reads naturally
+
+**User story:** As a visitor who typed "Smoke alarm battery", I do not want "Add Smoke alarm battery" and "No Smoke alarm battery yet.", which read as machine-made.
+
+This amends 3.7 and 20.4.
+
+### Acceptance criteria
+
+45.1 THE SYSTEM SHALL build the copy of every spec with the same three strings, whatever the name: `copy.addLabel` "Add one", `copy.emptyTitle` "Nothing here yet" and `copy.emptyBody` "Add your first one to watch it count down." (no full stop after the title).
+
+45.2 THE SYSTEM SHALL keep the strings in the spec's `copy` fields, so the template app reads them from the spec and the JSON shows them. The name is still the wordmark and the spec `name`, and it no longer appears in the copy.
+
+45.3 THE SYSTEM SHALL keep the summon page's frame skeleton in step: its pill shows the spec's `copy.addLabel`.
+
+45.4 THE SYSTEM SHALL keep every copy string within the schema's text limit and free of domain words.
+
+## Requirement 46: Samples are kept somewhere
+
+**User story:** As a visitor who raised "Passport" with places, I want the three samples to show a place, so the cards read as real ones at once.
+
+This extends 16.2 and 21.
+
+### Acceptance criteria
+
+46.1 WHEN the spec has a `place` field (44.3), THE SYSTEM SHALL give the three samples of `buildSamples` the options in order, the first sample the first option, the second the second and the third the third, wrapping back to the first when there are fewer options than samples. With no `place` field, the samples are as they were.
+
+46.2 THE SYSTEM SHALL keep `buildSamples` pure and deterministic, and keep every other property of 16.2, 16.3 and 21 (the stages reached, every required field filled, the names).
+
+46.3 THE SYSTEM SHALL use the exported `PLACE_KEY` of `build-spec.ts` to find the field, so the key is written in one place.
+
+## Requirement 47: The gate stays green
+
+47.1 THE SYSTEM SHALL keep every existing unit test green. A test that asserts the old copy ("Add <name>", "No <name> yet.", "Add your first <name>.") SHALL be updated in the same task that changes the copy and keep checking what it checked before (the copy sits in the spec and follows the schema).
+
+47.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e` that read the old add label, and the run summary SHALL list each one changed or added. Playwright is not run by the builder.
+
+47.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 50 to 53, and keep `bun run hook:boundary` and `bun run hook:spec` green. This spec edits only `apps/launcher/src/summon/{build-spec,presets,samples,summon,look}.ts` with their tests, `apps/launcher/e2e` and `.kiro/specs/summon-an-app`. A failure only in `apps/warranty-wraith` (a parallel run) is noted and does not block.
+
+47.4 THE SYSTEM SHALL state in the run summary that the bone-forge template app has no filter chips, so "filters" of the request are met only as far as the generic card line and add sheet show the place, and that a filter would need a core or template change outside this spec's paths.

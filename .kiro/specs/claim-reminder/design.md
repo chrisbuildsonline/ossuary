@@ -84,3 +84,45 @@ A clipboard that is blocked is not an error screen: the text is selected and the
 - **`href` actions as real links**: a `mailto:` must be a link for keyboard and screen reader users and for mail handlers; `oss-button` wraps a native `<button>` and has no `href`, and changing it would reach every screen.
 - **`copy.doneLabel`** rather than a new `actions.done` block: `copy` already holds the add label, and the design doc's `actions.done.label` is not in the schema yet. One optional string is the smallest change.
 - **Warranty Wraith's done label is the single word `Returned`**, not `Returned or replaced`. On a 390 px phone the long label was shortened to its first word, so the visible text no longer matched the accessible name and axe flagged the button (`label-content-name-mismatch`); at 900 px the long label pushed the top bar 30 px past the screen. One word fits both widths and keeps the visible text equal to the name. It still covers a return and a replacement under warranty.
+
+
+
+## Amendment: recall remedy request and return wording
+
+A seventh juror found that the recall match and the claim were two separate things. The claim sheet now chooses its message from the purchase: a return request while the return window is open, a recall remedy request when there is an open recall match, and the warranty claim otherwise. Where this section differs from the text above, this section wins.
+
+```
+apps/warranty-wraith/src/data/cpsc.ts        Recall.remedies (optional), mapper keeps RemedyOptions[].Option
+apps/warranty-wraith/src/claim.ts            claimMessage -> { kind, title, subject, text }
+apps/warranty-wraith/src/app.ts              the Claim reminder click uses claimMessage
+apps/warranty-wraith/e2e/                    claim-sheet.spec.ts and others, a Harkla case
+```
+
+### Components and interfaces
+
+- **`Recall`** gains `remedies?: string[]`. The recall number is `Recall.id` already (`RecallNumber`), so no second field is added for it. The mapper's zod row gains `RemedyOptions: z.array(z.object({ Option: z.string().nullish() })).nullish()`. A row without it, or with a malformed list, still maps (the field is `nullish`; the list items are read leniently), with `remedies: []`. The type stays optional because `src/data/recalls.json` is only rebuilt by the reviewer, and every reader uses `recall.remedies ?? []`.
+- **`claimMessage(values, ctx)`**: `ctx` is `{ warrantyEnds: string; returnEnds?: string; returnOpen: boolean; recall?: Recall }`. It is pure and has no clock: the app decides `returnOpen` from the engine's stage of the `return_window` lifespan (not the dead tone). The choice is: `returnOpen` and `returnEnds` give `return`; else a `recall` gives `recall`; else `warranty` with `claimNote`.
+  - `return`: title `Return it`, subject `Return request: <item>`, text lines `Hello,`, blank, `I would like to return my <item>[ (model <m>)], bought [at <shop> ]on <day>[ for $<p>] within the return window ending <day>.`, blank, `Please let me know how to send it back and how I will be refunded.`, `I can provide my receipt.`.
+  - `recall`: title `Recall remedy request`, subject `Recall remedy request: <item>`, text lines `Hello,`, blank, `My <item>[ (model <m>)], bought [at <shop> ]on <day>[ for $<p>], may be covered by CPSC recall <id>: <recall title>`, `Notice: <url>`, blank, then either `Please provide the remedy the notice states: a refund, a repair or a replacement.` or, with no usable remedy, `Please tell me what remedy the recall offers.`, then `I can provide my receipt.`.
+  - Remedy words: `refund`, `repair`, `replace` (case-insensitive) become `a refund`, `a repair`, `a replacement`; other options are left out; duplicates are dropped; the join is `a, b or c`.
+  - The shared "item, model, where, when, price" phrase is one private helper that `claimNote` uses too, so its output does not change (its tests stay as they are).
+- **Click handler**: `matches.get(entry.id)?.[0]?.recall` is the top open match (`openMatches` already drops dismissed ids and sorts by score). `returnOpen` is `lifespans.find(id === 'return_window')` with a tone other than `dead`. The sheet is opened with the message's title and text, and the `mailto:` subject is the message's subject. `claimOpen` keeps holding the warranty note for the calendar file, so the file does not change with the kind.
+
+### Error handling
+
+A recall list without `remedies` (the file built before this change) asks what remedy the recall offers. A recall row with no `RemedyOptions` is not skipped. If there is no `return_window` lifespan in the spec, the return wording never shows.
+
+### Testing strategy
+
+- `cpsc.test.ts`: fixture rows with `RemedyOptions` of `Repair`, `Refund`, `Replace`, with blank and repeated entries, with `[]`, with `null`, and with none, plus the recall number in `id`. No test reads `recalls.json` for the new field.
+- `claim.test.ts`: `claimMessage` for the three kinds, whole-text expectations, remedy joins for one, two and three options, unknown options only, and a recall object without `remedies`; no `undefined` or `attached` in any text; return wins over recall.
+- `app.test.ts`: a purchase built to match a recall passed in `deps.recalls` (a fixture, not the bundled file) opens the recall request; `Not my model` brings the warranty claim back; an open return window opens `Return it`; opening the sheet, `Copy` and `Email` download nothing, and `Add to calendar` downloads the same file as before.
+- e2e (listed, not run by the agent): the demo's Harkla swing opens a sheet titled `Recall remedy request` whose text holds `27060` and the notice link; the other claim-sheet cases use a purchase whose return window is closed, or expect `Return it` where the window is open.
+
+### Decisions and alternatives
+
+- **Remedies on the recall record** rather than looked up at click time: the data stays offline and the app reads it with no new code path.
+- **`remedies` optional in the type, always written by the mapper**: the old `recalls.json` stays valid until the reviewer rebuilds it.
+- **No second field for the recall number**: `id` already is `RecallNumber`, pinned by the existing mapper test.
+- **Return wording wins over a recall** while the window is open: a return is the quickest remedy and needs no notice; once it closes, the recall is the better ask than a warranty repair.
+- **The calendar file stays the warranty claim reminder** in every kind. Its deadline is the end of the warranty, so its text stays the warranty note. This keeps requirement 3.3 and its tests as they are.

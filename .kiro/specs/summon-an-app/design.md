@@ -48,7 +48,7 @@ function buildSpec(input: SummonInput): { spec?: BoneSpec; issues: string[] };
 - **Entity:** `name` (text, required) is the `titleField`. Each lifespan gets a date field `start_<n>`, required, labelled "Start date" or "Start of <label>" (Requirement 15.4).
 - **Lifespan:** `{ id: slug(label) (with -2, -3 on a clash), label, startField, base: { type: 'duration', amount, unit }, stages }`.
 - **Stages:** `days = amount * {1, 7, 30, 365}[unit]`. Candidates are `fresh` (first), `soon` at `max(1, ceil(0.25 * days))`, `urgent` at `max(1, ceil(0.07 * days))` and `dead` (last). A middle stage is kept only when its threshold is strictly below the previous kept one. Labels are plain words ("Active", "Ending soon", "Last days", "Ended"; "Fresh" before Requirement 15.5). A 1-day lifespan keeps `soon` at 1 and drops `urgent`.
-- **Theme and copy:** the palette picks `accent`, `accentInk`, `accentTint`, `canvas` and `display` from the existing themes (`ember` is Pantry Reaper's, `spectral` Warranty Wraith's, `slate` the launcher's, `verdigris` the Library Lich theme). The motif comes from the input. The empty state and add label are built from the name ("Add your first <name>", "Add <name>"), with no domain words.
+- **Theme and copy:** the palette picks `accent`, `accentInk`, `accentTint`, `canvas` and `display` from the existing themes (`ember` is Pantry Reaper's, `spectral` Warranty Wraith's, `slate` the launcher's, `verdigris` the Library Lich theme). The motif comes from the input. The copy is the same for every name: "Add one", "Nothing here yet", "Add your first one to watch it count down." (Requirement 45; it was built from the name before).
 - The output goes through `parseBoneSpec`. Its issues come back as `path: message`. Input errors (0 or 5+ lifespans, blank label, amount not a whole number from 1 to 999, unknown unit, motif or palette) are reported first and return no spec.
 
 ### The shared boundary function (`scripts/boundary-rules.ts`)
@@ -557,3 +557,25 @@ apps/launcher/src/summon/summon.css          iframe hidden, inert and then shown
 ### 43. Gate
 
 Each task updates the tests that assert the old behaviour in the same step. `apps/launcher/e2e/summon.spec.ts` is edited for: the step order and the loading after the settle, the check rows' ticker, "Waiting", and a new case for the real app in the grown frame and the full screen link. The summary lists each. Playwright is not run by the builder.
+
+
+## Places and natural copy (Requirements 44 to 47)
+
+A raised app should differ by more than motif and palette, and its words should not read as filled-in templates. The change is a spec change: the builder writes one more field and three fixed strings, and the generic template app already renders both (`fieldText` and `shortLine` in core read `entity.summaryFields` and enum labels; the add sheet draws an enum as a segmented control up to 4 options and a select above). Nothing is added to the template, core or any app.
+
+```ts
+export const PLACE_KEY = 'place';
+export const MAX_PLACES = 6;
+interface SummonInput { /* ... */ places?: string[] }          // optional; absent or [] builds the old spec
+export function parsePlaces(text: string): string[];            // split ",", trim, drop blanks and slug duplicates; never cuts
+export function placesOf(spec: BoneSpec): string[];             // option labels of an enum field "place", else []
+```
+
+- **Field:** with 1 to 6 places `buildSpec` appends `{ key: 'place', kind: 'enum', label: 'Where', options }` after the date fields and sets `entity.summaryFields: ['place']`. The field is not `required`: the add sheet's segmented control starts with nothing chosen, so a required place would stop "Save item" until one is picked. Option `value` is the folded slug (`fold(label, '-')`, or `place-<n>` when empty), `label` the place as typed. `parsePlaces` removes slug duplicates, so the schema's unique-option rule cannot trip. Without places the spec is byte-for-byte what it was.
+- **Input errors:** `places` that is not an array of strings, longer than 6, or has a blank entry or one over 40 characters is an input issue with path `places`, reported with the others before anything is built. The form maps the `places` path to the field's error line.
+- **Form:** the field sits below the lifespans and above the motif, labelled "Where is it kept", with a hint ("Optional. Up to 6, separated by commas.") joined by `aria-describedby`, plus the error when there is one. State keeps the raw text; `inputOf` runs `parsePlaces` on it. A preset chip sets the text from `Preset.places` (a `string[]` joined with ", ") and clears `placesTouched`. A keystroke in the name field empties the text in place unless `placesTouched` (it follows `lengthTouched`, 20.1). A shared link fills the text from `placesOf(decoded)` and sets `placesTouched`, because `inputFromSpec` in `share.ts` knows nothing of places and `share.ts` is outside this spec's paths.
+- **Copy:** `copy: { emptyTitle: 'Nothing here yet', emptyBody: 'Add your first one to watch it count down.', addLabel: 'Add one' }`. These are the spec's own `copy` fields, which the template reads (`copy.addLabel` for the pill, `copy.emptyTitle` and `copy.emptyBody` for the empty state). Because the strings no longer hold the name they need no escaping or length cut. The frame skeleton's pill reads `spec.copy.addLabel`.
+- **Samples:** `buildSamples` sets `item[PLACE_KEY]` to `options[i % options.length].value` for sample `i` when the spec has an enum `place` field. `fillItem` still fills the first option for the checks.
+- **Presets:** Passport "Drawer, Safe, Travel bag", Gym pass "Wallet, Gym bag", Sourdough starter "Fridge, Counter", Car inspection none.
+- **Not done:** the template has no filter chips (none found in `app.ts` or in core's list), so the place shows on the card's short line and in the add sheet. A filter row would be a template or core change, outside this spec's paths.
+- **Tests:** `build-spec.test.ts` (field, `summaryFields`, absent equals old spec, limits and issues, slug duplicates, `parsePlaces`, `placesOf`, copy strings), `samples.test.ts` (places by index, wrap, none without a field), `summon.test.ts` (field, errors, presets, typed name clears, JSON, shared link fills it). Existing assertions of the old copy move with the code. E2E: the add pill name in `apps/launcher/e2e/summon.spec.ts`.
