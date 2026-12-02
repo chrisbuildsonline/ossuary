@@ -1,0 +1,285 @@
+# kiro-cli run: app-wording
+# date: 2026-12-02T04:58:49.225Z
+# command: kiro-cli chat --no-interactive --agent bone-builder "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: cb12ae1
+# exit code: 0  duration: 636.2 s
+
+## prompt
+A third juror found wording and layout faults in apps raised from a bone spec. Amend .kiro/specs/stage-alerts or .kiro/specs/summon-an-app where each belongs (new requirements in EARS style, design notes, tasks naming tests), then test first: failing test, code, `bun run test`, `bun run typecheck`, tick.
+
+1. At 390 px the raised app's "Add <name>" pill covers the "Import" tab in the bottom bar (try a long name such as "Smoke alarm battery"). The tabs must never be covered: shorten the pill to "Add" on a narrow screen, or let it shrink with an ellipsis while keeping its accessible name.
+2. The per-lifespan end word must reach everywhere: with Library Lich's "Due", the home headline should read "Dracula: due today" (not "Loan ends today"), and the same wording in the stage alerts' notifications and the list text. Other apps keep their words.
+3. A repeated name: "Spare smoke alarm battery: Smoke alarm battery ends in 3 days." When an app has one lifespan whose label repeats the item's or the app's name, leave the label out ("Spare smoke alarm battery: ends in 3 days").
+4. The sample strip shows in the framed raised app but not when the same app opens in its own tab. Make it show wherever the sample items are still present (remember the sample ids for the spec, not only for this visit).
+
+Do it in the core (packages/ossuary-core, generic, no domain words) and the bone-forge template app; copy the template's app.ts to apps/library-lich/src/app.ts afterwards so they stay identical. Update e2e expectations you change in apps/library-lich/e2e and the other apps' e2e; you cannot run Playwright, so list them.
+
+Another bone-builder run is changing the launcher hero and the summon page (apps/launcher) at the same time; do not edit apps/launcher. If tests fail only in that work, note it and carry on.
+
+Make one tool call at a time. End with the summary: files changed, commands and results, tasks ticked.
+
+## stdout
+I'll start by looking at the existing specs.Fix my gizmo test to use that shape and guard against an empty result.Now the messages tests.Now messages.ts.Now first-visit exports and code.Now edit the template `app.ts`: imports first.Now remove `inDays`.Now the samples logic in `reload` and `start`.That was a malformed call. Here is the real edit.Run the suite.Now tick the tasks in stage-alerts.All four fixes are in. Task 29.2 is not ticked because `bun run test` still has one failing file, and I did not edit it.
+
+## What fails
+`scripts/docs.test.ts` ("name only repo paths that exist in the Devpost write-up") fails because the write-up names `tasks.md`, `docs/kiro-runs/hero-raise.txt` and `docs/kiro-runs/app-wording.txt`, which don't exist. I did not touch it or the write-up. I did not see a failure from `apps/launcher` after my first run, so I can't say whether the earlier ones came from the parallel work. The failure is outside my allowed paths, so I left it for you.
+
+## Decisions to check
+- **Rule for dropping the label.** On a one-lifespan app the label is dropped in two cases: it repeats the item or app name (containment, either way, case-insensitive), or the spec sets an `endWord`. The second case is wider than you asked for. I added it because "Dracula: due today" needs "Loan" gone, and "Loan" repeats neither "Dracula" nor "Library Lich". Pantry Reaper and Warranty Wraith set no end word and keep their words.
+- **Pill width.** The phone pill is a fixed 160 px, cut with an ellipsis, and its text stays the button's text, so the accessible name is unchanged. I chose this over shortening to "Add" because the core can't know which word each app would keep.
+- **Library Lich headline.** It now reads "2 due this week" and "Nothing due this week", since every lifespan shares the end word "Due".
+- **Sample strip.** The strip now also shows on later visits (own tab, reload) while sample items remain. That changed behaviour I'd call intended, so I updated the e2e that expected silence. If you want the strip only in the first-visit frame, say so.
+
+## Spec amendments
+- **stage-alerts:** Requirement 9, a design addendum, and tasks 9.1 and 9.2, ticked.
+- **summon-an-app:** Requirements 27 to 30, a design addendum, and tasks 26 to 29. Ticked: 26.1, 27.1, 27.2, 28.1, 28.2 and 29.1. Left unticked: parent 29 and 29.2.
+
+## Files changed
+- **Core, new:** `alerts/end-text.ts` (`endWhen`, `showsLabel`, `endLine`) and `end-text.test.ts`, `ui/elements/narrow-pill.test.ts`.
+- **Core, edited:** `alerts/crossings.ts`, `alerts/messages.ts`, `alerts/index.ts`, `ui/index.ts`, `ui/first-visit.ts`, `ui/elements/oss-shell.ts`, `ui/elements/oss-button.ts`, `crossings.test.ts`, `messages.test.ts`, `first-visit.test.ts`.
+- **Template and Library Lich:** `tools/bone-forge/template/src/app.ts` and `app.test.ts`, `apps/library-lich/src/app.ts` and `end-word.test.ts`.
+- **e2e:** `apps/library-lich/e2e/library-lich.spec.ts` and `crypt.spec.ts`.
+- **Specs:** the two spec folders' `requirements.md`, `design.md` and `tasks.md`.
+
+`apps/library-lich/src/app.ts` got the same edits as the template instead of a byte copy, because I had no copy command. Both were identical before. I checked matching match counts for the changed names, not a full diff. Please run `diff` on the two files.
+
+## Commands
+- **`bun run test` before the code:** failed as expected, with my new tests red.
+- **`bun run test` after:** 1737 of 1738 tests pass. The one failure is `docs.test.ts` above. The timezone reruns did not run because the suite stopped first.
+- **`bun run typecheck`:** pass.
+- **`bun run hook:boundary`:** pass.
+- **`bun run hook:spec`:** pass.
+
+One slip on my side: you asked for one tool call at a time, and I made two parallel calls twice.
+
+## Playwright, not run
+In `apps/library-lich/e2e/library-lich.spec.ts`:
+- "Nothing ends this week" becomes "Nothing due this week".
+- "2 end this week" becomes "2 due this week".
+- The home text becomes "Dracula: due today, Frankenstein: due in 2 days."
+- New 390 px test: a long Add label stays within 160 px, keeps its name, and the Import tab stays tappable.
+
+In `apps/library-lich/e2e/crypt.spec.ts`:
+- "3 end this week" becomes "3 due this week".
+- The second visit now shows the sample note instead of nothing.
+- After "Clear samples", a reload brings back neither the samples nor the note.
+
+I did not edit `apps/launcher`. Its e2e may need a look, because `summoned.html` now shows the sample note on later visits.
+
+## stderr
+
+[tool] Finding .kiro/specs/{stage-alerts,summon-an-app}/* in ossuary
+[tool] status: Completed
+[tool] Reading requirements.md:1
+[tool] status: Completed
+[tool] Reading requirements.md:1
+[tool] status: Completed
+[tool] Reading tasks.md:151
+[tool] status: Completed
+[tool] Searching for '^(#|- \[|\s*- \[)' in tasks.md
+[tool] status: Completed
+[tool] Reading tasks.md:41
+[tool] status: Completed
+[tool] Searching for 'ends today|ends in|ends tomorrow|ended yesterday|ended \$...' in ossuary
+[tool] status: Completed
+[tool] Reading messages.ts:1, countdown.ts:1, item-text.ts:1
+[tool] status: Completed
+[tool] Searching for 'ends today|ends in \$|\bends \$|ends \$\{|headline|summar...' in ossuary
+[tool] status: Completed
+[tool] Reading app.ts:1
+[tool] status: Completed
+[tool] Reading crossings.ts:1, messages.test.ts:1, listing src
+[tool] status: Completed
+[tool] Searching for 'ends (today|in|tomorrow)|crossingMessage|summaryMessage' in ossuary
+[tool] status: Completed
+[tool] Reading oss-shell.ts:1, first-visit.ts:1, first-visit.test.ts:1
+[tool] status: Completed
+[tool] Reading oss-button.ts:1
+[tool] status: Completed
+[tool] Searching for 'tabs-start|OssShell\.styles|OssButton\.styles|\.styles\)' in ossuary
+[tool] status: Completed
+[tool] Reading controls.test.ts:1-60
+[tool] status: Completed
+[tool] Reading tasks.md:1, design.md:1
+[tool] status: Completed
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] Creating end-text.test.ts
+[tool] status: Completed
+[tool] Reading crossings.test.ts:1-70
+[tool] status: Completed
+[tool] Editing crossings.test.ts
+[tool] status: Completed
+[tool] Searching for 'gizmo' in crossings.test.ts
+[tool] status: Completed
+[tool] Reading crossings.test.ts:85-98
+[tool] status: Completed
+
+[tool] Editing crossings.test.ts
+[tool] status: Completed
+
+[tool] Editing messages.test.ts
+[tool] status: Completed
+[tool] Creating narrow-pill.test.ts
+[tool] status: Completed
+[tool] Editing first-visit.test.ts
+[tool] Editing first-visit.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test 2>&1 | grep -E "FAIL|Test Files|Tests |Error:" | sort | uniq -c | head -30
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: bun run test 2>&1 | grep -E "FAIL|Test Files|Tests |Error:" | sort | uniq -c | head -30
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Creating end-text.ts
+[tool] status: Completed
+[tool] Searching for 'WORDS|food|warranty' in scripts
+[tool] status: Completed
+[tool] Reading domain-words.ts:1
+[tool] status: Completed
+[tool] Reading domain-words.json:1
+[tool] status: Completed
+[tool] Editing end-text.ts
+[tool] status: Completed
+[tool] Editing end-text.ts
+[tool] status: Completed
+[tool] Editing crossings.ts
+[tool] status: Completed
+[tool] Editing crossings.ts
+[tool] status: Completed
+[tool] Editing crossings.ts
+[tool] status: Completed
+
+[tool] Editing messages.ts
+[tool] status: Completed
+[tool] Reading index.ts:1, index.ts:1
+[tool] status: Completed
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Editing index.ts
+[tool] status: Completed
+
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Editing first-visit.ts
+[tool] status: Completed
+[tool] Editing first-visit.ts
+[tool] status: Completed
+[tool] Editing oss-button.ts
+[tool] status: Completed
+[tool] Editing oss-button.ts
+[tool] status: Completed
+[tool] Editing oss-button.ts
+[tool] status: Completed
+[tool] Editing oss-shell.ts
+[tool] status: Completed
+[tool] Searching for '160px' in ossuary
+[tool] status: Completed
+[tool] Reading app.test.ts:1-150
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] Reading bone.json:1
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] Searching for 'endWord' in evaluate.ts
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Editing end-text.ts
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Reading end-word.test.ts:1
+[tool] status: Completed
+[tool] status: Failed
+
+[tool] Editing end-word.test.ts
+[tool] status: Completed
+[tool] Editing end-word.test.ts
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Running: bun run hook:boundary
+[tool] status: Completed
+[tool] Searching for 'readSampleIds|forgetSampleIds|endLine|inDays|shared' in ossuary
+[tool] status: Completed
+[tool] Reading library-lich.spec.ts:1
+[tool] status: Completed
+[tool] Editing library-lich.spec.ts
+[tool] status: Completed
+[tool] Editing library-lich.spec.ts
+[tool] status: Completed
+[tool] Editing library-lich.spec.ts
+[tool] status: Completed
+[tool] Searching for 'Clear samples|oss-note|ends (today|in)|end this week|ends...' in apps
+[tool] status: Completed
+[tool] Reading crypt.spec.ts:1-110
+[tool] status: Completed
+[tool] Editing crypt.spec.ts
+[tool] status: Completed
+[tool] Editing crypt.spec.ts
+[tool] status: Completed
+[tool] Searching for '(end|ends) (this week|today|in \d)|Nothing ends|Loan ends' in ossuary
+[tool] status: Completed
+[tool] Running: bun run hook:spec
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed

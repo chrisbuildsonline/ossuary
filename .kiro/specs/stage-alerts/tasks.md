@@ -29,3 +29,8 @@ Rules for every task: write the failing test first, then the least code that mak
 
 - [x] 8. Wrap-up
   - [x] 8.1 Run `bun run test`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`. Fix every failure. Leave e2e and the README, `docs/DEMO.md` and write-up lines (outside the agent's paths) to the reviewer. _Requirements: 7.1, 8.3_
+
+
+- [x] 9. End words and repeated labels. Test first, see it fail, then code. Run `bun run test` and `bun run typecheck` after each task.
+  - [x] 9.1 Write `packages/ossuary-core/src/alerts/end-text.test.ts` first (`endWhen` default and "Due" for 0, 1, 2, -1, -3 days; blank word is the default; `showsLabel` for one lifespan repeating the item title, repeating the app name, an end word set, none of these, and for two lifespans; `endLine` both shapes). Then add `end-text.ts` and export it from `alerts/index.ts` and `ui/index.ts`. _Requirements: 9.2, 9.4, 9.6, 9.7_
+  - [x] 9.2 Add cases to `crossings.test.ts` (a crossing carries `endWord` and `hideLabel` only when they apply, and equals the old shape otherwise) and `messages.test.ts` ("Due soon. Loan due in 2 days."; "Soon. Ends in 3 days." with the label left out; the old strings unchanged). Then change `crossings.ts` and `messages.ts`. _Requirements: 9.1, 9.3, 9.5_

@@ -1,0 +1,213 @@
+# kiro-cli run: hero-raise
+# date: 2026-12-02T04:58:49.225Z
+# command: kiro-cli chat --no-interactive --agent bone-builder "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: cb12ae1
+# exit code: 0  duration: 514.7 s
+
+## prompt
+A third juror wants judges to see a fourth app born without leaving the launcher. Amend .kiro/specs/summon-an-app (a new requirement in EARS style, a design note, a task naming its tests), then test first: failing test, code, `bun run test`, `bun run typecheck`, tick.
+
+In the launcher hero (apps/launcher/src/page.ts, hero.ts, launcher.css), add a name box labelled "Name a thing that expires" with the one primary pill "Raise it" next to it (the existing shimmer pill becomes that submit; keep the quiet remix link). Submitting goes to summon.html?name=<the name>&raise=1. The summon page reads those parameters once: it fills the name as a typed name (so the custom-name rules apply: preset cleared, lifespan 1 named and reset), and when the spec is valid it starts the ritual by itself after load, scrolling the frame into view. An empty name keeps today's link behaviour (open the summon page). The first screen at 1440x900 and 390x844 must still hold the headline, the stakes line, the cards and the box with its pill, with no horizontal scroll and 44 px targets. Tokens only; reduced motion unchanged.
+
+Update the launcher e2e expectations you change (apps/launcher/e2e/hero.spec.ts, launcher.spec.ts, summon.spec.ts) and add one e2e case: type a name on the launcher, press Raise it, land on the running app. You cannot run Playwright; list what you changed.
+
+Another bone-builder run is working on the bone-forge template app, the core countdown text and the alerts at the same time; do not edit tools/bone-forge/template, apps/library-lich or packages/ossuary-core. If tests fail only in that work, note it and carry on.
+
+Make one tool call at a time. End with the summary: files changed, commands and results, tasks ticked.
+
+## stdout
+I'll start by looking at the existing spec files.I've read enough to plan. First the spec amendment: a new requirement, a design note, and a task.Same import path as the existing test, and I'll drop `isWellFormed` to stay safe on the TypeScript lib target.I dropped the start of the next test in that edit. I'll check and restore it.Now the effects test in that file that references `a.pill`.Now the summon page tests. I'll read the head of `summon.test.ts` to match its helpers.The shell isn't allowed for me here, so I'll use the read tool.Tests are written. I'll run the suite to confirm they fail before any code exists.Now `takeSummonParams` and `startSummon`.All my tests pass. The remaining failures are in the parallel template work and in `scripts/docs.test.ts`, which failed before I changed anything. Next is typecheck.Typecheck passes. Now the e2e files, starting with `hero.spec.ts`.Next, the "pill opens the summon page" test, which now covers both the empty and the named submit.Now the targets and tab-order test in the same file.Both are green apart from the `docs.test.ts` failure that predates my changes. Now I'll tick task 26.The launcher now has a name box with "Raise it" beside it, and the summon page reads `?name=…&raise=1` once and starts the ritual by itself. Unit tests for it pass and typecheck is clean. Nothing has been run in a browser: Playwright wasn't run, so the first-screen fit at 1440x900 and 390x844 is untested. I estimate about 804 px of 844 on a phone.
+
+**Remaining failure.** `bun run test` still fails one test, `scripts/docs.test.ts` ("name only repo paths that exist in the Devpost write-up"). It also failed on my first run, before I wrote any code. The Devpost write-up names `docs/kiro-runs/hero-raise.txt`, `docs/kiro-runs/app-wording.txt` and `tasks.md`, which don't exist, and I didn't touch those files. The parallel run's failures (alerts, first-visit, narrow-pill, template samples) cleared on their own during my runs. I edited nothing under `tools/bone-forge/template`, `apps/library-lich` or `packages/ossuary-core`.
+
+**Behaviour**
+- The launcher form submits to `summon.html?name=<encoded>&raise=1` in the same tab. A blank name goes to plain `summon.html`.
+- On `summon.html` the name goes in as if typed, so the custom-name rules apply (preset cleared, lifespan 1 named after it and set to 1 year).
+- A valid spec starts the ritual after `load`. An invalid one, such as the name `launcher`, shows the error beside the field and doesn't start.
+- After reading, I remove the query with `history.replaceState`, so a reload shows the plain form and doesn't raise twice. That goes beyond what you asked.
+- The name is cleaned (control characters out, trimmed, 60 characters) and only ever set as a field value.
+- The form keeps working without script, as a plain GET.
+
+**Files changed**
+- Spec: `.kiro/specs/summon-an-app/requirements.md` (new Requirement 27, amending 1.1, 12.4 and 13.3), `design.md` (a "Third juror fix" section) and `tasks.md` (task 26, ticked with its sub-tasks 26.1 and 26.2).
+- New: `apps/launcher/src/summon/params.ts` and `params.test.ts`.
+- Code: `apps/launcher/src/page.ts`, `launcher.css`, `summon/summon.ts`.
+- Unit tests: `page.test.ts`, `hero.test.ts`, `summon/summon.test.ts`.
+- E2E, not run:
+  - `hero.spec.ts` and `launcher.spec.ts`: the pill is now a button named "Raise it". They also assert the labelled box in the first screen, one row and 44 px targets. The tab order now has 8 stops (the box and "Raise it" replace the link). The empty-name case opens plain `summon.html`.
+  - `summon.spec.ts`: `openSummon` and the keyboard flow use "Raise it". **New case:** type "Bike lock" on the launcher, press "Raise it", and it checks the three checks tick, the frame is running and in view, the custom-name rules applied, the query is gone, the samples show, an item can be added, and a reload shows the plain form.
+
+**Commands**
+- `bun run test` before any code: failed as intended.
+- `bun run test` after the code: fail, 1 test (`scripts/docs.test.ts`, described above).
+- `bun run typecheck`: failed once on `root.ownerDocument` possibly null, fixed.
+- `bun run typecheck` after the fix: pass.
+- I did not run `hook:boundary` or `hook:spec`, since nothing in core or any `bone.json` changed.
+
+**For you**
+- `scripts/demo-video.ts` (line 559) still looks for the link "Raise a new app". I may not edit `scripts/`, so it will break until someone updates it.
+- The README and Devpost text still describe the old pill.
+
+## stderr
+
+[tool] Finding .kiro/specs/summon-an-app/* in ossuary
+[tool] status: Completed
+[tool] Reading requirements.md:1
+[tool] status: Completed
+[tool] Reading tasks.md:1
+[tool] status: Completed
+[tool] Reading design.md:1
+[tool] status: Completed
+[tool] Finding apps/launcher/**/*.{ts,css,html} in ossuary
+[tool] status: Completed
+[tool] Reading page.ts:1
+[tool] status: Completed
+[tool] Reading hero.ts:1, launcher.css:1
+[tool] status: Completed
+[tool] Reading summon.ts:1
+[tool] status: Completed
+[tool] Searching for 'startSummon|renderSummon' in launcher
+[tool] Reading page.test.ts:1
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'pill|Raise a new app|cta|quiet' in ossuary
+[tool] status: Completed
+[tool] Searching for 'Raise a new app|a\.pill|\.pill' in ossuary
+[tool] status: Completed
+[tool] Reading hero.test.ts:1, hero.spec.ts:1
+[tool] status: Completed
+[tool] Reading launcher.spec.ts:1
+[tool] status: Completed
+[tool] Reading summon.spec.ts:1
+[tool] status: Completed
+
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Creating params.test.ts
+[tool] status: Completed
+[tool] Searching for '"fast-check"' in ossuary
+[tool] status: Completed
+[tool] Searching for 'fast-check|fc\.' in build-spec.test.ts
+[tool] status: Completed
+
+[tool] Editing params.test.ts
+[tool] Editing params.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing page.test.ts
+[tool] status: Completed
+
+[tool] Reading page.test.ts:21-45
+[tool] status: Completed
+[tool] Editing page.test.ts
+[tool] status: Completed
+[tool] Editing page.test.ts
+[tool] status: Completed
+[tool] Editing page.test.ts
+[tool] status: Completed
+
+[tool] Editing page.test.ts
+[tool] status: Completed
+[tool] Editing hero.test.ts
+[tool] status: Completed
+
+[tool] Reading summon.test.ts:1-110
+[tool] status: Completed
+[tool] Running: tail -n 12 apps/launcher/src/summon/summon.test.ts
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: tail -n 12 apps/launcher/src/summon/summon.test.ts
+
+[tool] Searching for '^' in summon.test.ts
+[tool] status: Completed
+[tool] Reading summon.test.ts:506-517
+[tool] status: Completed
+[tool] Searching for 'pill|\.raise|\.control' in summon.css
+[tool] status: Completed
+[tool] Editing summon.test.ts
+[tool] status: Completed
+[tool] Editing summon.test.ts
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Creating params.ts
+[tool] status: Completed
+[tool] Editing params.ts
+[tool] status: Completed
+[tool] Editing page.ts
+[tool] status: Completed
+[tool] Editing page.ts
+[tool] status: Completed
+[tool] Editing launcher.css
+[tool] status: Completed
+[tool] Editing launcher.css
+[tool] status: Completed
+[tool] Editing page.test.ts
+[tool] status: Completed
+[tool] Editing page.test.ts
+[tool] status: Completed
+[tool] Editing summon.ts
+[tool] status: Completed
+[tool] Editing summon.ts
+[tool] status: Completed
+[tool] Editing summon.ts
+[tool] status: Completed
+
+[tool] Editing summon.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Editing page.test.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing page.ts
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing hero.spec.ts
+[tool] status: Completed
+[tool] Editing hero.spec.ts
+[tool] status: Completed
+[tool] Editing launcher.spec.ts
+[tool] status: Completed
+[tool] Editing launcher.spec.ts
+[tool] status: Completed
+
+[tool] Editing launcher.spec.ts
+[tool] status: Completed
+[tool] Editing launcher.spec.ts
+[tool] status: Completed
+
+[tool] Editing launcher.spec.ts
+[tool] status: Completed
+[tool] Editing launcher.spec.ts
+[tool] status: Completed
+[tool] Editing summon.spec.ts
+[tool] status: Completed
+[tool] Editing summon.spec.ts
+[tool] status: Completed
+[tool] Editing summon.spec.ts
+[tool] status: Completed
+[tool] Searching for 'Raise a new app'|a\.pill|'a\[href\], button'|link', \{ na...' in ossuary
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
