@@ -35,6 +35,7 @@ const icons = {
   sun: [24, `<circle cx="12" cy="12" r="4.2" ${stroke} stroke-width="1.75"/><path ${stroke} stroke-width="1.75" d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/>`],
   moon: [24, `<path ${stroke} stroke-width="1.75" d="M19.6 14.6A8 8 0 0 1 9.4 4.4a8 8 0 1 0 10.2 10.2Z"/>`],
   arrow: [16, `<path ${stroke} stroke-width="1.6" d="M3 8h10M9 4l4 4-4 4"/>`],
+  bell: [24, `<path ${stroke} stroke-width="1.75" d="M6 8.5a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15 6 8.5M10.3 20.5a2 2 0 0 0 3.4 0"/>`],
 } as const;
 
 export type GlyphName = keyof typeof icons;

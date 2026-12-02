@@ -1,6 +1,22 @@
 // UI entry: importing it registers every oss-* element.
 export { deepActiveElement, tabbables, trapFocus } from './a11y/focus-trap';
-export { type Countdown, accessibleName, expirySentence, formatCountdown, longDay, shortDay } from './countdown';
+export {
+  type AlertEnv,
+  type AlertItem,
+  type AlertMessage,
+  type Alerts,
+  type AlertsOptions,
+  type AlertsState,
+  type StageCrossing,
+  alertsToast,
+  createAlerts,
+  crossingMessage,
+  nextCheckDelayMs,
+  stageCrossings,
+  summaryMessage,
+} from '../alerts/index';
+export { ALERTS_LIMITS, OssAlerts } from './elements/oss-alerts';
+export { type Countdown, DEFAULT_END_WORD, accessibleName, endClause, endLabel, expirySentence, formatCountdown, longDay, shortDay } from './countdown';
 export { type Download, downloadText, saveCalendar } from './download';
 export { dialogCss, openModal } from './elements/dialog';
 export { OssBanner } from './elements/oss-banner';

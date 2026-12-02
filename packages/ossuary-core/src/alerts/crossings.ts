@@ -1,0 +1,74 @@
+// Stage crossings: which items entered a stage with a threshold, or died, between two moments.
+// Pure: time enters only through `since` and `now`, so the same inputs give the same answer in every time zone.
+import { type Now, evaluate } from '../engine/evaluate';
+import type { StageRef } from '../engine/stage';
+import type { BoneSpec } from '../schema/bone-spec';
+import type { IsoDay } from '../schema/issues';
+import type { Item } from '../schema/item';
+
+/** One stored record: its id and its field values. */
+export interface AlertItem {
+  id: string;
+  values: Item;
+}
+
+/** One spec for every item, or a function that finds the spec of each item (undefined skips it). */
+export type SpecSource = BoneSpec | ((item: AlertItem) => BoneSpec | undefined);
+
+export interface StageCrossing {
+  itemId: string;
+  title: string;
+  lifespanId: string;
+  lifespanLabel: string;
+  /** The stage it is in now. */
+  stage: StageRef;
+  /** The stage it was in at `since`. */
+  from: StageRef;
+  expiresAt: IsoDay;
+  remainingDays: number;
+  /** True when `stage` is the dead stage. */
+  dead: boolean;
+}
+
+/** Crossings between `since` and `now`, in item order and then lifespan order. Items that do not evaluate are skipped. */
+export function stageCrossings(source: SpecSource, items: readonly AlertItem[], since: Now, now: Now): StageCrossing[] {
+  const crossings: StageCrossing[] = [];
+  for (const item of items) {
+    const spec = typeof source === 'function' ? source(item) : source;
+    if (!spec) continue;
+    const before = evaluate(spec, item.values, since);
+    const after = evaluate(spec, item.values, now);
+    if (!before.ok || !after.ok) continue;
+    const title = String(item.values[spec.entity.titleField] ?? '');
+    after.value.lifespans.forEach((life, i) => {
+      const from = before.value.lifespans[i]?.stage;
+      if (!from || life.stage.index <= from.index) return;
+      crossings.push({
+        itemId: item.id,
+        title,
+        lifespanId: life.lifespanId,
+        lifespanLabel: life.label,
+        stage: life.stage,
+        from,
+        expiresAt: life.expiresAt,
+        remainingDays: life.remaining.days,
+        dead: life.stage.tone === 'dead',
+      });
+    });
+  }
+  return crossings;
+}
+
+const MINUTE = 60_000;
+const SLACK = 1000;
+
+/**
+ * Milliseconds to wait before the next check. A stage is chosen from whole days left, so it can only change at local
+ * midnight: wait for that (plus a second of slack), but never longer than `capMs` and never less than a second.
+ * Without a known minute of day the answer is the cap.
+ */
+export function nextCheckDelayMs(now: Now, capMs: number): number {
+  if (now.minuteOfDay === undefined) return capMs;
+  const toMidnight = (1440 - now.minuteOfDay) * MINUTE + SLACK;
+  return Math.min(capMs, Math.max(SLACK, toMidnight));
+}
