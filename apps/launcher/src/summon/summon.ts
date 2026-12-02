@@ -14,6 +14,7 @@ import { ensureDocumentTokens } from '../../../../packages/ossuary-core/src/ui/s
 import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
 import { type Motif, type PaletteId, type SummonInput, type Unit, buildSpec } from './build-spec';
 import { palettes, presets } from './presets';
+import { cleanName, readSummonParams } from './params';
 import { runRitual } from './ritual';
 
 /** The pieces of the page the ritual moves things between. */
@@ -49,6 +50,8 @@ export interface SummonDeps {
   onTheme?: (theme: Theme) => void;
   /** False in a test that does not want dust, shimmer and the entrance. */
   effects?: boolean;
+  /** From the launcher's name box (requirement 27): a name to fill as if typed, and whether to start the ritual after load. */
+  initial?: { name: string; raise: boolean };
 }
 
 export interface SummonPage {
@@ -581,6 +584,32 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   renderRows();
   refresh();
 
+  // Started from the launcher's name box: the name goes in as if it was typed, so the rules of typing apply (no chip pressed,
+  // label 1 follows it, length 1 year). With raise=1 and a valid spec the ritual then starts by itself once the page has loaded.
+  let cancelStart: (() => void) | undefined;
+  const initialName = cleanName(deps.initial?.name ?? '');
+  if (deps.initial && initialName !== '') {
+    nameInput.value = initialName;
+    nameInput.dispatchEvent(new Event('input'));
+    if (deps.initial.raise && spec) {
+      const win = doc.defaultView;
+      const begin = (): void => {
+        cancelStart = undefined;
+        void raise();
+      };
+      const soon = (): void => {
+        const timer = setTimeout(begin, 0);
+        cancelStart = () => clearTimeout(timer);
+      };
+      if (doc.readyState === 'complete' || !win) soon();
+      else {
+        const onLoad = (): void => soon();
+        win.addEventListener('load', onLoad, { once: true });
+        cancelStart = () => win.removeEventListener('load', onLoad);
+      }
+    }
+  }
+
   if (deps.effects !== false) {
     fx.push(startDust(doc.body));
     fx.push(blurFade([formPanel, ritualPanel, jsonPanel], { step: 90 }));
@@ -590,6 +619,8 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     parts,
     spec: () => spec,
     stop() {
+      cancelStart?.();
+      cancelStart = undefined;
       doc.removeEventListener('oss-mode', onMode);
       shine?.stop();
       shine = undefined;
@@ -604,13 +635,30 @@ export function nowOf(date: Date): Now {
   return { day: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`, minuteOfDay: date.getHours() * 60 + date.getMinutes() };
 }
 
+/**
+ * Reads the launcher's name and raise flag from the address, once: when there is a name, the query is then removed from the
+ * address bar, so a reload or a copied address shows the plain form and never raises a second time.
+ */
+export function takeSummonParams(win: Pick<Window, 'location' | 'history'>): { name: string; raise: boolean } | undefined {
+  const found = readSummonParams(win.location.search);
+  if (!found) return undefined;
+  try {
+    win.history.replaceState(null, '', win.location.pathname);
+  } catch {
+    // An address that cannot be rewritten still gave us the name.
+  }
+  return found;
+}
+
 /** The entry of summon.html: the core tokens, the faces, then the page. The page registers no service worker. */
 export function startSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPage {
   ensureDocumentTokens();
   void loadDisplayFont('inter');
+  const initial = deps.initial ?? takeSummonParams(window);
   return renderSummon(root, {
     onTheme: (theme) => void loadDisplayFont(theme.display),
     raise: (spec, parts) => runRitual(spec, parts, { now: () => nowOf(new Date()) }),
     ...deps,
+    ...(initial ? { initial } : {}),
   });
 }

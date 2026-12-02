@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type BoneSpec, parseBoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
 import { stubReducedMotion } from '../../../../packages/ossuary-core/src/ui/effects/stubs.ts';
 import { palettes, presets } from './presets';
-import { type SummonPage, renderSummon } from './summon';
+import { type SummonPage, renderSummon, takeSummonParams } from './summon';
 
 let root: HTMLElement;
 let page: SummonPage | undefined;
@@ -513,5 +513,113 @@ describe('summon page: tokens only', () => {
     expect(html).toContain('<title>Raise a new app');
     expect(html).toContain('<meta name="theme-color" content="#0d0f14" />');
     expect(html).not.toMatch(/serviceWorker|sw\.js/);
+  });
+});
+
+describe('summon page: started from the launcher box (requirement 27)', () => {
+  const pending = () => vi.fn(async (_spec: BoneSpec) => undefined);
+  const later = (ms = 30) => new Promise((done) => setTimeout(done, ms));
+
+  it('fills the name as if it was typed: no chip pressed, label 1 follows it, length 1 year', () => {
+    mount({ effects: false, initial: { name: 'Smoke alarm battery', raise: false } });
+    expect(nameInput().value).toBe('Smoke alarm battery');
+    for (const chip of all('button.chip')) expect(chip.getAttribute('aria-pressed')).toBe('false');
+    expect(rowInput(0, 'label').value).toBe('Smoke alarm battery');
+    expect(rowInput(0, 'amount').value).toBe('1');
+    expect(q<HTMLSelectElement>('.lifespan select').value).toBe('year');
+    expect(jsonSpec().id).toBe('smoke-alarm-battery');
+    expect(jsonSpec().name).toBe('Smoke alarm battery');
+    expect(parseBoneSpec(jsonSpec()).ok).toBe(true);
+  });
+
+  it('only fills the name when raise is not set, and starts nothing', async () => {
+    const raiseFn = pending();
+    mount({ effects: false, raise: raiseFn, initial: { name: 'Passport', raise: false } });
+    await later();
+    expect(raiseFn).not.toHaveBeenCalled();
+    expect(raise().disabled).toBe(false);
+  });
+
+  it('starts the ritual once by itself with the valid spec, as if "Raise it" was pressed', async () => {
+    const raiseFn = pending();
+    mount({ effects: false, raise: raiseFn, initial: { name: 'Smoke alarm battery', raise: true } });
+    await vi.waitFor(() => expect(raiseFn).toHaveBeenCalledTimes(1));
+    expect(raiseFn.mock.calls[0]?.[0].id).toBe('smoke-alarm-battery');
+    // The form is shut while it runs and open again after it, like a pressed button.
+    await vi.waitFor(() => expect(raise().disabled).toBe(false));
+    await later();
+    expect(raiseFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the page to load before it starts', async () => {
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'loading' });
+    try {
+      const raiseFn = pending();
+      mount({ effects: false, raise: raiseFn, initial: { name: 'Gym pass', raise: true } });
+      await later();
+      expect(raiseFn).not.toHaveBeenCalled();
+      Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'complete' });
+      window.dispatchEvent(new Event('load'));
+      await vi.waitFor(() => expect(raiseFn).toHaveBeenCalledTimes(1));
+    } finally {
+      delete (document as unknown as Record<string, unknown>).readyState;
+    }
+  });
+
+  it('does not start with a name that builds no valid spec, and shows the reason by the field', async () => {
+    const raiseFn = pending();
+    mount({ effects: false, raise: raiseFn, initial: { name: 'launcher', raise: true } });
+    await later();
+    expect(raiseFn).not.toHaveBeenCalled();
+    expect(raise().disabled).toBe(true);
+    expect(nameInput().getAttribute('aria-invalid')).toBe('true');
+    expect(describedBy(nameInput())).not.toBe('');
+  });
+
+  it('starts nothing when the page is stopped before it has loaded', async () => {
+    const raiseFn = pending();
+    const started = mount({ effects: false, raise: raiseFn, initial: { name: 'Passport', raise: true } });
+    started.stop();
+    await later();
+    expect(raiseFn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the default form when there is no initial name', () => {
+    mount({ effects: false });
+    expect(nameInput().value).toBe(presets[0]?.name);
+    expect(q('button.chip[data-preset="Passport"]').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('puts the name in the field as text, never as markup', () => {
+    mount({ effects: false, initial: { name: '<img src=x onerror=alert(1)>', raise: false } });
+    expect(nameInput().value).toBe('<img src=x onerror=alert(1)>');
+    expect(all('img')).toHaveLength(0);
+  });
+});
+
+describe('summon page: reading the address once (requirement 27.4)', () => {
+  const win = (search: string) => {
+    const replaceState = vi.fn();
+    return { replaceState, window: { location: { search, pathname: '/ossuary/summon.html' }, history: { replaceState } } as unknown as Pick<Window, 'location' | 'history'> };
+  };
+
+  it('reads the name and raise, then removes the query from the address bar', () => {
+    const { window, replaceState } = win('?name=Smoke%20alarm&raise=1');
+    expect(takeSummonParams(window)).toEqual({ name: 'Smoke alarm', raise: true });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/ossuary/summon.html');
+  });
+
+  it('leaves the address alone when there is no name', () => {
+    const { window, replaceState } = win('?raise=1');
+    expect(takeSummonParams(window)).toBeUndefined();
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
+  it('still returns the name when the address cannot be rewritten', () => {
+    const { window, replaceState } = win('?name=Passport');
+    replaceState.mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(takeSummonParams(window)).toEqual({ name: 'Passport', raise: false });
   });
 });
