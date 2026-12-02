@@ -37,8 +37,8 @@ three real checks run in order (each row reads "Checking..." until its result is
 
 Then the real bone-forge template app loads in the frame, running the new spec from `localStorage`, with its items
 in IndexedDB. It starts with three sample items, one with time left, one ending soon and one already a ghost; once
-they are drawn, the app grows from its panel to fill the screen, holds for about a second (Escape or a click ends it)
-and settles back. "Open full screen" opens it on its own page. Add
+they are drawn, the app grows from its panel to fill the screen above the checks (on a phone, after they finish),
+holds for about a second (Escape or a click ends it) and settles back. "Open full screen" opens it on its own page. Add
 an item, reload, open it in its own tab, go offline: it keeps working. "Download bone.json" gives
 the same spec to `bun run bone-forge` to scaffold it as a fourth app folder. With reduced motion the finished frame
 and the three ticked checks appear at once.

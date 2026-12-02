@@ -30,8 +30,10 @@ click away:
 - **Raise a new app** (`apps/launcher/summon.html`). Name a thing that expires (Passport, Gym pass, Sourdough
   starter, Car inspection, or your own), give it one to four lifespans, a motif and a palette, and watch the bone spec
   build itself as JSON. Press "Raise it": the JSON keys fly as small chips into the parts of the app they build, the
-  three real checks run (each row reads "Checking..." until its result is final), and then the real app, already
-  drawn with its sample items, grows from its panel to fill the screen, holds for about a second and settles back. The spec is validated with the same `parseBoneSpec` that bone-forge uses; the core boundary rules of the Kiro
+  three real checks run (each row reads "Checking..." until its result is final), and the real app, already drawn
+  with its sample items, grows from its panel to fill the screen above them, holds for about a second and settles
+  back. On a desktop it grows while the checks tick in a row under it; on a phone the checks finish first, then it
+  grows. The spec is validated with the same `parseBoneSpec` that bone-forge uses; the core boundary rules of the Kiro
   hook run in the browser over the core's own source (`scripts/boundary-rules.ts`); the engine counts a first item.
   Then the frame runs the real bone-forge template app on that spec, with its items in IndexedDB on the device
   (`tools/bone-forge/template/src/app.ts`), starting with three sample items, one already a ghost
