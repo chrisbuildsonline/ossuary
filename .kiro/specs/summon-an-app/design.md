@@ -45,9 +45,9 @@ function buildSpec(input: SummonInput): { spec?: BoneSpec; issues: string[] };
 ```
 
 - **Id:** NFKD-fold the name, lower case, non-alphanumerics to `-`, trim `-`, cut to 40, and prefix `a-` if it does not start with a letter. An empty result becomes `thing`. A reserved id (`pantry-reaper`, `warranty-wraith`, `library-lich`, `launcher`, `summon`, `summoned`) is an issue, not a silent rename, so the form can tell the user.
-- **Entity:** `name` (text, required) is the `titleField`. Each lifespan gets a date field `start_<n>`, required, labelled "Started on" or "<label> started on".
+- **Entity:** `name` (text, required) is the `titleField`. Each lifespan gets a date field `start_<n>`, required, labelled "Start date" or "Start of <label>" (Requirement 15.4).
 - **Lifespan:** `{ id: slug(label) (with -2, -3 on a clash), label, startField, base: { type: 'duration', amount, unit }, stages }`.
-- **Stages:** `days = amount * {1, 7, 30, 365}[unit]`. Candidates are `fresh` (first), `soon` at `max(1, ceil(0.25 * days))`, `urgent` at `max(1, ceil(0.07 * days))` and `dead` (last). A middle stage is kept only when its threshold is strictly below the previous kept one. Labels are plain words ("Fresh", "Ending soon", "Last days", "Ended"). A 1-day lifespan keeps `soon` at 1 and drops `urgent`.
+- **Stages:** `days = amount * {1, 7, 30, 365}[unit]`. Candidates are `fresh` (first), `soon` at `max(1, ceil(0.25 * days))`, `urgent` at `max(1, ceil(0.07 * days))` and `dead` (last). A middle stage is kept only when its threshold is strictly below the previous kept one. Labels are plain words ("Active", "Ending soon", "Last days", "Ended"; "Fresh" before Requirement 15.5). A 1-day lifespan keeps `soon` at 1 and drops `urgent`.
 - **Theme and copy:** the palette picks `accent`, `accentInk`, `accentTint`, `canvas` and `display` from the existing themes (`ember` is Pantry Reaper's, `spectral` Warranty Wraith's, `slate` the launcher's, `verdigris` the Library Lich theme). The motif comes from the input. The empty state and add label are built from the name ("Add your first <name>", "Add <name>"), with no domain words.
 - The output goes through `parseBoneSpec`. Its issues come back as `path: message`. Input errors (0 or 5+ lifespans, blank label, amount not a whole number from 1 to 999, unknown unit, motif or palette) are reported first and return no spec.
 
@@ -224,3 +224,31 @@ The stakes line is plain text in a `span`, not an image or a canvas. The chip is
 - **Effects ported into core, not installed.** Magic UI is React and Tailwind. A port keeps the mechanism, adds no dependency and lets every effect read the crypt tokens. The cost is a handful of small files and their tests, each with the Magic UI credit.
 - **Reduced motion checked in script as well as CSS**, because the beam pulse (SMIL), the ticker (frames) and dust (canvas) are not stopped by the `animation: none` rule.
 - **Hero beams end on measured card boxes**, not hard-coded points, so the dealt heights, the tilt and the phone column all work from one rule.
+
+## Juror fixes (Requirements 14 to 18)
+
+A juror raised an app from the launcher and found five faults. Each note below says where the change goes and why.
+
+### 14. Honest mention count (`checks.ts`, `ritual.ts`)
+
+`ownWords(spec)` drops the words of a new exported `GENERIC_WORDS` set (name, item, date, day, week, month, year, start, started, lifespan, stage, ends, soon, last, alarm, domain, app, thing, and their plurals `items`, `days`, `weeks`, `months`, `years`, `stages`, `alarms`) before `coreMentions` builds its regex. The match stays whole-word and case-insensitive. `coreMentions` returns `{ count, words, files, text }` as now, and `text` is "No distinctive words to look for" when `words` is empty, otherwise "N core files mention <words>". The ritual draws the mention line as its own `span.check-sub` with a `data-mention` of `clear` (count 0, tick glyph `toneGlyph('fresh')`) or `some` (neutral glyph `toneGlyph('steady')`, an open ring, plain words). Never the alert glyph, because it is not a failure. The word list is a set in `checks.ts`, not in core, because it describes the skeleton's own vocabulary as seen from the launcher.
+
+### 15. Custom names (`summon.ts`, `build-spec.ts`, `presets.ts`)
+
+- *Chip state.* The form keeps `pressed: string | undefined`. A click on a chip sets it, any `input` on the name field clears it. `refresh()` sets `aria-pressed` from `pressed` alone, replacing the old comparison of the whole form with the preset.
+- *Follow the name.* The form keeps `followName: boolean`, true at start and after a chip whose first label equals its name. A name `input` copies the (trimmed to 60 characters) name into row 1 while `followName` holds, and edits to row 1's label set it false. Only the label input of row 1 is re-synced in place, so focus is not lost while typing.
+- *Default labels.* `nextLabel(used)` returns the first of "Renewal", "Reminder", "Grace period", "Review" not in `used` (case-insensitive). With at most 3 added rows and 4 names, one is always free.
+- *Date field labels.* `buildSpec` writes "Start date" for one lifespan and "Start of <label>" for more. "Start of" was chosen over "<label> from" because it reads right for every label ("Start of Renewal", "Start of Grace period", "Start of Membership") where "<label> from" breaks on "Discard by from". The preset label "Discard by" becomes "Discard" so it reads after "Start of".
+- *First stage.* The label of the `fresh`-tone first stage changes from "Fresh" to "Active". The stage id stays `fresh`, so thresholds, tones and saved specs do not change.
+
+### 16. Samples (`samples.ts` new, `summoned.ts`)
+
+`buildSamples(spec, today: IsoDay): Item[]` is pure. The engine owns calendar months, so lengths are measured with `evaluate`, never computed. The samples are: plenty (started today, all of it left), soon (aimed at half the threshold of the last stage before `dead`) and dead (aimed at 3 days past the end). For the last two, a start day is guessed from the length measured today and then searched outward up to 40 days until `evaluate` puts the first lifespan in the wanted stage, because a month or a year can skip a value when the start moves by one day. Every start field gets the same day. The shared `fillItem` (`item-fill.ts`, also used by check 3) fills the other fields: text with the sample's name, a number with its minimum, an enum with its first option. The names are the generic words "Plenty of time", "Ending soon" and "Already ended". `summoned.ts` passes `samples: (today) => buildSamples(spec, today)` in `AppDeps`. The template already seeds through `seedFirstVisit` keyed by spec id and shows the note with "Clear samples", so the template is not edited.
+
+### 17. The ritual on desktop (`ritual.ts`, `summon.css`)
+
+The width check around `scrollIntoView` goes: the frame scrolls to `block: 'center'` at every width, smooth unless reduced motion. `BONE_SIZE` goes from 28 to 44 and the glyph's start scale from 0.6 to 0.8. The keyframes become: start (turned, 0.8, invisible), 20% visible, 70% at the slot, up 6px and scale 1.35 (the "land"), then 100% at the slot, scale 1 (the settle). The duration stays `fly - 11 * STAGGER`, so the total stays 3.35 s. `summon.css` gives `.bone` a soft `--glow-soon` drop-shadow, and a slot that lights (`data-lit`) bumps from scale 1.04 to 1 over `--dur-4` `--ease-settle`, so the snap shows on the frame. Reduced motion draws no bones, as before.
+
+### 18. Gate
+
+Each task updates the unit tests that assert an old label in the same step. `apps/launcher/e2e/summon.spec.ts` is edited for the labels that change and the summary lists each edit. Playwright is not run by the builder.

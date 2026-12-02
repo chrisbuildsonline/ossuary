@@ -255,3 +255,79 @@ The launcher is the first page a judge opens. This feature lets a visitor raise 
 13.5 WHERE `prefers-reduced-motion: reduce` is set, or in the light mode, THE SYSTEM SHALL show the same hero with the beams as still lines and no pulse, and the same text. The meaning of the page SHALL NOT depend on the beams, the dust or the entrance.
 
 13.6 THE SYSTEM SHALL keep the launcher's axe result free of violations at 1440 px and 390 px in the crypt and in light, and SHALL keep every target at least 44x44 px.
+
+## Requirement 14: An honest mention count
+
+**User story:** As a judge who typed my own name, I want the "core files mention" line to mean something, not show a green tick next to "76 core files".
+
+### Acceptance criteria
+
+14.1 WHEN THE SYSTEM counts the core files that mention the new app's words (Requirement 6.5), it SHALL ignore generic words that the skeleton itself uses. The ignore list SHALL contain at least: name, item, date, day, week, month, year, start, started, lifespan, stage, ends, soon, last, alarm, domain, app, thing.
+
+14.2 THE SYSTEM SHALL compare whole words, case-insensitively, after the 3-letter minimum of 6.5, so a typed "Domain name" counts no words and a typed "Passport" still counts "passport".
+
+14.3 WHEN the count is 0, THE SYSTEM SHALL show the mention line with a tick glyph and the words "0 core files mention <words>" (or "No distinctive words to look for", when every word was ignored). WHEN the count is above 0, THE SYSTEM SHALL show a neutral glyph (not a tick, not a failure glyph) and plain words, such as "3 core files mention <words>". The line SHALL never be marked failed, because the count is reported, not a failure (6.5).
+
+14.4 THE SYSTEM SHALL keep the count at 0 for all four presets. THE SYSTEM SHALL still report a doctored source that contains a distinctive word as nonzero.
+
+## Requirement 15: Names and labels that read naturally
+
+**User story:** As a visitor who types my own thing, I want the form and the generated app to use words that fit it.
+
+### Acceptance criteria
+
+15.1 WHEN the visitor types in the name field, THE SYSTEM SHALL clear the pressed state of the preset chips, since the form no longer matches a preset. Activating a chip SHALL press it again.
+
+15.2 WHILE the label of lifespan 1 has not been edited by the visitor, THE SYSTEM SHALL keep it equal to the name. Editing that label SHALL stop the following. Activating a preset chip SHALL set the preset's own labels, and following SHALL resume only when the preset's first label equals its name (Passport does, Gym pass does not).
+
+15.3 WHEN the visitor activates "Add a lifespan", THE SYSTEM SHALL give the new lifespan a real default label from this list, in order, skipping any already used on the form (case-insensitive): "Renewal", "Reminder", "Grace period", "Review". It SHALL never produce a label such as "Lifespan 2".
+
+15.4 THE SYSTEM SHALL label each date field "Start date" for one lifespan and "Start of <label>" for more than one. This replaces the labels of 3.4 ("Started on", "<label> started on"). The label SHALL read naturally for every preset and every default label of 15.3, and SHALL never be of the form "<label> started on".
+
+15.5 THE SYSTEM SHALL label the first stage "Active" (tone `fresh`), with no word that belongs to one kind of thing. The other stage labels stay "Ending soon", "Last days" and "Ended".
+
+15.6 THE SYSTEM SHALL keep every spec built from the form valid and unchanged in structure (ids, thresholds, tones), and keep the stage ids as they are.
+
+15.7 THE SYSTEM SHALL word every preset lifespan label as a noun that reads after "Start of" ("Start of Feed", "Start of Discard"). The Sourdough starter label "Discard by" becomes "Discard".
+
+## Requirement 16: A summoned app starts with samples
+
+**User story:** As a visitor who just raised an app, I want to see the decay at once, not an empty screen.
+
+### Acceptance criteria
+
+16.1 THE SYSTEM SHALL provide `buildSamples(spec, today)` for the summoned app. It SHALL be pure and deterministic: `today` is passed in, and it uses no `Date.now()`, no `new Date()` without arguments, no DOM and no storage.
+
+16.2 THE SYSTEM SHALL return 3 sample items built from the spec: one with plenty of time left (its first lifespan started today, so all of it is left, which is its first stage for any lifespan longer than one day), one that ends soon (its first lifespan is in the last stage before `dead`), and one already dead (its first lifespan is in the `dead` stage). Each SHALL have a name that is generic and does not name the spec's domain, and each SHALL fill every required field of the spec.
+
+16.3 THE SYSTEM SHALL check the three samples with `evaluate`: the stages they reach SHALL be as 16.2 states, for every preset and for every unit from 1 to 4 lifespans. WHERE a spec has several lifespans, the samples SHALL fill every start field so that the first lifespan decides the sample's stage.
+
+16.4 THE SYSTEM SHALL pass the samples through the template's existing samples support in `AppDeps`, so the first visit shows the sample note and "Clear samples" with no new code in the template, and a later visit never re-adds them.
+
+16.5 THE SYSTEM SHALL keep the samples per app id: raising a second app gives it its own samples, and clearing one app's samples leaves the other's.
+
+## Requirement 17: The ritual is seen on desktop
+
+**User story:** As a judge on a laptop, I want to watch the bones fly and snap, not find the app already built below the fold.
+
+### Acceptance criteria
+
+17.1 WHEN "Raise it" is pressed, THE SYSTEM SHALL scroll the frame into view at every width, desktop included, so the frame is at least 60% inside the viewport when the bones start to fly. WHERE `prefers-reduced-motion: reduce` is set, the scroll SHALL be instant and not smooth.
+
+17.2 THE SYSTEM SHALL draw the flying bones larger: the glyph at least 40px (was smaller), with a visible start scale, and SHALL animate each bone to its slot with a scale-up to at least 1.25 and a settle back to 1 when it lands, in addition to the existing 6px settle. The ritual SHALL still finish in no more than 4 seconds (5.4).
+
+17.3 THE SYSTEM SHALL keep the bones `aria-hidden`, without a role or tab stop, using tokens only for their colour and size where a token exists.
+
+17.4 WHERE `prefers-reduced-motion: reduce` is set, THE SYSTEM SHALL behave as before: no bones, no scale, the finished frame and the three checks at once (5.5).
+
+## Requirement 18: The gate stays green
+
+**User story:** As the reviewer, I want the five fixes to break nothing and to know which e2e expectations changed.
+
+### Acceptance criteria
+
+18.1 THE SYSTEM SHALL keep every existing unit test green. A test that asserts an old label ("Started on", "<label> started on", "Fresh" as the first stage, "Lifespan 2", the old mention line) SHALL be updated in the same task that changes the label, and SHALL keep checking what it checked before.
+
+18.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e/summon.spec.ts` that assert the old labels, and the run summary SHALL list each one changed. Playwright is not run by the builder, so these edits are checked by the reviewer.
+
+18.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 13 to 17, and keep `bun run hook:boundary` and `bun run hook:spec` green.
