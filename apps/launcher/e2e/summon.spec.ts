@@ -425,7 +425,7 @@ for (const size of sizes) {
       expect(count, said).not.toBeNull();
       expect(said).not.toContain('( files');
       // The number in the words is the number of the hidden text, and the digits that move are hidden from assistive technology.
-      expect(count?.[1]).toBe(await boundary.locator('.sr-only').textContent());
+      expect(count?.[1]).toBe(await boundary.locator('.sr-only').first().textContent());
       await expect(boundary.locator('oss-ticker')).toHaveAttribute('aria-hidden', 'true');
       const days = (await engine.innerText()).replace(/\s+/g, ' ');
       expect(days).toMatch(/The engine counted a first item: Passport: \d+ days left/);

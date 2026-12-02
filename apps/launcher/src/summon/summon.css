@@ -156,7 +156,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .check-sub[data-mention="clear"] svg { color: var(--tone-fresh-fg); }
 .check-sub[data-mention="some"] svg { color: var(--text-3); }
 /* The number of a counted check is real text in the row, clipped away: the ticker beside it draws the moving digits. */
-.check .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* The number stays inline (not absolutely placed), so innerText and a screen reader read "(197 files checked)" with no
+   break inside the brackets; only its box is clipped away, and the ticker beside it draws the digits. */
+.check .sr-only { display: inline-block; width: 1px; height: 1px; margin: 0 -1px 0 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; vertical-align: baseline; border: 0; }
 .notes { display: grid; gap: var(--s-2); }
 .notes:not(:empty) { margin-top: var(--s-3); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }

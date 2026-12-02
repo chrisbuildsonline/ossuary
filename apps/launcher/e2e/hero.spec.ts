@@ -11,7 +11,7 @@ const sizes = [
   { project: 'launcher-desktop', viewport: { width: 1440, height: 900 }, shot: 'launcher-hero-1440.png' },
   { project: 'launcher-phone', viewport: { width: 390, height: 844 }, shot: 'launcher-hero-390.png' },
 ] as const;
-const stakes = 'The milk you poured out. The TV that died a week after its warranty. The library fine.';
+const stakes = 'The TV that died a week after its warranty. The milk you poured out. The library fine.';
 
 let external: () => string[] = () => [];
 let errors: string[] = [];
