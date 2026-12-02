@@ -5,7 +5,8 @@ Everything expires, and nothing warns you. Ossuary is one skeleton for all of it
 file, a **bone spec**, and get a local-first countdown app. Raise a new one in the browser in four seconds.
 
 **Live demo: https://chrisbuildsonline.github.io/ossuary/** (the launcher, the three apps and "Raise a new app".
-No account, nothing uploaded, works offline after the first visit.)
+No account, nothing uploaded. Each app, and each app you raise, works offline after its first visit; the launcher
+and the summon page itself need the network.)
 
 Built for [Kiroween 2026](https://kiroween.devpost.com/), category Skeleton Crew. Kiro wrote the specs, the steering,
 the hooks and the custom agent, and built the summon feature task by task (see [How Kiro was used](#how-kiro-was-used)).

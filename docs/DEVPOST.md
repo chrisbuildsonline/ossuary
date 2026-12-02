@@ -3,8 +3,8 @@
 Every claim below names the file that backs it. `scripts/docs.test.ts` fails if a named path is missing or a
 "fill in" placeholder is left. Numbers were measured on 2026-12-01 at the commit that added this text.
 
-**Live demo:** https://chrisbuildsonline.github.io/ossuary/ (no account, nothing uploaded; each app works offline
-after the first visit). Repo: https://github.com/chrisbuildsonline/ossuary (MIT).
+**Live demo:** https://chrisbuildsonline.github.io/ossuary/ (no account, nothing uploaded; each app, and each app
+you raise, works offline after its first visit; the launcher and the summon page need the network). Repo: https://github.com/chrisbuildsonline/ossuary (MIT).
 
 ## Inspiration
 
