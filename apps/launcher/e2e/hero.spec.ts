@@ -85,6 +85,18 @@ for (const size of sizes) {
       await inView(page.locator('.chip'));
       await expect(page.locator('figure.hero figcaption')).toHaveText('Each app is one bone.json');
       for (const name of ['Pantry Reaper', 'Warranty Wraith', 'Library Lich']) await inView(page.getByRole('link', { name, exact: true }));
+      // The Wraith card says what is special about it, as text inside the card (no tab stop), and it fits the first screen.
+      const wraithCard = page.getByRole('link', { name: 'Warranty Wraith', exact: true });
+      const teaser = wraithCard.locator('.teaser');
+      await expect(teaser).toHaveText('Checks 264 recalls · writes your claim');
+      await inView(teaser);
+      await expect(teaser.locator('a, button, [tabindex]')).toHaveCount(0);
+      // On a phone it takes the place of the description, so the card stays as tall as the others.
+      if (phone) {
+        await expect(wraithCard.locator('.blurb')).toBeHidden();
+        const heights = await page.locator('a.card').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+        expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(24);
+      }
       const box = page.getByLabel('Name a thing that expires');
       await inView(box);
       const pill = page.getByRole('button', { name: 'Raise it' });
@@ -176,6 +188,20 @@ for (const size of sizes) {
       await page.screenshot({ path: `${shots}${size.shot.replace('.png', '-light.png')}` });
     });
 
+    test.describe('no motion preference', () => {
+      test.use({ reducedMotion: 'no-preference' });
+
+      test('the first ten seconds move: the three motifs burn down, drain and fade, and the first screen still fits', async ({ page }) => {
+        await open(page);
+        const fractions = () => page.locator('a.card oss-decay').evaluateAll((els) => els.map((e) => Number(e.getAttribute('fraction'))));
+        const first = await fractions();
+        await expect.poll(async () => (await fractions()).every((f, i) => f < (first[i] ?? 0)), { timeout: 5000 }).toBe(true);
+        // What the loop changed is the picture inside each motif, not the layout: no scroll, and the pill is still in view.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        await expect(page.getByRole('button', { name: 'Raise it' })).toBeInViewport({ ratio: 1 });
+      });
+    });
+
     test.describe('reduced motion', () => {
       test.use({ reducedMotion: 'reduce' });
 
@@ -190,6 +216,9 @@ for (const size of sizes) {
         await expect(page.locator('.chip')).toHaveText('bone.json');
         await expect(page.locator('canvas')).toHaveCount(0);
         expect(await runningMotion(page)).toEqual([]);
+        // No decay loop either: the three motifs keep their first fraction.
+        await page.waitForTimeout(2600);
+        expect(await page.locator('a.card oss-decay').evaluateAll((els) => els.map((e) => e.getAttribute('fraction')))).toEqual(['0.75', '0.75', '0.75']);
         // The beams are drawn on a desktop only (one column puts the chip right above its cards).
         if (!phone) await expectBeamsOnCards(page);
         await checkAxe(page);

@@ -2,7 +2,7 @@
 import { h, svg } from '../../../packages/ossuary-core/src/ui/elements/base.ts';
 import '../../../packages/ossuary-core/src/ui/elements/oss-decay.ts';
 import '../../../packages/ossuary-core/src/ui/elements/oss-mode-toggle.ts';
-import { type Effect, blurFade, shimmer, spotlight, startDust } from '../../../packages/ossuary-core/src/ui/effects/index.ts';
+import { type Effect, blurFade, reducedMotion, shimmer, spotlight, startDust } from '../../../packages/ossuary-core/src/ui/effects/index.ts';
 import { glyph } from '../../../packages/ossuary-core/src/ui/glyphs.ts';
 import { applyTheme } from '../../../packages/ossuary-core/src/ui/theme.ts';
 import { type CardData, REMIX_URL, REPO_URL } from './cards';
@@ -25,13 +25,65 @@ export interface LauncherPage {
   stop(): void;
 }
 
+/** Where each card motif starts and rests (when still), and the range and pace of the slow loop on the first screen. */
+const START_FRACTION = 0.75;
+const LOOP_TOP = 0.95;
+const LOOP_LOW = 0.2;
+const LOOP_STEP = 0.05;
+const LOOP_MS = 1200;
+
+/**
+ * Burns the three card motifs down slowly and on a loop, by setting only their `fraction` (oss-decay tweens it with its own
+ * `--dur-4` transition). Still under reduced motion and while the tab is hidden; stop() removes the timer and the listeners.
+ */
+function loopDecay(doc: Document, decays: readonly HTMLElement[]): Effect {
+  const query = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let fraction = START_FRACTION;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const show = (): void => {
+    for (const d of decays) d.setAttribute('fraction', String(fraction));
+  };
+  const clear = (): void => {
+    if (timer !== undefined) clearInterval(timer);
+    timer = undefined;
+  };
+  const sync = (): void => {
+    if (reducedMotion()) {
+      clear();
+      fraction = START_FRACTION;
+      show();
+    } else if (doc.hidden) clear();
+    else if (timer === undefined) {
+      timer = setInterval(() => {
+        const next = Math.round((fraction - LOOP_STEP) * 20) / 20;
+        fraction = next < LOOP_LOW ? LOOP_TOP : next;
+        show();
+      }, LOOP_MS);
+    }
+  };
+  query?.addEventListener?.('change', sync);
+  doc.addEventListener('visibilitychange', sync);
+  sync();
+  let live = true;
+  return {
+    stop() {
+      if (!live) return;
+      live = false;
+      clear();
+      query?.removeEventListener?.('change', sync);
+      doc.removeEventListener('visibilitychange', sync);
+    },
+  };
+}
+
 function appCard(c: CardData): HTMLLIElement {
   const id = `app-${c.folder}`;
-  const decay = h('oss-decay', { motif: c.motif, tone: 'fresh', fraction: '0.75', size: 'xl' });
+  const decay = h('oss-decay', { motif: c.motif, tone: 'fresh', fraction: String(START_FRACTION), size: 'xl' });
+  const described = [`${id}-blurb`, `${id}-source`, ...(c.teaser ? [`${id}-teaser`] : [])].join(' ');
   const link = h(
     'a',
-    // Named from its content, the app name (the only part not hidden); the blurb and the source describe it.
-    { class: 'card', href: c.href, 'aria-describedby': `${id}-blurb ${id}-source` },
+    // Named from its content, the app name (the only part not hidden); the blurb, the teaser and the source describe it.
+    { class: 'card', href: c.href, 'aria-describedby': described, ...(c.teaser ? { 'data-teaser': '' } : {}) },
     h('span', { class: 'art' }, decay),
     h(
       'span',
@@ -39,6 +91,7 @@ function appCard(c: CardData): HTMLLIElement {
       h('span', { class: 'eyebrow', id: `${id}-source`, 'aria-hidden': 'true' }, c.source),
       h('span', { class: 'name', id: `${id}-name` }, c.name),
       h('span', { class: 'blurb', id: `${id}-blurb`, 'aria-hidden': 'true' }, c.blurb),
+      c.teaser ? h('span', { class: 'teaser', id: `${id}-teaser`, 'aria-hidden': 'true' }, c.teaser) : null,
       h('span', { class: 'go', 'aria-hidden': 'true' }, 'Open', svg(glyph('arrow'))),
     ),
   );
@@ -123,6 +176,7 @@ export function renderLauncher(root: ParentNode, cards: readonly CardData[], opt
   if (options.effects) {
     const doc = main.ownerDocument;
     effects.push(startDust(doc.body));
+    effects.push(loopDecay(doc, [...apps.querySelectorAll<HTMLElement>('a.card oss-decay')]));
     effects.push(shimmer(pill));
     for (const link of apps.querySelectorAll<HTMLElement>('a.card')) effects.push(spotlight(link));
     // Page chrome only: the intro and the cards come in one after the other. They carry no style of their own.

@@ -18,6 +18,8 @@ export interface CardData {
   source: string;
   theme: Theme;
   motif: Motif;
+  /** One plain line under the description, for the app's most original feature. Only some cards have one. */
+  teaser?: string;
 }
 
 interface SpecJson {
@@ -26,15 +28,16 @@ interface SpecJson {
   sources?: { name: string }[];
 }
 
-function card(folder: string, spec: SpecJson, blurb: string, madeBy = ''): CardData {
+function card(folder: string, spec: SpecJson, blurb: string, madeBy = '', teaser?: string): CardData {
   // hook:spec validates every bone.json against the schema, so the JSON theme is a Theme.
   const theme = spec.theme as Theme;
-  return { folder, href: `./${folder}/`, name: spec.name, blurb, source: spec.sources?.[0]?.name ?? madeBy, theme, motif: theme.motif ?? 'hourglass' };
+  return { folder, href: `./${folder}/`, name: spec.name, blurb, source: spec.sources?.[0]?.name ?? madeBy, theme, motif: theme.motif ?? 'hourglass', ...(teaser ? { teaser } : {}) };
 }
 
 export const cards: readonly CardData[] = [
   card('pantry-reaper', pantry, 'Know when the food in your kitchen dies.'),
-  card('warranty-wraith', wraith, 'Know when a return window or warranty runs out.'),
+  // The count is the size of the committed recall snapshot; cards.test.ts fails when the snapshot changes.
+  card('warranty-wraith', wraith, 'Know when a return window or warranty runs out.', '', 'Checks 264 recalls · writes your claim'),
   // No public dataset for loans: this one is the bone spec alone, scaffolded by the MCP tool.
   card('library-lich', lich, 'Know when a borrowed book is due back.', 'Made by bone-forge'),
 ];

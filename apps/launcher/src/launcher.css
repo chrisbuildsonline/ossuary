@@ -86,6 +86,8 @@ h1 span { display: block; }
 .eyebrow { font: var(--t-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
 .name { margin-top: var(--s-1); font: 600 24px/30px var(--font-display); letter-spacing: -0.01em; }
 .blurb { color: var(--text-2); }
+/* What the app does best, in one line under the description. On a phone it takes the description's place. */
+.teaser { font: var(--t-label); color: var(--text-2); }
 .go { display: inline-flex; align-items: center; gap: var(--s-1); margin-top: var(--s-3); font: var(--t-label); font-weight: 600; color: var(--accent-ink); }
 
 /* Phone: one column, in the order headline, the words, the chip, the three cards and the pill, all on the first screen.
@@ -111,6 +113,8 @@ h1 span { display: block; }
   /* The name and what it does: the data source line waits for the desktop card. */
   .eyebrow { display: none; }
   .blurb { font: var(--t-label); color: var(--text-2); }
+  /* The Wraith card says what it does best instead of its description, so it stays as tall as the other two. */
+  .card[data-teaser] .blurb { display: none; }
   /* The whole card is the link; on a phone the arrow line would only make three cards too tall for one screen. */
   .go { display: none; }
   .cta { align-self: end; align-items: stretch; gap: var(--s-1); margin: var(--s-4) 0 0; padding: 0 0 calc(var(--s-2) + env(safe-area-inset-bottom)); }

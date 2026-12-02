@@ -45,6 +45,21 @@ describe('launcher page', () => {
     expect(all('a.card .eyebrow').map((e) => e.textContent)).toEqual([pantry.sources[0]?.name, wraith.sources[0]?.name, 'Made by bone-forge']);
   });
 
+  it('tells what the Warranty Wraith card does best in one plain line inside the card, with no new tab stop', () => {
+    const wraithCard = card('warranty-wraith');
+    const teaser = wraithCard?.querySelector('.teaser');
+    expect(teaser?.textContent).toBe('Checks 264 recalls · writes your claim');
+    expect(teaser?.getAttribute('aria-hidden')).toBe('true');
+    expect(wraithCard?.getAttribute('aria-describedby')?.split(' ')).toContain(teaser?.id);
+    expect(teaser?.querySelector('a, button, input, [tabindex]')).toBeNull();
+    expect(teaser?.hasAttribute('tabindex')).toBe(false);
+    // The name is still the app name alone, and only the one card has a teaser.
+    expect(nameOf(wraithCard)).toBe(wraith.name);
+    expect(all('.teaser')).toHaveLength(1);
+    expect(wraithCard?.hasAttribute('data-teaser')).toBe(true);
+    expect(all('a.card[data-teaser]')).toHaveLength(1);
+  });
+
   it('has a name box labelled "Name a thing that expires" with the one primary pill "Raise it" beside it, in one form', () => {
     const form = document.body.querySelector('form.raise-box');
     const input = form?.querySelector<HTMLInputElement>('input.name-box');
@@ -129,6 +144,14 @@ describe('launcher source', () => {
     }
   });
 
+  it('styles the teaser with tokens, and on a phone lets it take the place of the description so the card keeps its height', () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'launcher.css'), 'utf8');
+    expect(css).toMatch(/\.teaser\s*\{[^}]*var\(--t-label\)/);
+    expect(css).toMatch(/\.teaser\s*\{[^}]*var\(--text-2\)/);
+    const phone = css.slice(css.indexOf('@media (max-width: 899px)'));
+    expect(phone).toMatch(/\.card\[data-teaser\] \.blurb\s*\{[^}]*display:\s*none/);
+  });
+
   it('keeps the box in one row at every width, as tall as the pill', () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'launcher.css'), 'utf8');
     expect(css).toMatch(/\.raise-row\s*\{[^}]*display:\s*flex/);
@@ -190,6 +213,113 @@ describe('launcher page, continued', () => {
       const text = readFileSync(new URL(file, import.meta.url), 'utf8');
       expect(text, file).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
     }
+  });
+});
+
+describe('live decay on the cards', () => {
+  let page: LauncherPage | undefined;
+  let reduced = false;
+  let onChange: (() => void) | undefined;
+  /** A matchMedia whose reduced-motion answer the test can flip, calling the page's change listener. */
+  const stubMedia = (): void => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return query.includes('prefers-reduced-motion') ? reduced : false;
+      },
+      media: query,
+      addEventListener: (_: string, cb: () => void) => {
+        if (query.includes('prefers-reduced-motion')) onChange = cb;
+      },
+      removeEventListener: () => {
+        onChange = undefined;
+      },
+    }));
+  };
+  const start = (effects = true) => {
+    document.body.replaceChildren();
+    page = renderLauncher(document.body, cards, { effects });
+  };
+  const fractions = () => all('a.card oss-decay').map((d) => Number(d.getAttribute('fraction')));
+  const attrs = () => all('a.card oss-decay').map((d) => d.getAttributeNames().sort().join(','));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reduced = false;
+    onChange = undefined;
+    stubMedia();
+  });
+  afterEach(() => {
+    page?.stop();
+    page = undefined;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  });
+
+  it('steps all three motifs down every 1.2 seconds, then back to full, and changes nothing else', () => {
+    start();
+    expect(fractions()).toEqual([0.75, 0.75, 0.75]);
+    const before = attrs();
+    vi.advanceTimersByTime(1199);
+    expect(fractions()).toEqual([0.75, 0.75, 0.75]);
+    vi.advanceTimersByTime(1);
+    expect(fractions()).toEqual([0.7, 0.7, 0.7]);
+    // 0.65 ... 0.2 is ten more ticks; the next one wraps to full.
+    vi.advanceTimersByTime(1200 * 10);
+    expect(fractions()).toEqual([0.2, 0.2, 0.2]);
+    vi.advanceTimersByTime(1200);
+    expect(fractions()).toEqual([0.95, 0.95, 0.95]);
+    vi.advanceTimersByTime(1200);
+    expect(fractions()).toEqual([0.9, 0.9, 0.9]);
+    expect(attrs()).toEqual(before);
+  });
+
+  it('is still without effects, and under reduced motion no timer starts', () => {
+    start(false);
+    vi.advanceTimersByTime(5000);
+    expect(fractions()).toEqual([0.75, 0.75, 0.75]);
+    page = undefined;
+    reduced = true;
+    start();
+    vi.advanceTimersByTime(5000);
+    expect(fractions()).toEqual([0.75, 0.75, 0.75]);
+  });
+
+  it('stops on a reduced-motion change and restores the first fraction, and starts again when it is off', () => {
+    start();
+    vi.advanceTimersByTime(3600);
+    expect(fractions()[0]).toBeLessThan(0.75);
+    reduced = true;
+    onChange?.();
+    expect(fractions()).toEqual([0.75, 0.75, 0.75]);
+    vi.advanceTimersByTime(5000);
+    expect(fractions()).toEqual([0.75, 0.75, 0.75]);
+    reduced = false;
+    onChange?.();
+    vi.advanceTimersByTime(1200);
+    expect(fractions()).toEqual([0.7, 0.7, 0.7]);
+  });
+
+  it('pauses while the tab is hidden and goes on when it is visible', () => {
+    start();
+    vi.advanceTimersByTime(1200);
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(6000);
+    expect(fractions()).toEqual([0.7, 0.7, 0.7]);
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(1200);
+    expect(fractions()).toEqual([0.65, 0.65, 0.65]);
+  });
+
+  it('clears its timer on stop(), and stop() twice is safe', () => {
+    start();
+    vi.advanceTimersByTime(1200);
+    page?.stop();
+    vi.advanceTimersByTime(6000);
+    expect(fractions()).toEqual([0.7, 0.7, 0.7]);
+    expect(() => page?.stop()).not.toThrow();
   });
 });
 

@@ -56,6 +56,9 @@ test.describe('reduced motion', () => {
     const still = ['0/0', '0/0', '0/0'];
     expect(await transforms(page)).toEqual(still);
     expect(await runningMotion(page)).toEqual([]);
+    // No loop starts: the motifs keep their first fraction (6.3).
+    await page.waitForTimeout(2600);
+    expect(await cards(page).locator('oss-decay').evaluateAll((els) => els.map((e) => e.getAttribute('fraction')))).toEqual(['0.75', '0.75', '0.75']);
     await cards(page).first().hover();
     expect(await transforms(page)).toEqual(still);
     await cards(page).last().focus();
@@ -73,5 +76,16 @@ test.describe('no motion preference', () => {
     expect(t).toEqual(isPhone(page) ? ['0/0', '0/0', '0/0'] : ['-3/0', '2/0', '-2/0']);
     await cards(page).first().hover();
     await expect.poll(async () => (await runningMotion(page)).join('\n')).toMatch(/oss-decay >> .*animation (sway|flicker|float) running/);
+  });
+
+  test('the three card motifs decay on a loop, and nothing else changes with it (6.1, 6.4)', async ({ page }) => {
+    await open(page);
+    const fractions = () => page.locator('a.card oss-decay').evaluateAll((els) => els.map((e) => Number(e.getAttribute('fraction'))));
+    const first = await fractions();
+    expect(first).toHaveLength(3);
+    // One 1/20 step about every 1.2 s: after 3 s all three have moved, together.
+    await expect.poll(async () => (await fractions()).every((f, i) => f < (first[i] ?? 0)), { timeout: 5000 }).toBe(true);
+    // The tab order is unchanged by the teaser: it is text inside the Wraith card.
+    expect((await tabThrough(page)).total).toBe(8);
   });
 });

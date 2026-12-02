@@ -109,6 +109,19 @@ test('one headline, one line, three large app cards and one primary pill', async
   await page.screenshot({ path: `${shots}launcher-${page.viewportSize()?.width}.png` });
 });
 
+test('the Warranty Wraith card carries a one-line teaser as plain text, inside its link, with no tab stop of its own', async ({ page }) => {
+  await open(page);
+  const wraith = cardFor(page, 'Warranty Wraith');
+  const teaser = wraith.locator('.teaser');
+  await expect(teaser).toHaveText('Checks 264 recalls · writes your claim');
+  await expect(teaser).toBeVisible();
+  // It is part of the card link and described by it, and no other card has one.
+  expect(await teaser.evaluate((e) => e.closest('a.card') !== null && e.getAttribute('aria-hidden') === 'true')).toBe(true);
+  expect(await wraith.getAttribute('aria-describedby')).toContain(await teaser.getAttribute('id'));
+  await expect(page.locator('.teaser')).toHaveCount(1);
+  await expect(teaser.locator('a, button, input, [tabindex]')).toHaveCount(0);
+});
+
 test('on a short phone screen the pill never covers a card, at any scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await open(page);
