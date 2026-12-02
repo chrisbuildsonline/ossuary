@@ -30,6 +30,7 @@ export class OssButton extends OssElement {
 .icon { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
 .icon:hover { background: var(--surface-sunken); }
 .b:disabled { cursor: not-allowed; }
+.label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 899px) { .primary { min-height: 56px; font-size: 16px; } }
 `;
 
@@ -57,7 +58,7 @@ export class OssButton extends OssElement {
         'aria-current': this.getAttribute('current'),
       },
       icon && (glyphNames as string[]).includes(icon) ? svg(glyph(icon as GlyphName)) : null,
-      h('slot'),
+      h('span', { class: 'label' }, h('slot')),
     );
     this.root.replaceChildren(button);
   }

@@ -37,8 +37,9 @@ main { display: block; max-width: 1120px; margin: 0 auto; padding: var(--s-4) va
 @media (max-width: 899px) {
   .top { position: sticky; top: 0; z-index: 12; height: 56px; padding: 0 var(--s-4); background: var(--canvas); gap: var(--s-3); justify-content: space-between; }
   .top-nav { display: none; }
-  .primary { position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); min-width: 160px; }
-  ::slotted([slot="primary"]) { min-width: 160px; }
+  /* A fixed 160px, so a long label is cut with an ellipsis (the full words stay the button's name) and never reaches a tab. */
+  .primary { position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); width: 160px; max-width: 160px; }
+  ::slotted([slot="primary"]) { width: 100%; }
   main { padding: var(--s-2) var(--s-4) calc(72px + var(--s-10) + env(safe-area-inset-bottom) + var(--oss-toast-space, 0px)); }
   .bottom {
     display: flex; justify-content: space-between; align-items: center; position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;

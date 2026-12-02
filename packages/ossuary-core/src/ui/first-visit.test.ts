@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openStore } from '../store/repo';
 import { aWidget, must, testDeps, widget } from '../testing/store-harness';
-import { firstVisitKey, seedFirstVisit } from './first-visit';
+import { firstVisitKey, forgetSampleIds, readSampleIds, sampleIdsKey, seedFirstVisit } from './first-visit';
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -58,5 +58,55 @@ describe('seedFirstVisit', () => {
     const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
     expect(await seedFirstVisit({ specId: widget.id, store, samples, storage: broken })).toEqual([]);
     expect(must(await store.list())).toEqual([]);
+  });
+});
+
+
+describe('remembered sample ids', () => {
+  it('writes the ids of the samples it added under the spec id', async () => {
+    const store = await fresh();
+    const storage = memory();
+    const ids = await seedFirstVisit({ specId: widget.id, store, samples, storage });
+    expect(sampleIdsKey(widget.id)).toBe(`ossuary:${widget.id}:samples`);
+    expect(storage.data.get(sampleIdsKey(widget.id))).toBe(JSON.stringify(ids));
+    expect(readSampleIds(widget.id, storage)).toEqual(ids);
+  });
+
+  it('keeps them across a later visit, which adds nothing', async () => {
+    const store = await fresh();
+    const storage = memory();
+    const ids = await seedFirstVisit({ specId: widget.id, store, samples, storage });
+    expect(await seedFirstVisit({ specId: widget.id, store, samples, storage })).toEqual([]);
+    expect(readSampleIds(widget.id, storage)).toEqual(ids);
+  });
+
+  it('writes nothing when no sample was added', async () => {
+    const store = await fresh();
+    must(await store.create(aWidget));
+    const storage = memory();
+    await seedFirstVisit({ specId: widget.id, store, samples, storage });
+    expect(storage.data.has(sampleIdsKey(widget.id))).toBe(false);
+    expect(readSampleIds(widget.id, storage)).toEqual([]);
+  });
+
+  it('forgets them', async () => {
+    const storage = memory();
+    storage.setItem(sampleIdsKey('a'), '["x","y"]');
+    storage.setItem(sampleIdsKey('b'), '["z"]');
+    forgetSampleIds('a', storage);
+    expect(readSampleIds('a', storage)).toEqual([]);
+    expect(readSampleIds('b', storage)).toEqual(['z']);
+  });
+
+  it('reads a missing, unreadable or wrong-shape value as none, and never throws', () => {
+    const storage = memory();
+    expect(readSampleIds('a', storage)).toEqual([]);
+    for (const bad of ['not json', '{"a":1}', '[1,2]', '["a",2]', 'null']) {
+      storage.setItem(sampleIdsKey('a'), bad);
+      expect(readSampleIds('a', storage)).toEqual([]);
+    }
+    const broken = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
+    expect(readSampleIds('a', broken)).toEqual([]);
+    expect(() => forgetSampleIds('a', broken)).not.toThrow();
   });
 });

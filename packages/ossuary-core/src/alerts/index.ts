@@ -1,6 +1,7 @@
 // Stage alerts: opt-in browser notifications for stage crossings, while an app is open. Local only.
 export { type AlertItem, type SpecSource, type StageCrossing, nextCheckDelayMs, stageCrossings } from './crossings';
 export { type AlertMessage, alertsToast, crossingMessage, summaryMessage } from './messages';
+export { type EndContext, endLine, endWhen, showsLabel } from './end-text';
 export { type AlertsMemory, alertsKey } from './memory';
 export {
   type AlertEnv,

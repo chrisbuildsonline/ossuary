@@ -5,6 +5,7 @@ import type { StageRef } from '../engine/stage';
 import type { BoneSpec } from '../schema/bone-spec';
 import type { IsoDay } from '../schema/issues';
 import type { Item } from '../schema/item';
+import { showsLabel } from './end-text';
 
 /** One stored record: its id and its field values. */
 export interface AlertItem {
@@ -28,6 +29,10 @@ export interface StageCrossing {
   remainingDays: number;
   /** True when `stage` is the dead stage. */
   dead: boolean;
+  /** The lifespan's own word for its end ("Due"), when the spec sets one. */
+  endWord?: string;
+  /** True when the lifespan label is left out of the wording because it adds nothing (see `showsLabel`). */
+  hideLabel?: boolean;
 }
 
 /** Crossings between `since` and `now`, in item order and then lifespan order. Items that do not evaluate are skipped. */
@@ -43,6 +48,8 @@ export function stageCrossings(source: SpecSource, items: readonly AlertItem[], 
     after.value.lifespans.forEach((life, i) => {
       const from = before.value.lifespans[i]?.stage;
       if (!from || life.stage.index <= from.index) return;
+      const endWord = spec.lifespans[i]?.endWord;
+      const hideLabel = !showsLabel({ label: life.label, lifespanCount: spec.lifespans.length, endWord, title, appName: spec.name });
       crossings.push({
         itemId: item.id,
         title,
@@ -53,6 +60,8 @@ export function stageCrossings(source: SpecSource, items: readonly AlertItem[], 
         expiresAt: life.expiresAt,
         remainingDays: life.remaining.days,
         dead: life.stage.tone === 'dead',
+        ...(endWord !== undefined ? { endWord } : {}),
+        ...(hideLabel ? { hideLabel } : {}),
       });
     });
   }

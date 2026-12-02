@@ -4,6 +4,26 @@ import type { Store } from '../store/repo';
 type VisitStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export const firstVisitKey = (specId: string): string => `ossuary:${specId}:visited`;
+export const sampleIdsKey = (specId: string): string => `ossuary:${specId}:samples`;
+
+/** The ids of the samples this device was given and may still hold. Missing, unreadable or odd values read as none. */
+export function readSampleIds(specId: string, storage: VisitStorage = globalThis.localStorage): string[] {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(sampleIdsKey(specId)) ?? 'null');
+    return Array.isArray(value) && value.every((id) => typeof id === 'string') ? (value as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Forgets the remembered sample ids (the samples are gone). Never throws. */
+export function forgetSampleIds(specId: string, storage: VisitStorage = globalThis.localStorage): void {
+  try {
+    storage.setItem(sampleIdsKey(specId), '[]');
+  } catch {
+    // Nothing to do: a value that cannot be written cannot have been read either.
+  }
+}
 
 export interface FirstVisit {
   specId: string;
@@ -29,6 +49,13 @@ export async function seedFirstVisit({ specId, store, samples, storage = globalT
   for (const values of samples) {
     const r = await store.create(values);
     if (r.ok) ids.push(r.value.id);
+  }
+  if (ids.length > 0) {
+    try {
+      storage.setItem(sampleIdsKey(specId), JSON.stringify(ids));
+    } catch {
+      // The note then shows on this visit only.
+    }
   }
   return ids;
 }

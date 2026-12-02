@@ -7,11 +7,15 @@ export {
   type Alerts,
   type AlertsOptions,
   type AlertsState,
+  type EndContext,
   type StageCrossing,
   alertsToast,
   createAlerts,
   crossingMessage,
+  endLine,
+  endWhen,
   nextCheckDelayMs,
+  showsLabel,
   stageCrossings,
   summaryMessage,
 } from '../alerts/index';
@@ -42,5 +46,5 @@ export { type Motif, type MotifSize, motifSvg, quantise } from './motifs/index';
 export { ensureDocumentTokens } from './styles';
 export { applyTheme, themeProperties } from './theme';
 export { type CryptColours, cryptTheme } from './crypt';
-export { firstVisitKey, seedFirstVisit } from './first-visit';
+export { firstVisitKey, forgetSampleIds, readSampleIds, sampleIdsKey, seedFirstVisit } from './first-visit';
 export { MODE_KEY, type Mode, currentMode, initMode, setMode } from './mode';

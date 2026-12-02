@@ -1,5 +1,6 @@
 // The words of a stage alert. Pure string builders: whole days only, no weekday or month names.
 import type { StageCrossing } from './crossings';
+import { endWhen } from './end-text';
 import type { AlertsState } from './types';
 
 export interface AlertMessage {
@@ -7,19 +8,13 @@ export interface AlertMessage {
   body: string;
 }
 
-const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function when(remainingDays: number): string {
-  if (remainingDays === 0) return 'ends today';
-  if (remainingDays === 1) return 'ends tomorrow';
-  if (remainingDays > 1) return `ends in ${days(remainingDays)}`;
-  if (remainingDays === -1) return 'ended yesterday';
-  return `ended ${days(-remainingDays)} ago`;
-}
-
-/** One crossing: the item as the title, then "<stage>. <lifespan> <when>." */
+/** One crossing: the item as the title, then "<stage>. <lifespan> <when>." (the lifespan is left out when it adds nothing). */
 export function crossingMessage(c: StageCrossing): AlertMessage {
-  return { title: c.title || c.lifespanLabel, body: `${c.stage.label}. ${c.lifespanLabel} ${when(c.remainingDays)}.` };
+  const when = endWhen(c.endWord, c.remainingDays);
+  const clause = c.hideLabel ? capital(when) : `${c.lifespanLabel} ${when}`;
+  return { title: c.title || c.lifespanLabel, body: `${c.stage.label}. ${clause}.` };
 }
 
 const LISTED = 3;

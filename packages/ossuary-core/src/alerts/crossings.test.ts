@@ -175,3 +175,39 @@ describe('nextCheckDelayMs', () => {
     );
   });
 });
+
+
+describe('stageCrossings: end word and repeated label', () => {
+  const first = widget.lifespans[0] as (typeof widget.lifespans)[number];
+  const withWord = { ...widget, lifespans: [{ ...first, endWord: 'Due' }] };
+  const one = (spec: typeof widget, item: AlertItem = blue) => stageCrossings(spec, [item], day('10'), day('11'))[0];
+
+  it('keeps the old shape when the spec has no end word and the label repeats nothing', () => {
+    const c = one(widget);
+    expect(c).toBeDefined();
+    expect(c).not.toHaveProperty('endWord');
+    expect(c).not.toHaveProperty('hideLabel');
+  });
+
+  it('carries the end word, and hides the label of a one-lifespan spec that sets one', () => {
+    expect(one(withWord)).toMatchObject({ endWord: 'Due', hideLabel: true });
+  });
+
+  it('hides a label that repeats the item title', () => {
+    const item: AlertItem = { id: 'w9', values: { name: 'Spare use by', place: 'cold', made: '2026-11-04' } };
+    const c = one(widget, item);
+    expect(c).toMatchObject({ hideLabel: true });
+    expect(c).not.toHaveProperty('endWord');
+  });
+
+  it('never hides the label when the spec has two lifespans', () => {
+    const two = { ...gizmo, lifespans: gizmo.lifespans.map((l) => ({ ...l, endWord: 'Due' })) };
+    const item: AlertItem = { id: 'g1', values: { name: 'g1', bought: '2026-10-17' } };
+    const found = stageCrossings(two, [item], day('10'), day('14'));
+    expect(found.length).toBeGreaterThan(0);
+    for (const c of found) {
+      expect(c).toHaveProperty('endWord', 'Due');
+      expect(c).not.toHaveProperty('hideLabel');
+    }
+  });
+});

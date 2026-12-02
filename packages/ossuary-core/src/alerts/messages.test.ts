@@ -34,6 +34,18 @@ describe('crossingMessage', () => {
   it('uses the lifespan label when the item has no title', () => {
     expect(crossingMessage(crossing({ title: '' })).title).toBe('Use by');
   });
+
+  it('words the clause with the spec end word', () => {
+    const c = crossing({ endWord: 'Due', lifespanLabel: 'Loan', stage: stage('soon', 'Due soon', 1) });
+    expect(crossingMessage(c).body).toBe('Due soon. Loan due in 7 days.');
+    expect(crossingMessage({ ...c, remainingDays: 0 }).body).toBe('Due soon. Loan due today.');
+    expect(crossingMessage({ ...c, remainingDays: -3, dead: true }).body).toBe('Due soon. Loan due 3 days ago.');
+  });
+
+  it('leaves the label out, and starts the clause with a capital, when the crossing says to', () => {
+    expect(crossingMessage(crossing({ hideLabel: true, remainingDays: 3 })).body).toBe('Soon. Ends in 3 days.');
+    expect(crossingMessage(crossing({ hideLabel: true, endWord: 'Due', remainingDays: 0, stage: stage('soon', 'Due soon', 1) })).body).toBe('Due soon. Due today.');
+  });
 });
 
 describe('summaryMessage', () => {
