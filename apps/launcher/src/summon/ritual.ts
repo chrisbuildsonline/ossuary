@@ -11,6 +11,7 @@ import { glyph, toneGlyph } from '../../../../packages/ossuary-core/src/ui/glyph
 import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
 import domainWords from '../../../../scripts/domain-words.json';
 import { type CheckResult, checkBoundary, checkEngine, checkSpecValid, coreMentions } from './checks';
+import { type Finale, chipFrom, chipSize, clearOfBox, keepInside, planChips, startFinale } from './finale';
 import { type SaveResult, saveSpec } from './saved';
 import type { SummonParts } from './summon';
 
@@ -21,6 +22,9 @@ export type CheckKey = 'valid' | 'boundary' | 'engine';
 export const RITUAL_TIMINGS = { fly: 1600, frame: 400, tick: 450 } as const;
 /** One bone starts this long after the one before it, and flies for the rest of `fly`. */
 const STAGGER = 80;
+/** A chip flies for this long, and each chip starts this long after the one before it: the last lands at 1.1 s, inside the 1.6 s flight. */
+const CHIP_FLIGHT = 700;
+const CHIP_STAGGER = 100;
 /** The flying bone glyph, in px: large enough to follow across a desktop page. */
 const BONE_SIZE = 44;
 const BONES = 12;
@@ -87,6 +91,16 @@ export function clipToFrame(page: Box, frame: Box): string {
   return `inset(${px(frame.y)} ${px(page.width - frame.x - frame.width)} ${px(page.height - frame.y - frame.height)} ${px(frame.x)})`;
 }
 
+/** The frame is scrolled into view only when less than this part of it is already inside the window. */
+const MIN_VISIBLE = 0.6;
+
+/** The part of a box (its top and height, in window coordinates) that is inside a window `viewportHeight` tall, from 0 to 1. 0 for a box with no height. Pure. */
+export function frameVisibility(rect: { top: number; height: number }, viewportHeight: number): number {
+  if (!(rect.height > 0) || !(viewportHeight > 0)) return 0;
+  const shown = Math.min(rect.top + rect.height, viewportHeight) - Math.max(rect.top, 0);
+  return Math.min(1, Math.max(0, shown / rect.height));
+}
+
 const reducedNow = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const realSleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
@@ -126,7 +140,10 @@ function sentenceOf(result: CheckResult): (Node | string)[] {
   if (at < 0) return [result.text];
   return [
     result.text.slice(0, at),
-    h('oss-ticker', { value: digits, duration: String(RITUAL_TIMINGS.tick - 50) }),
+    // The number is real text in the row (visually hidden), so `textContent`, `innerText` and a screen reader read the whole
+    // sentence. The ticker only draws the moving digits, so it is hidden from assistive technology.
+    h('span', { class: 'sr-only' }, digits),
+    h('oss-ticker', { value: digits, duration: String(RITUAL_TIMINGS.tick - 50), 'aria-hidden': 'true' }),
     result.text.slice(at + digits.length),
   ];
 }
@@ -175,14 +192,20 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
   const step = (name: string): void => deps.onStep?.(name);
   const doc = parts.page.ownerDocument;
   const effects: Effect[] = [];
+  let finale: Finale | undefined;
   const stopEffects = (): void => {
     for (const effect of effects.splice(0)) effect.stop();
   };
 
   reset(parts, spec);
   try {
-    // Bring the frame into view at every width, so the flight is seen on a laptop too, not only below the form on a phone.
-    parts.frame.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    // Bring the frame into view only when it is mostly out of it, so a page that opens with the frame showing stays at its top.
+    const view = doc.defaultView;
+    const viewport = view?.innerHeight || doc.documentElement.clientHeight;
+    const at = parts.frame.getBoundingClientRect();
+    if (frameVisibility({ top: at.top, height: at.height }, viewport) < MIN_VISIBLE) {
+      parts.frame.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    }
 
     // 1. The bones fly out of the JSON and snap into the slots of the frame.
     parts.frame.dataset.state = 'flying';
@@ -197,11 +220,19 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
       // Nothing is drawn outside the frame: a bone from the JSON panel shows as it enters, and none lands over the buttons below.
       parts.bones.style.setProperty('clip-path', clipToFrame({ x: 0, y: 0, width: page.width, height: page.height }, rel(parts.frame)));
       const flights: Promise<unknown>[] = [];
+      // Nothing lands on the app's title text, and nothing outside the frame: a spot is found beside the title, or the item is not drawn.
+      const frameBox = rel(parts.frame);
+      const titles = [...parts.skeleton.querySelectorAll('.sk-name')].map(rel);
+      const land = (to: { x: number; y: number }, half: { width: number; height: number }) => clearOfBox(keepInside(to, half, frameBox), half, titles, frameBox);
+      // A bone is drawn at 1.35 times its size and 6px higher at its peak, so that is the room it needs.
+      const boneHalf = { width: (BONE_SIZE * 1.35) / 2, height: (BONE_SIZE * 1.35) / 2 + 6 };
       planBones(rel(parts.json), parts.slots.map(rel)).forEach((b, i) => {
+        const to = land(b.to, boneHalf);
+        if (!to) return;
         const bone = h('span', { class: 'bone', 'aria-hidden': 'true' }, svg(glyph('bone', BONE_SIZE)));
         const at = (x: number, y: number, turn: number, scale: number): string =>
           `translate(${x - BONE_SIZE / 2}px, ${y - BONE_SIZE / 2}px) rotate(${turn}deg) scale(${scale})`;
-        bone.style.transform = at(b.to.x, b.to.y, 0, 1);
+        bone.style.transform = at(to.x, to.y, 0, 1);
         parts.bones.append(bone);
         // The bone grows as it lands (1.35), then settles to its size with the 6px drop into the slot.
         const flight = animateEl(
@@ -209,8 +240,8 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
           [
             { transform: at(b.from.x, b.from.y, b.from.turn, 0.8), opacity: 0, offset: 0 },
             { opacity: 1, offset: 0.2 },
-            { transform: at(b.to.x, b.to.y - 6, 0, 1.35), opacity: 1, offset: 0.7 },
-            { transform: at(b.to.x, b.to.y, 0, 1), opacity: 1, offset: 1 },
+            { transform: at(to.x, to.y - 6, 0, 1.35), opacity: 1, offset: 0.7 },
+            { transform: at(to.x, to.y, 0, 1), opacity: 1, offset: 1 },
           ],
           { duration: RITUAL_TIMINGS.fly - 11 * STAGGER, delay: i * STAGGER, easing: ease, fill: 'backwards' },
         );
@@ -218,8 +249,31 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
           flights.push(finished(flight).then(() => parts.slots[b.slot]?.setAttribute('data-lit', '')));
         }
       });
+      // One chip for each JSON key that builds a part of the frame flies from the JSON panel into the slot it builds.
+      planChips(spec).forEach((chip, i) => {
+        const size = chipSize(chip.label);
+        const slot = rel(parts.slots[chip.slot] ?? parts.frame);
+        const spot = land({ x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 }, { width: (size.width * 1.1) / 2, height: (size.height * 1.1) / 2 + 4 });
+        if (!spot) return;
+        const from = chipFrom(rel(parts.json), i);
+        const el = h('span', { class: 'key-chip', 'aria-hidden': 'true' }, chip.label);
+        const at = (x: number, y: number, scale: number): string => `translate(${x - size.width / 2}px, ${y - size.height / 2}px) scale(${scale})`;
+        el.style.transform = at(spot.x, spot.y, 1);
+        parts.bones.append(el);
+        const flight = animateEl(
+          el,
+          [
+            { transform: at(from.x, from.y, 0.9), opacity: 0, offset: 0 },
+            { opacity: 1, offset: 0.25 },
+            { transform: at(spot.x, spot.y - 4, 1.1), opacity: 1, offset: 0.7 },
+            { transform: at(spot.x, spot.y, 1), opacity: 1, offset: 1 },
+          ],
+          { duration: CHIP_FLIGHT, delay: i * CHIP_STAGGER, easing: ease, fill: 'backwards' },
+        );
+        if (flight) flights.push(finished(flight));
+      });
       step('flying');
-      // The guard is only for a flight that never reports back: the ritual keeps to its 4 seconds either way.
+      // The guard is only for a flight that never reports back: the ritual keeps to its time either way.
       await Promise.race([Promise.all(flights), sleep(RITUAL_TIMINGS.fly + 100)]);
     } else {
       step('flying');
@@ -238,6 +292,8 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
 
     // 3. The three checks tick in order. A failing check stops the list and leaves the form to the page.
     parts.frame.dataset.state = 'checking';
+    // The frame grows to fill the screen while the checks tick (they are drawn over it), holds, and settles back before the app loads.
+    if (!reduced) finale = startFinale(parts, { sleep, onStep: step });
     const runs: Record<CheckKey, () => CheckResult> = {
       valid: () => checkSpecValid(spec),
       boundary: () => checkBoundary(sources, words),
@@ -261,6 +317,9 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
           const rest = parts.checks.querySelector<HTMLElement>(`[data-check="${later}"] .check-sub`);
           if (rest) rest.textContent = 'Not run';
         }
+        // A failing check ends the finale at once: the frame is back in its panel before the form is freed.
+        finale?.end();
+        await finale?.settled;
         stopEffects();
         parts.frame.dataset.state = 'failed';
         return { ok: false, failed: key };
@@ -271,7 +330,8 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
       settle(li, mentions && mentions.count > 0 ? 'notice' : 'ok', sentenceOf(result), mentions ? mentionLine(mentions.text, mentions.count) : undefined);
     }
 
-    // 4. The spec is saved where summoned.html reads it, and the real app starts in the frame.
+    // 4. The frame has settled, the spec is saved where summoned.html reads it, and the real app starts in the frame.
+    await finale?.settled;
     const saved = (deps.save ?? saveSpec)(spec);
     step('saved');
     if (saved.replaced) parts.checks.append(h('li', { class: 'check', 'data-note': 'replaced', 'data-state': 'ok' }, h('span', { class: 'mark' }, svg(MARKS.ok())), h('span', { class: 'words' }, 'Replaced the app saved under this name')));
@@ -294,6 +354,8 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
     parts.heading.focus({ preventScroll: true });
     return { ok: true };
   } finally {
+    // However the ritual ends (an error included), the frame must not be left grown over the page.
+    finale?.end();
     stopEffects();
   }
 }

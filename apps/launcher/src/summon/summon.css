@@ -155,12 +155,18 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .check-sub svg { flex: none; width: 14px; height: 14px; margin: 0; }
 .check-sub[data-mention="clear"] svg { color: var(--tone-fresh-fg); }
 .check-sub[data-mention="some"] svg { color: var(--text-3); }
+/* The number of a counted check is real text in the row, clipped away: the ticker beside it draws the moving digits. */
+.check .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .notes { display: grid; gap: var(--s-2); }
 .notes:not(:empty) { margin-top: var(--s-3); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }
 .actions .own-tab[hidden] { display: none; }
 .hint { margin: var(--s-3) 0 0; font: var(--t-caption); color: var(--text-2); }
 .hint code { font: inherit; font-weight: 600; color: var(--text); }
+.share-line { margin: var(--s-3) 0 0; font: var(--t-label); color: var(--text-2); }
+.share-line:empty { margin: 0; }
+.share-manual:empty { margin: 0; }
+.share-manual { margin-top: var(--s-3); }
 
 /* ---- the JSON ---- */
 .json-panel { padding: 0; }
@@ -189,9 +195,28 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .bones { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .bone { position: absolute; top: 0; left: 0; color: var(--text); filter: drop-shadow(0 0 10px var(--glow-soon)) drop-shadow(0 2px 4px var(--scrim)); will-change: transform; }
 .bone svg { display: block; }
+/* A chip is a JSON key flying into the part of the frame it builds. It is decoration (aria-hidden), so it never takes a pointer. */
+.key-chip {
+  position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; box-sizing: border-box; min-height: 24px; padding: 0 var(--s-2);
+  border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: var(--t-caption); font-weight: 600; white-space: nowrap;
+  box-shadow: inset 0 0 0 1.5px var(--accent), var(--shadow-2); pointer-events: none; will-change: transform;
+}
 /* A slot takes its bone with a small bump and settle, so each snap reads on the frame. */
 .sk-slot[data-lit] { animation: sk-snap var(--dur-4) var(--ease-settle); }
 @keyframes sk-snap { 0% { transform: scale(1.04); } 100% { transform: scale(1); } }
+
+/* ---- the finale: the frame fills the screen while the checks tick, with the checks in a row over it ----
+   `data-finale="grown"` is set by finale.ts on the frame and on the grid, and only when motion is allowed. The frame leaves the
+   panel, so `.frame-hold` keeps its place. The checks stay one list in the same place in the page: only their box moves. */
+.frame-hold { flex: none; margin-top: var(--s-4); }
+.summon-grid .frame[data-finale="grown"] {
+  position: fixed; inset: 0; z-index: 20; flex: none; height: auto; min-height: 0; margin: 0; border-radius: 0; box-shadow: none;
+}
+.summon-grid[data-finale="grown"] .checks {
+  position: fixed; z-index: 21; inset-inline: var(--s-4); bottom: var(--s-4); display: flex; flex-wrap: wrap; gap: var(--s-2);
+  margin: 0; padding: var(--s-3); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-3);
+}
+.summon-grid[data-finale="grown"] .checks .check { flex: 1 1 240px; }
 
 /* ---- phone ---- */
 @media (max-width: 899px) {

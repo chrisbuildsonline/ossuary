@@ -18,6 +18,7 @@ import { DEFAULT_LOOK, type Look, deriveLook } from './look';
 import { type IntentStorage, cleanName, readSummonParams, takeRaise } from './params';
 import { loadSpec } from './saved';
 import { runRitual } from './ritual';
+import { decodeSpec, encodeSpec, inputFromSpec, readSharePayload, shareLink } from './share';
 
 /** The pieces of the page the ritual moves things between. */
 export interface SummonParts {
@@ -56,6 +57,12 @@ export interface SummonDeps {
   initial?: { name: string; raise: boolean };
   /** Whether a spec is already saved under this id on the device. Default: the saved specs in local storage. */
   isSaved?: (id: string) => boolean;
+  /** Where "Copy share link" writes. Default: the browser clipboard. `null` is a browser with none. */
+  clipboard?: { writeText(text: string): Promise<void> } | null;
+  /** Makes the share payload. Default: `encodeSpec`. A test passes one that finds the spec too large. */
+  encode?: typeof encodeSpec;
+  /** The payload of a shared link (`#spec=...`, requirement 35). It only fills the form: it never raises or writes anything. */
+  shared?: string;
 }
 
 export interface SummonPage {
@@ -278,6 +285,10 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   const notes = h('div', { class: 'notes' });
   const ownTab = h('a', { class: 'link own-tab', target: '_blank', rel: 'noopener noreferrer', hidden: true }, 'Open in its own tab');
   const downloadButton = h('button', { type: 'button', class: 'ghost download' }, svg(glyph('archive')), 'Download bone.json');
+  // Shown with "Open in its own tab" (the ritual shows and hides that link; see the observer below), never before a raise.
+  const shareButton = h('button', { type: 'button', class: 'ghost share', hidden: true }, svg(glyph('arrow')), 'Copy share link');
+  const shareLine = h('p', { class: 'share-line', role: 'status' });
+  const shareManual = h('div', { class: 'share-manual' });
   const ritualPanel = h(
     'section',
     { class: 'panel ritual', id: 'panel-ritual', 'aria-labelledby': heading.id },
@@ -290,8 +301,11 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
       'div',
       { class: 'actions' },
       ownTab,
+      shareButton,
       downloadButton,
     ),
+    shareLine,
+    shareManual,
     h('p', { class: 'hint' }, 'Want it as a folder? Download the spec and run ', h('code', {}, 'bun run bone-forge'), ' to scaffold it.'),
   );
 
@@ -586,9 +600,57 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     void raise();
   });
 
+  // ---- sharing: "Copy share link" (requirement 35) -------------------------------------------------------------------
+  /** The spec last handed to the ritual: what the link shares, even when the form has been edited since. */
+  let raised: BoneSpec | undefined;
+  const clearShare = (): void => {
+    shareLine.textContent = '';
+    shareManual.replaceChildren();
+  };
+  /** The link in a read-only field, selected, for a browser that will not let the page copy it. */
+  const showManual = (link: string): void => {
+    const id = `${nameId}-share-link`;
+    const field = h('input', { id, class: 'control share-field', type: 'text', readonly: true });
+    field.value = link;
+    shareManual.replaceChildren(h('label', { class: 'field-label', for: id }, 'Share link, to copy by hand'), field);
+    field.focus();
+    field.select();
+  };
+  shareButton.addEventListener('click', () => {
+    const target = raised;
+    if (!target) return;
+    void (async () => {
+      clearShare();
+      const payload = await (deps.encode ?? encodeSpec)(target);
+      if (payload === undefined) {
+        shareLine.textContent = 'This app is too large to share as a link. Download bone.json instead.';
+        return;
+      }
+      const link = shareLink(doc.location?.href ?? 'http://localhost/', payload);
+      const clipboard = deps.clipboard === undefined ? globalThis.navigator?.clipboard : deps.clipboard;
+      try {
+        if (!clipboard) throw new Error('no clipboard');
+        await clipboard.writeText(link);
+        shareLine.textContent = 'Link copied. Anyone who opens it can raise this app on their own device.';
+      } catch {
+        shareLine.textContent = 'Your browser blocked copying. Copy the link below by hand.';
+        showManual(link);
+      }
+    })();
+  });
+  // The ritual shows "Open in its own tab" when the app runs and hides it when it resets (it owns that link), so the
+  // share button follows that one attribute: no raise, no button.
+  const followOwnTab = (): void => {
+    shareButton.hidden = ownTab.hidden || raised === undefined;
+  };
+  const watchOwnTab = new MutationObserver(followOwnTab);
+  watchOwnTab.observe(ownTab, { attributes: true, attributeFilter: ['hidden'] });
+
   async function raise(): Promise<void> {
     if (busy || !spec) return;
     busy = true;
+    raised = spec;
+    clearShare();
     syncControls();
     try {
       await deps.raise?.(spec, parts);
@@ -645,6 +707,46 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     }
   }
 
+  // A shared link (requirement 35): decode it and only fill the form. Nothing here raises, writes storage or opens a database,
+  // and the app is made from the form's own buildSpec when the visitor presses "Raise it".
+  let stopped = false;
+  const applyShared = (input: SummonInput): void => {
+    state.name = input.name;
+    state.lifespans = toRows(input.lifespans);
+    state.motif = input.motif;
+    state.palette = input.palette;
+    // The shared values are the visitor's picks for this visit: typing in the name no longer rewrites them.
+    motifPicked = true;
+    palettePicked = true;
+    lengthTouched = true;
+    followName = false;
+    pressed = undefined;
+    nameInput.value = state.name;
+    for (const [group, value] of [[motifs, state.motif], [swatches, state.palette]] as const) {
+      const radio = group.querySelector<HTMLInputElement>(`input[value="${value}"]`);
+      if (radio) radio.checked = true;
+    }
+    renderRows();
+    refresh();
+    const kept = spec ? (deps.isSaved ?? ((id: string) => loadSpec(id) !== undefined))(spec.id) : false;
+    const note = h(
+      'p',
+      { class: 'saved-note shared-note', role: 'status' },
+      kept
+        ? `Shared with you: ${input.name}. It is already raised on this device. Press Raise it to replace it. `
+        : `Shared with you: ${input.name}. Press Raise it to make it on this device.`,
+    );
+    if (kept && spec) note.append(h('a', { class: 'link open-saved', href: `summoned.html?app=${encodeURIComponent(spec.id)}` }, 'Open it'));
+    formPanel.querySelector('.shared-note')?.remove();
+    formPanel.prepend(note);
+  };
+  if (deps.shared !== undefined) {
+    void decodeSpec(deps.shared).then((decoded) => {
+      const input = stopped || !decoded ? undefined : inputFromSpec(decoded);
+      if (input) applyShared(input);
+    });
+  }
+
   if (deps.effects !== false) {
     fx.push(startDust(doc.body));
     fx.push(blurFade([formPanel, ritualPanel, jsonPanel], { step: 90 }));
@@ -656,7 +758,9 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     stop() {
       cancelStart?.();
       cancelStart = undefined;
+      stopped = true;
       doc.removeEventListener('oss-mode', onMode);
+      watchOwnTab.disconnect();
       shine?.stop();
       shine = undefined;
       for (const effect of fx.splice(0)) effect.stop();
@@ -690,6 +794,22 @@ export function takeSummonParams(
   return { name: found.name, raise };
 }
 
+/**
+ * Reads a shared link's payload (`#spec=...`) from the address, once, and removes the hash from the address bar whether or
+ * not the payload turns out to decode, so a reload or a copied address shows the plain form. Any other hash is left alone.
+ */
+export function takeSharedPayload(win: Pick<Window, 'location' | 'history'>): string | undefined {
+  const { hash, pathname, search } = win.location;
+  if (!hash.startsWith('#spec=')) return undefined;
+  const payload = readSharePayload(hash);
+  try {
+    win.history.replaceState(null, '', pathname + search);
+  } catch {
+    // An address that cannot be rewritten still gave us the payload.
+  }
+  return payload;
+}
+
 /** This tab's session storage, or nothing when it is blocked. */
 function sessionIntent(): IntentStorage | null {
   try {
@@ -703,11 +823,14 @@ function sessionIntent(): IntentStorage | null {
 export function startSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPage {
   ensureDocumentTokens();
   void loadDisplayFont('inter');
-  const initial = deps.initial ?? takeSummonParams(window);
+  const shared = deps.shared ?? takeSharedPayload(window);
+  // A shared link only fills the form, so the launcher's ?name= path (and its session intent) is not read at all next to one.
+  const initial = shared !== undefined ? undefined : (deps.initial ?? takeSummonParams(window));
   return renderSummon(root, {
     onTheme: (theme) => void loadDisplayFont(theme.display),
     raise: (spec, parts) => runRitual(spec, parts, { now: () => nowOf(new Date()) }),
     ...deps,
     ...(initial ? { initial } : {}),
+    ...(shared !== undefined ? { shared } : {}),
   });
 }

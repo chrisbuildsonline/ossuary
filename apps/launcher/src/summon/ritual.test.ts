@@ -9,8 +9,9 @@ import words from '../../../../scripts/domain-words.json';
 import { buildSpec } from './build-spec';
 import { checkEngine } from './checks';
 import { coreSources } from './core-sources';
+import { FINALE_TIMINGS, chipSize } from './finale';
 import { palettes, presets } from './presets';
-import { RITUAL_TIMINGS, type RitualDeps, clipToFrame, planBones, runRitual } from './ritual';
+import { RITUAL_TIMINGS, type RitualDeps, clipToFrame, frameVisibility, planBones, runRitual } from './ritual';
 import { type SummonPage, renderSummon } from './summon';
 
 let root: HTMLElement;
@@ -53,10 +54,10 @@ afterEach(() => {
 });
 
 const rows = () => [...page.parts.checks.querySelectorAll<HTMLElement>('li[data-check]')];
-/** A row's sentence as a person reads it: each ticker is its final value. */
+/** A row's sentence as a person reads it: the real text of the row (the number is in it as visually hidden text, the ticker is not read). */
 function sentence(li: Element): string {
   const copy = li.cloneNode(true) as Element;
-  for (const t of copy.querySelectorAll('oss-ticker')) t.replaceWith(t.getAttribute('value') ?? '');
+  for (const t of copy.querySelectorAll('oss-ticker')) t.remove();
   return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
@@ -91,9 +92,11 @@ describe('planBones', () => {
     expect(planBones(origin, targets)).toEqual(planBones(origin, targets));
   });
 
-  it('fits the whole ritual in 4 seconds', () => {
-    const { fly, frame, tick } = RITUAL_TIMINGS;
-    expect(fly + frame + 3 * tick).toBeLessThanOrEqual(4000);
+  it('fits the whole ritual, with the finale, in 3 to 5 seconds', () => {
+    const { fly, frame } = RITUAL_TIMINGS;
+    const { grow, hold, settle } = FINALE_TIMINGS;
+    expect(fly + frame + grow + hold + settle).toBeGreaterThanOrEqual(3000);
+    expect(fly + frame + grow + hold + settle).toBeLessThanOrEqual(5000);
   });
 });
 
@@ -158,11 +161,12 @@ describe('the ritual: the bones stay inside the frame', () => {
     expect(page.parts.bones.querySelectorAll('.bone')).toHaveLength(0);
   });
 
-  it('keeps the bones hidden from assistive technology and the ritual inside 4 seconds', async () => {
+  it('keeps the bones hidden from assistive technology and the flight inside its window', async () => {
     await runRitual(specFor(), page.parts, deps());
     expect(page.parts.bones.getAttribute('aria-hidden')).toBe('true');
-    const { fly, frame, tick } = RITUAL_TIMINGS;
-    expect(fly + frame + 3 * tick).toBeLessThanOrEqual(4000);
+    const { fly, frame } = RITUAL_TIMINGS;
+    const { grow, hold, settle } = FINALE_TIMINGS;
+    expect(fly + frame + grow + hold + settle).toBeLessThanOrEqual(5000);
   });
 });
 
@@ -171,7 +175,7 @@ describe('the ritual: the order of the steps', () => {
     const d = deps();
     const result = await runRitual(specFor(), page.parts, d);
     expect(result).toMatchObject({ ok: true });
-    expect(steps).toEqual(['flying', 'framed', 'check:valid', 'check:boundary', 'check:engine', 'saved', 'running']);
+    expect(steps.filter((s) => !s.startsWith('finale:'))).toEqual(['flying', 'framed', 'check:valid', 'check:boundary', 'check:engine', 'saved', 'running']);
     expect(d.save).toHaveBeenCalledTimes(1);
     expect(page.parts.frame.dataset.state).toBe('running');
   });
@@ -282,9 +286,97 @@ describe('the ritual: the order of the steps', () => {
     expect(page.parts.frame.querySelectorAll('.fx-layer')).toHaveLength(0);
   });
 
-  it('never waits longer than 4 seconds in all', async () => {
-    await runRitual(specFor(), page.parts, deps());
-    expect(sleeps.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(4000);
+  it('takes between 3 and 5 seconds from the start to the running app, on a clock it does not wait on', async () => {
+    vi.useFakeTimers();
+    try {
+      // An animation is over when its delay and duration are.
+      vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element, _keyframes, options) {
+        const o = options as KeyframeAnimationOptions;
+        return { finished: new Promise((done) => setTimeout(done, Number(o.delay ?? 0) + Number(o.duration ?? 0))), cancel() {} } as unknown as Animation;
+      });
+      let done = false;
+      const run = runRitual(specFor(), page.parts, {
+        now: () => now,
+        sources: coreSources,
+        save: () => ({ kept: 'device', replaced: false }),
+        loadFrame: async (parts, url) => parts.iframe.setAttribute('src', url),
+      }).then(() => void (done = true));
+      await vi.advanceTimersByTimeAsync(2900);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(done).toBe(true);
+      await run;
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe('the ritual: the finale', () => {
+  /** The hold waits until the test lets it go, so the frame can be looked at while it is grown. Every other wait is instant. */
+  function gatedDeps(extra: Partial<RitualDeps> = {}): { d: RitualDeps; release: () => void; at: Record<string, string | undefined>; order: string[] } {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    const at: Record<string, string | undefined> = {};
+    const order: string[] = [];
+    const d = deps({
+      sleep: (ms) => (ms === FINALE_TIMINGS.hold ? gate : Promise.resolve()),
+      onStep: (s) => {
+        steps.push(s);
+        order.push(s);
+        at[s] = page.parts.frame.dataset.finale;
+        if (s === 'check:engine') release();
+      },
+      loadFrame: async (parts, url) => {
+        order.push('load');
+        parts.iframe.setAttribute('src', url);
+      },
+      ...extra,
+    });
+    return { d, release, at, order };
+  }
+
+  it('grows, holds and settles once each, between the frame and the end, and loads the app only after the settle', async () => {
+    const { d, order } = gatedDeps();
+    await runRitual(specFor(), page.parts, d);
+    const finale = order.filter((s) => s.startsWith('finale:'));
+    expect(finale).toEqual(['finale:grow', 'finale:hold', 'finale:settle']);
+    expect(order.indexOf('finale:grow')).toBeGreaterThan(order.indexOf('framed'));
+    expect(order.indexOf('finale:settle')).toBeLessThan(order.indexOf('saved'));
+    expect(order.indexOf('load')).toBeGreaterThan(order.indexOf('finale:settle'));
+  });
+
+  it('has the frame grown while the checks tick, and nothing grown when the app is saved', async () => {
+    const { d, at } = gatedDeps();
+    await runRitual(specFor(), page.parts, d);
+    expect(at['check:valid']).toBe('grown');
+    expect(at['check:engine']).toBe('grown');
+    expect(at.saved).toBeUndefined();
+    expect(at.running).toBeUndefined();
+    expect(page.parts.page.hasAttribute('data-finale')).toBe(false);
+    expect(page.parts.frame.parentElement?.querySelector('.frame-hold')).toBeNull();
+  });
+
+  it('settles the frame before it returns when a check fails, without waiting for the hold', async () => {
+    const { d } = gatedDeps({ sources: { 'src/engine/x.ts': 'export const pantry = 1;' }, words });
+    const result = await runRitual(specFor(), page.parts, d);
+    expect(result).toMatchObject({ ok: false, failed: 'boundary' });
+    expect(steps).toContain('finale:settle');
+    expect(page.parts.frame.hasAttribute('data-finale')).toBe(false);
+    expect(page.parts.page.hasAttribute('data-finale')).toBe(false);
+    expect(page.parts.frame.parentElement?.querySelector('.frame-hold')).toBeNull();
+  });
+
+  it('draws no finale under reduced motion: no step, no grown frame and no key listener', async () => {
+    stubReducedMotion(true);
+    const added = vi.spyOn(document, 'addEventListener');
+    const grown: (string | undefined)[] = [];
+    await runRitual(specFor(), page.parts, deps({ onStep: (s) => void (steps.push(s), grown.push(page.parts.frame.dataset.finale)) }));
+    expect(steps.filter((s) => s.startsWith('finale:'))).toEqual([]);
+    expect(grown.every((g) => g === undefined)).toBe(true);
+    expect(added.mock.calls.map((c) => c[0])).not.toContain('keydown');
+    added.mockRestore();
   });
 });
 
@@ -407,6 +499,75 @@ describe('the ritual: reduced motion', () => {
   });
 });
 
+describe('frameVisibility', () => {
+  it('is the part of the frame inside the viewport, from 0 to 1', () => {
+    expect(frameVisibility({ top: 100, height: 400 }, 900)).toBe(1);
+    expect(frameVisibility({ top: 700, height: 400 }, 900)).toBe(0.5);
+    expect(frameVisibility({ top: -100, height: 400 }, 900)).toBe(0.75);
+    expect(frameVisibility({ top: 1000, height: 400 }, 900)).toBe(0);
+    expect(frameVisibility({ top: -500, height: 400 }, 900)).toBe(0);
+  });
+
+  it('is 0 for a box with no height, as a page with no layout has', () => {
+    expect(frameVisibility({ top: 100, height: 0 }, 900)).toBe(0);
+    expect(frameVisibility({ top: 100, height: 400 }, 0)).toBe(0);
+  });
+});
+
+describe('the page opens at the top: the frame scrolls only when it is mostly out of view', () => {
+  /** Puts the frame at `top` with `height`, in a window of `viewport` px. */
+  function frameAt(top: number, height: number, viewport = 900): ReturnType<typeof vi.fn> {
+    const scroll = vi.fn();
+    page.parts.frame.scrollIntoView = scroll;
+    page.parts.frame.getBoundingClientRect = () => ({ top, height, left: 0, width: 400, bottom: top + height, right: 400, x: 0, y: top, toJSON: () => ({}) });
+    vi.stubGlobal('innerHeight', viewport);
+    return scroll;
+  }
+
+  it('does not scroll a frame that is 60% or more in view', async () => {
+    const scroll = frameAt(380, 404);
+    await runRitual(specFor(), page.parts, deps());
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it('scrolls once, smoothly, a frame that is mostly out of view', async () => {
+    const scroll = frameAt(800, 400);
+    await runRitual(specFor(), page.parts, deps());
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
+  });
+
+  it('scrolls at once, not smoothly, under reduced motion', async () => {
+    stubReducedMotion(true);
+    const scroll = frameAt(800, 400);
+    await runRitual(specFor(), page.parts, deps());
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
+  });
+
+  it('still scrolls a frame it cannot measure', async () => {
+    const scroll = vi.fn();
+    page.parts.frame.scrollIntoView = scroll;
+    await runRitual(specFor(), page.parts, deps());
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves nothing when the launcher raises the app by itself and the frame is already in view', async () => {
+    page.stop();
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    page = renderSummon(root, {
+      effects: false,
+      initial: { name: 'Fire extinguisher', raise: true },
+      isSaved: () => false,
+      raise: (spec, parts) => runRitual(spec, parts, deps()),
+    });
+    const scroll = frameAt(380, 404);
+    await vi.waitFor(() => expect(steps).toContain('running'));
+    expect(scroll).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+  });
+});
+
 describe('the ritual on desktop', () => {
   /** A desktop window: wide, with or without reduced motion. */
   function desktop(reduced: boolean): void {
@@ -479,6 +640,174 @@ describe('the ritual on desktop', () => {
       expect(Number(options.delay ?? 0) + Number(options.duration ?? 0)).toBeLessThanOrEqual(RITUAL_TIMINGS.fly);
     }
     for (const bone of page.parts.bones.querySelectorAll('.bone')) expect(bone.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('the ritual: chips for the JSON keys', () => {
+  type Call = { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions };
+  /** Records each Web Animation the ritual starts, and finishes it at once. */
+  function recordAnimations(): Call[] {
+    const calls: Call[] = [];
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element, keyframes, options) {
+      calls.push({ el: this, keyframes: keyframes as Keyframe[], options: options as KeyframeAnimationOptions });
+      return { finished: Promise.resolve(), cancel() {} } as unknown as Animation;
+    });
+    return calls;
+  }
+  const rect = (x: number, y: number, width: number, height: number) =>
+    ({ x, y, width, height, left: x, top: y, right: x + width, bottom: y + height, toJSON: () => ({}) }) as DOMRect;
+  /** A page with a layout: the JSON panel to the right of the frame, and the app's name in the frame's top bar. */
+  function layout(): { title: { x: number; y: number; width: number; height: number }; frame: DOMRect } {
+    const title = rect(412, 52, 90, 24);
+    const frame = rect(340, 20, 340, 500);
+    const rects = new Map<Element, DOMRect>([
+      [page.parts.page, rect(0, 0, 1000, 800)],
+      [page.parts.json, rect(700, 20, 280, 700)],
+      [page.parts.frame, frame],
+      [page.parts.skeleton.querySelector('.sk-name') as Element, title],
+    ]);
+    [rect(356, 36, 308, 56), rect(356, 108, 308, 72), rect(356, 196, 148, 100), rect(516, 196, 148, 100), rect(356, 440, 308, 52)].forEach((r, i) => rects.set(page.parts.slots[i] as Element, r));
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    });
+    return { title, frame };
+  }
+  /** The box an element is drawn in at the end of a flight: its transform is its top left corner and a scale. */
+  function landing(call: Call, size: { width: number; height: number }, at = call.keyframes.length - 1): { x: number; y: number; width: number; height: number } {
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)(?:\s*rotate\(-?[\d.]+deg\))?\s*scale\(([\d.]+)\)/.exec(String(call.keyframes[at]?.transform ?? ''));
+    if (!m) throw new Error(`no transform in ${JSON.stringify(call.keyframes[at])}`);
+    const scale = Number(m[3]);
+    const w = size.width * scale;
+    const h = size.height * scale;
+    return { x: Number(m[1]) + size.width / 2 - w / 2, y: Number(m[2]) + size.height / 2 - h / 2, width: w, height: h };
+  }
+  const meets = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+    a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  afterEach(() => vi.restoreAllMocks());
+
+  it('draws one labelled chip for each JSON key that builds the frame, hidden from assistive technology', async () => {
+    const seen: { label: string | null; hidden: string | null; role: string | null; tab: string | null }[] = [];
+    await runRitual(
+      specFor(),
+      page.parts,
+      deps({
+        onStep: (s) => {
+          if (s !== 'flying') return;
+          for (const chip of page.parts.bones.querySelectorAll('.key-chip'))
+            seen.push({ label: chip.textContent, hidden: chip.getAttribute('aria-hidden'), role: chip.getAttribute('role'), tab: chip.getAttribute('tabindex') });
+        },
+      }),
+    );
+    expect(seen.map((c) => c.label)).toEqual(['"name"', '"copy"', '"lifespans"', '"stages"', '"theme"']);
+    for (const c of seen) expect(c).toMatchObject({ hidden: 'true', role: null, tab: null });
+    expect(page.parts.bones.querySelectorAll('.key-chip')).toHaveLength(0);
+  });
+
+  it('flies each chip inside the flight window and ends it in the slot its key builds', async () => {
+    const calls = recordAnimations();
+    const { frame } = layout();
+    await runRitual(specFor(), page.parts, deps());
+    const chips = calls.filter((c) => c.el.classList.contains('key-chip'));
+    expect(chips).toHaveLength(5);
+    chips.forEach((call, i) => {
+      expect(Number(call.options.delay ?? 0) + Number(call.options.duration ?? 0)).toBeLessThanOrEqual(RITUAL_TIMINGS.fly);
+      const box = landing(call, chipSize(call.el.textContent ?? ''));
+      const slot = page.parts.slots[i]?.getBoundingClientRect() as DOMRect;
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      // The chip lands on the slot's own row of the frame (the bar chip beside the name, so its centre may sit just outside the slot).
+      expect(cy).toBeGreaterThanOrEqual(slot.top - 30);
+      expect(cy).toBeLessThanOrEqual(slot.bottom + 30);
+      expect(cx).toBeGreaterThanOrEqual(frame.left);
+      expect(cx).toBeLessThanOrEqual(frame.right);
+    });
+  });
+
+  it('draws no chip and no bone over the title text of the app, at any point of a landing, and never outside the frame', async () => {
+    const calls = recordAnimations();
+    const { title, frame } = layout();
+    await runRitual(specFor(), page.parts, deps());
+    const items = calls.filter((c) => c.el.classList.contains('key-chip') || c.el.classList.contains('bone'));
+    expect(items.length).toBeGreaterThanOrEqual(5 + 10);
+    for (const call of items) {
+      const isBone = call.el.classList.contains('bone');
+      const size = isBone ? { width: 44, height: 44 } : chipSize(call.el.textContent ?? '');
+      // The last two keyframes are the landing: the bone at its largest (1.35), then settled.
+      for (const at of [call.keyframes.length - 2, call.keyframes.length - 1]) {
+        const box = landing(call, size, at);
+        expect(meets(box, title), `${call.el.className} ${call.el.textContent} at ${at}`).toBe(false);
+        expect(box.x).toBeGreaterThanOrEqual(frame.left);
+        expect(box.x + box.width).toBeLessThanOrEqual(frame.right);
+        expect(box.y).toBeGreaterThanOrEqual(frame.top);
+        expect(box.y + box.height).toBeLessThanOrEqual(frame.bottom);
+      }
+    }
+  });
+
+  it('draws no chip under reduced motion', async () => {
+    stubReducedMotion(true);
+    const seen: number[] = [];
+    await runRitual(specFor(), page.parts, deps({ onStep: (s) => void (s === 'flying' && seen.push(page.parts.bones.querySelectorAll('.key-chip').length)) }));
+    expect(seen).toEqual([0]);
+  });
+
+  it('takes the chips away with the bones when the frame is built', async () => {
+    const at: Record<string, number> = {};
+    await runRitual(specFor(), page.parts, deps({ onStep: (s) => void (at[s] = page.parts.bones.querySelectorAll('.key-chip').length) }));
+    expect(at.flying).toBe(5);
+    expect(at.framed).toBe(0);
+  });
+});
+
+describe('the check rows carry their numbers in text', () => {
+  /** What `textContent` and `innerText` give for a row: the light DOM only, never the ticker's shadow root. */
+  const text = (li: Element | undefined): string => (li?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('reads the whole sentence with its final number, once, from real text in the row', async () => {
+    const spec = specFor();
+    await runRitual(spec, page.parts, deps());
+    const files = Object.keys(coreSources).length;
+    const days = checkEngine(spec, now).count;
+    const [, boundary, engine] = rows();
+    expect(text(boundary)).toContain(`The core boundary holds (${files} files checked)`);
+    expect(text(boundary)).not.toContain('( files');
+    expect(text(boundary).split(`(${files} files`)).toHaveLength(2);
+    expect(text(engine)).toBe(`The engine counted a first item: Passport: ${days} days left`);
+    expect(text(engine)).not.toContain(': days left');
+  });
+
+  it('keeps the number in a visually hidden span and the moving digits hidden from assistive technology', async () => {
+    const spec = specFor();
+    await runRitual(spec, page.parts, deps());
+    const files = Object.keys(coreSources).length;
+    const days = checkEngine(spec, now).count;
+    const [, boundary, engine] = rows();
+    for (const [li, value] of [[boundary, files], [engine, days]] as const) {
+      const hidden = li?.querySelector('.words .sr-only');
+      expect(hidden?.textContent).toBe(String(value));
+      const ticker = li?.querySelector('oss-ticker');
+      expect(ticker?.getAttribute('aria-hidden')).toBe('true');
+      expect(ticker?.getAttribute('value')).toBe(String(value));
+      expect(hidden?.closest('oss-ticker')).toBeNull();
+    }
+  });
+
+  it('does the same under reduced motion, where the number is final at once', async () => {
+    stubReducedMotion(true);
+    const spec = specFor();
+    await runRitual(spec, page.parts, deps());
+    const days = checkEngine(spec, now).count;
+    expect(text(rows()[2])).toBe(`The engine counted a first item: Passport: ${days} days left`);
+    expect(rows()[2]?.querySelector('oss-ticker')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('leaves a failed check as its one sentence, with no number and no ticker', async () => {
+    const spec = specFor();
+    const broken = { ...spec, lifespans: [{ ...spec.lifespans[0], startField: 'nowhere' }] } as unknown as BoneSpec;
+    await runRitual(broken, page.parts, deps());
+    expect(rows()[0]?.querySelector('oss-ticker')).toBeNull();
+    expect(rows()[0]?.querySelector('.sr-only')).toBeNull();
+    expect(text(rows()[0])).toContain('nowhere');
   });
 });
 

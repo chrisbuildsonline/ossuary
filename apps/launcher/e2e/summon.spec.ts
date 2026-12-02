@@ -352,6 +352,86 @@ for (const size of sizes) {
       expect(errors).toEqual([]);
     });
 
+    test('a name typed on the launcher opens the summon page at its top, with the header whole, and it stays there', async ({ page }) => {
+      test.skip(phone, 'on a phone the frame is below the form, so it is scrolled into view');
+      await page.goto('/');
+      await expect(page.locator('a.card oss-decay')).toHaveCount(3);
+      await settle(page);
+      await page.getByLabel('Name a thing that expires').fill('Bike lock');
+      await page.getByRole('button', { name: 'Raise it' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Raise a new app' })).toBeVisible();
+      // The frame is already in view at 1440x900, so the ritual scrolls nothing: not when the bones start, not at the end.
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'flying', slow);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      await expect(page.locator('header.top')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+    });
+
+    test('the raise is a finale: key chips fly, the frame fills the screen with the checks over it, and a click or Escape ends the hold', async ({ page, baseURL }) => {
+      test.skip(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), 'reduced motion has no finale');
+      await openSummon(page, baseURL);
+      const frame = page.locator('.frame');
+      /** The frame is the size of the window (the fixed overlay), or back in its panel. */
+      const fillsScreen = () =>
+        frame.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const d = document.documentElement;
+          return Math.abs(r.width - d.clientWidth) <= 1 && Math.abs(r.height - d.clientHeight) <= 1;
+        });
+      const readsInViewport = async () => {
+        for (const key of ['valid', 'boundary', 'engine']) await expect(page.locator(`.check[data-check="${key}"]`)).toBeInViewport();
+      };
+
+      await page.getByRole('button', { name: 'Raise it' }).click();
+      // One labelled chip for each key that builds the frame, hidden from assistive technology, in the layer of the bones.
+      await expect(page.locator('.bones .key-chip').first()).toBeAttached();
+      const chips = await page.locator('.bones .key-chip').evaluateAll((els) => els.map((e) => ({ text: e.textContent, hidden: e.getAttribute('aria-hidden') })));
+      expect(chips.map((c) => c.text)).toEqual(['"name"', '"copy"', '"lifespans"', '"stages"', '"theme"']);
+      expect(chips.every((c) => c.hidden === 'true')).toBe(true);
+
+      // The frame grows to fill the screen, and the three checks stay in view over it, with their words.
+      await expect(frame).toHaveAttribute('data-finale', 'grown', slow);
+      await expect.poll(fillsScreen).toBe(true);
+      await readsInViewport();
+      await expect(page.locator('.check[data-check="valid"]')).toContainText('The spec is valid');
+      await expect(page.locator('.check[data-check="engine"][data-state="ok"]')).toContainText('days left', slow);
+      await readsInViewport();
+
+      // A click on the grown frame ends the hold at once: it settles back into its panel and the app starts.
+      await frame.click({ position: { x: 24, y: 24 } });
+      await expect(frame).not.toHaveAttribute('data-finale', 'grown', slow);
+      await expect.poll(fillsScreen).toBe(false);
+      await expect(frame).toHaveAttribute('data-state', 'running', slow);
+      await expect(page.locator('.frame-hold')).toHaveCount(0);
+
+      // Escape does the same.
+      await page.reload();
+      await page.getByRole('button', { name: 'Raise it' }).click();
+      await expect(frame).toHaveAttribute('data-finale', 'grown', slow);
+      await page.keyboard.press('Escape');
+      await expect(frame).not.toHaveAttribute('data-finale', 'grown', slow);
+      await expect(frame).toHaveAttribute('data-state', 'running', slow);
+      expect(errors).toEqual([]);
+    });
+
+    test('each check row reads its whole sentence with its number as real text', async ({ page, baseURL }) => {
+      await openSummon(page, baseURL);
+      await raise(page);
+      const boundary = page.locator('.check[data-check="boundary"]');
+      const engine = page.locator('.check[data-check="engine"]');
+      const said = (await boundary.innerText()).replace(/\s+/g, ' ');
+      const count = /The core boundary holds \((\d+) files checked\)/.exec(said);
+      expect(count, said).not.toBeNull();
+      expect(said).not.toContain('( files');
+      // The number in the words is the number of the hidden text, and the digits that move are hidden from assistive technology.
+      expect(count?.[1]).toBe(await boundary.locator('.sr-only').textContent());
+      await expect(boundary.locator('oss-ticker')).toHaveAttribute('aria-hidden', 'true');
+      const days = (await engine.innerText()).replace(/\s+/g, ' ');
+      expect(days).toMatch(/The engine counted a first item: Passport: \d+ days left/);
+      expect(days).not.toContain(': days left');
+    });
+
     test('the summoned page of an unknown app shows its error note and a way back', async ({ page, baseURL }) => {
       await page.goto('/summoned.html?app=nothing-here');
       await expect(page.getByText('This app could not be found on this device')).toBeVisible();
@@ -380,6 +460,25 @@ for (const size of sizes) {
         await expect(app.locator('oss-item', { hasText: 'Alex passport' })).toBeVisible();
         expect(await runningMotion(page)).toEqual([]);
         expect(errors).toEqual([]);
+      });
+
+      test('the frame is never grown and no key chip is drawn: the end state is there at once', async ({ page, baseURL }) => {
+        await openSummon(page, baseURL);
+        // Watch for the attribute from the start: a grown frame at any moment, however short, fails the case.
+        await page.evaluate(() => {
+          const w = window as Window & { grown?: boolean };
+          w.grown = false;
+          new MutationObserver(() => void (document.querySelector('[data-finale]') && (w.grown = true))).observe(document.documentElement, {
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['data-finale'],
+          });
+        });
+        await page.getByRole('button', { name: 'Raise it' }).click();
+        await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+        await expect(page.locator('.key-chip')).toHaveCount(0);
+        expect(await page.evaluate(() => (window as Window & { grown?: boolean }).grown)).toBe(false);
+        await expect(page.locator('.frame-hold')).toHaveCount(0);
       });
 
       test('axe is clean in the crypt and in light: the form, mid-ritual and with the app running', async ({ page, baseURL }) => {
