@@ -24,7 +24,7 @@ design/DESIGN.md         UI design system
 - `ossuary-core` has no domain knowledge and no dependency on any app or tool.
 - Apps depend on `ossuary-core`. They never depend on each other.
 - An app is its bone spec plus thin domain data and glue. Shared behavior moves into core, expressed generically.
-- `bone-forge` generates apps with the same layout as the existing ones. Library Lich is the proof: no code was written for it.
+- `bone-forge` generates apps with the same layout as the existing ones. bone-forge scaffolded Library Lich from its `bone.json`; its `src/app.ts` is kept identical to the template's (each template change is copied over), its `bone.json` gained an end word ("Due"), and the bone-builder agent added one test, `src/end-word.test.ts`.
 - `scripts/boundary-rules.ts` is a pure function (files in, problems out). `hook:boundary` and the summon page both use it, so keep it free of file system, clock and DOM.
 - Effects use design tokens only. With reduced motion they show the end state and move nothing.
 - The `bone-builder` agent may write to `apps/`, `packages/`, `tools/`, `design/`, `.kiro/specs/` and `docs/REMIX.md`. It may not edit steering, hooks, agents, `scripts/`, configs or `package.json`. It runs exactly five commands: `bun run test`, `bun run test:one`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`.

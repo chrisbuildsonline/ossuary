@@ -13,7 +13,7 @@ Ossuary is an entry for Kiroween 2026, category **Skeleton Crew**: a reusable sk
 - **ossuary-core**: the skeleton. Bone spec schema, lifespan engine, local store, UI primitives, effects, theme tokens. No domain knowledge.
 - **Pantry Reaper**: food expiry. Uses a USDA FoodKeeper shelf-life mapping to suggest shelf life per item and storage method.
 - **Warranty Wraith**: product warranties and return windows. Uses a recall data snapshot.
-- **Library Lich**: library loans (on loan, due soon, due today, overdue). Scaffolded by bone-forge from its `bone.json`; its source files are the template, unchanged.
+- **Library Lich**: library loans (on loan, due soon, due today, overdue). bone-forge scaffolded it from its `bone.json`; its `src/app.ts` is kept identical to the template's (each template change is copied over), its `bone.json` gained an end word ("Due"), and the bone-builder agent added one test, `src/end-word.test.ts`.
 - **Launcher** (`apps/launcher`): the landing page, with one card per app and "Raise a new app".
 - **Summon** (`summon.html`): a form builds a bone spec in the browser. Three checks run: `parseBoneSpec`, the core boundary rules over the core's source, and the engine on a first item. The bone-forge template app then runs that spec on `summoned.html`, with its own offline worker scoped to that page.
 - **bone-forge**: a small MCP server that validates a spec, previews a countdown and scaffolds a new app from a bone spec.

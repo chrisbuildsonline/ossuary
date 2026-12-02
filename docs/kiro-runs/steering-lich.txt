@@ -1,0 +1,20 @@
+# kiro-cli run: steering-lich
+# date: 2026-12-02T07:43:25.747Z
+# command: kiro-cli chat --no-interactive --trust-tools=fs_read,fs_write "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: f82f7bb
+# exit code: 0  duration: 12.7 s
+
+## prompt
+Fix two sentences in the steering, and change nothing else: in .kiro/steering/product.md the Library Lich line says "its source files are the template, unchanged", and in .kiro/steering/structure.md the bone-forge line says "Library Lich is the proof: no code was written for it." Both are no longer exact. Make them say: bone-forge scaffolded Library Lich from its bone.json; its src/app.ts is kept identical to the template's (each template change is copied over), its bone.json gained an end word ("Due"), and the bone-builder agent added one test, src/end-word.test.ts. Read both files first and keep their style and length. End with a one-line summary.
+
+## stdout
+I replaced the Library Lich sentence in `product.md` and the bone-forge "proof" sentence in `structure.md` with your wording, and changed nothing else.
+
+## stderr
+[tool] Reading product.md:1, structure.md:1
+[tool] status: Completed
+[tool] Editing product.md
+[tool] Editing structure.md
+[tool] status: Completed
+[tool] status: Completed
