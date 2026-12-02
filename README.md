@@ -304,7 +304,7 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | After a security review: an address can only prefill the name; the raise intent goes through session storage; a saved app is offered with "Open it", never replaced by itself | Claude | `2e01020` | |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
-16,644 of 46,546 lines (36%): 5,293 of the 5,487 lines of `.kiro/` (the rest are task ticks committed with code)
+16,644 of 46,572 lines (36%): 5,293 of the 5,487 lines of `.kiro/` (the rest are task ticks committed with code)
 and 11,299 of 38,714 lines of code and tests (29%). By
 feature: Kiro wrote every spec, the steering, the hooks and the agent (logged in `docs/kiro-runs/`: the
 `summon-an-app` spec and its amendments, `stage-alerts`, the steering update, the agent and its hooks; the ten earlier
