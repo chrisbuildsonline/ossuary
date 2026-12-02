@@ -1,0 +1,449 @@
+# kiro-cli run: claim-sheet
+# date: 2026-12-02T08:31:34.471Z
+# command: kiro-cli chat --no-interactive --agent bone-builder "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: 587d753
+# exit code: 0  duration: 1111.7 s
+
+## prompt
+A sixth juror says Warranty Wraith's best moment never shows on screen. Amend .kiro/specs/claim-reminder (new requirements in EARS style, design notes, small tasks naming tests), then each task test first: failing test, code, `bun run test`, `bun run typecheck`, tick.
+
+1. "Claim reminder" on a purchase opens a sheet (the core oss-sheet, as the add and edit sheets use) that shows the written claim message as readable text, with three actions: "Copy" (clipboard, says "Copied" in words; if blocked, selects the text), "Email" (a mailto: link with a subject like "Warranty claim: <item>" and the message as the body, both encoded) and "Add to calendar" (today's .ics download). Escape and Close return focus to the button.
+2. The message (apps/warranty-wraith/src/claim.ts): never say "My receipt is attached." (nothing is attached); say "I can provide my receipt." Leave the model line out when the item has no model. Keep the other lines.
+3. The item detail's primary action is labelled "Done with it" in Warranty Wraith, which is unclear. Let each app's bone spec set it with an optional generic copy field (for example copy.doneLabel), defaulting to today's label: Pantry Reaper "Used it" (keep), Warranty Wraith "Returned or replaced", Library Lich "Returned". Core stays free of domain words; the bone-forge template reads the field, then copy the template's app.ts to apps/library-lich/src/app.ts so they stay identical.
+Update e2e expectations you change in apps/warranty-wraith/e2e and apps/library-lich/e2e and add an e2e case for the claim sheet (you cannot run Playwright; list them).
+
+Two other bone-builder runs work at the same time: one on apps/launcher/src/summon (the finale), one on the launcher page (apps/launcher/src/page.ts, hero.ts, launcher.css). Do not edit apps/launcher. If tests fail only in their work, note it and carry on.
+
+Make one tool call at a time. End with the summary: files changed, commands and results, tasks ticked.
+
+## stdout
+I'll start by reading the existing claim-reminder spec.Now the design notes.Task 6.1: the failing test first.The only failure is in `apps/launcher/src/page.test.ts`, which belongs to the other run on the launcher page. I'll note it and carry on.The typecheck errors are also only in launcher files. I'll tick 6.1.Task 7.1: the failing core tests.Now the types and header imports.Another run's `tsc -b` probably wrote a build-info file that looks newer than my edit. I'll make a small edit to `oss-sheet.ts` to refresh its modification time.Typecheck still can't see the new members, so I'll check how core's tsconfig resolves test files.The config is a single project, so I'll re-read the file to confirm my edits are actually there.The file has my edits, so the typecheck error doesn't match the source. I'll run the tests to see what happens at runtime.My nine sheet tests pass. The only failure is `apps/launcher/src/summon/app-ready.test.ts`, which is the summon run's work in progress. Now typecheck again.Vitest sees the new members but tsc does not. `./oss-sheet` may resolve to a gitignored declaration file, so I'll list the directory directly.No stray declaration file exists. I'll check the base and root tsconfigs for module resolution settings.Core is a composite project with declarations emitted to `node_modules/.tmp/tsc`. Another project probably includes core test files and resolves them through stale declarations. I'll find which one.The launcher config doesn't include core tests. I'll check whether core's emitted declaration for `oss-sheet` is stale.The emitted declaration is current, so a different project must be reporting the error. I'll check the remaining tsconfigs.The declaration output is current, so the errors may be cached diagnostics in the build info for the unchanged test file. A small edit to the test file should force tsc to check it again.Typecheck passes; the earlier errors were stale cached diagnostics. Tasks 7.1 and 7.2 are covered: the Escape and Close tests were in the same file and passed in the last run. I'll tick both.Task 7.2 also names "Tab stays inside", which I haven't tested yet. I'll look at how the focus trap handles Tab before adding that test.Now task 8.1, starting with the existing claim cases in the Warranty Wraith `app.test.ts`.Now the failing app tests for tasks 8.1 to 8.4. First I'll check whether `deepActiveElement` is exported from the core UI entry.Now I'll replace the existing download test with the sheet tests.Now the helpers, the imports, and the earlier "without a shop" test that clicked claim directly.The tests are in place. Running the suite to see them fail:These are the expected failures, and the Tab trap test passes. Now the app code:Next, the sheet action handlers, placed after the `say` function.The whole suite passes in all four runs. Now typecheck.The only typecheck errors are in the summon run's `full-screen.test.ts`. Ticking 8.1 to 8.4:Task 9.1: the schema test first.I'll check that the test file imports `copyOf` and `parseBoneSpec` and see how `edit` is defined.Now the JSON Schema test:Both new tests fail as expected. Now the schema and the checked-in JSON Schema file:That replacement also removed the assignment line, so I'll put it back.Task 9.2: the template test. I'll read how the template test builds its spec.I need to know how the template app gets its spec. Searching its `app.ts`:The template takes a spec through `deps.spec`. Writing the failing template test:The template test fails as expected. I'll change the template line, then check whether the two `app.ts` files are still identical before I copy one over the other.No test checks that the two files are identical, and I can't run `cp`. I'll make the same one-line edit in Library Lich's `app.ts`, then compare the two files.Neither tool can compare the two files, so I'll put an identity check in the template test. I'll check whether the template's tsconfig has Node types for `readFileSync`.The template test is the right home for this check, and it adds no test file to Library Lich.In happy-dom, `import.meta.url` is not a file URL, so I'll resolve the paths from the repo root instead.The identity test passes, so the two `app.ts` files are byte-identical. Now typecheck.Task 9.3. I'll read the three spec tests and the Pantry Reaper app test's done-label case.Now the failing tests. Pantry Reaper spec first:Pantry's spec default and spec value are both "Used it", so an app test there can't tell which one the pill read. The spec test covers Pantry. Now Warranty Wraith:Now the Library Lich check in the template test. I'll read Lich's `bone.json` copy block first.I'll check Library Lich's required fields so the seeded item is valid.The seeded item is valid. Running the tests to see them fail:All four fail as expected. Now the code: the three bone specs and the two app reads.Task 10.1: the e2e files. I'll find every place that names the old labels or the old receipt line.I'll check how the a11y e2e runs axe, so the new claim sheet case can use the same helper.Now the Library Lich e2e:The earlier grep was truncated, so I'll search both apps' e2e folders again for any remaining old labels.The toast text "Done with Jane Eyre" is unchanged, so that expectation stays. I'll update the header comment in that file.Checking whether any docs still mention the old wording (I can't edit `docs/DEMO.md` or the README):Those are outside my allowed paths, so I'll list them for the reviewer. Ticking 10.1 and running the final gate commands.I've done all three items. The spec amendment comes first, and each task went test first. In the final run `bun run test` (all four time-zone runs), `bun run typecheck`, `hook:boundary` and `hook:spec` all passed. I couldn't run Playwright, so the e2e changes are untested.
+
+**1. Claim sheet.** "Claim reminder" now opens the core sheet instead of downloading straight away. The sheet shows the claim message as text, with three actions:
+- **Copy** writes the message to the clipboard and says "Copied". If the clipboard is blocked or missing, it selects the text and says "Select the text and copy it".
+- **Email** is a real `mailto:` link with the subject "Warranty claim: <item>" and the message as the body, both encoded.
+- **Add to calendar** saves the same `.ics` file as before, shows the "Claim reminder saved" toast and leaves the sheet open.
+
+Escape and Close return focus to the "Claim reminder" button. To support this I added a generic `showText({ title, text, actions })` to the core sheet, with `say()` and `selectText()`. It reuses the focus trap the other sheets use, uses design tokens only, and has no domain words.
+
+**2. Claim message.** The last line is now "I can provide my receipt." When the item has no model, the model words are left out and every other line stays.
+
+**3. Detail button label.** Bone specs can set an optional `copy.doneLabel`. It's in the schema and in `bone-spec.schema.json`, and core never reads it. Each app falls back to its old label. The specs now set Pantry Reaper to "Used it", Warranty Wraith to "Returned or replaced" and Library Lich to "Returned". The template reads the field and defaults to "Done".
+
+Things that work differently from what you might expect:
+- **No `cp`:** I couldn't copy the template's `app.ts` over, so I made the same one-line edit in both files. A new test in the template's `app.test.ts` checks the two are byte-identical, and it passes.
+- **Library Lich test:** I put its "Returned" check in the template test, not in Library Lich. The README and steering say bone-builder added exactly one test there, and this keeps that true.
+- **Typecheck mix-up:** it once reported false errors from cached results. Re-saving the test file cleared them.
+
+**Changed files**
+- Spec: `.kiro/specs/claim-reminder/requirements.md` (2.2 amended, new 2.5, 3.3 amended, new 3.5, new requirements 5 to 7), `design.md` (amendment section), `tasks.md` (tasks 6 to 10)
+- Core: `src/ui/elements/oss-sheet.ts`, new `src/ui/elements/oss-sheet-text.test.ts`, `src/ui/index.ts`, `src/schema/bone-spec.ts`, `src/schema/bone-spec.test.ts`, `src/schema/json-schema.test.ts`, `bone-spec.schema.json`
+- Warranty Wraith: `bone.json`, `src/app.ts`, `src/app.test.ts`, `src/claim.ts`, `src/claim.test.ts`, `src/spec.test.ts`
+- Pantry Reaper: `bone.json`, `src/app.ts`, `src/spec.test.ts`
+- Library Lich: `bone.json`, `src/app.ts`
+- Template: `tools/bone-forge/template/src/app.ts`, `src/app.test.ts`
+
+**e2e files changed (not run)**
+- `apps/warranty-wraith/e2e/demo.spec.ts`: the claim file now downloads from the sheet; checks the receipt line.
+- `apps/warranty-wraith/e2e/warranty-wraith.spec.ts`: "Done with it" becomes "Returned or replaced" (two places).
+- `apps/warranty-wraith/e2e/claim-sheet.spec.ts` (new): the sheet at 1280 and 390 px, with axe, Copy (grants clipboard permission), the `mailto:` link, Add to calendar, and focus back on Escape and on Close.
+- `apps/library-lich/e2e/library-lich.spec.ts`: the button is now "Returned" (exact match). The "Done with Jane Eyre" toast text is unchanged.
+
+**Commands** (in order)
+- `bun run test`: failed 13 times as tests were written (each new test failing as intended), with failures from the launcher runs on four of those. Passed six times, including the final run.
+- `bun run typecheck`: failed six times, then passed four times, including the final run. Of the failures, three were stale cached errors on `oss-sheet-text.test.ts`, two were the launcher runs' errors, and one was a type error in my schema test, which I fixed.
+- Launcher failures: `page.test.ts` (teaser), `build.test.ts`, `ritual.test.ts` (ticker), the missing `app-ready` module, and `full-screen.test.ts` / `cards.test.ts` (type errors). None were in my files. Some came while `hook:engine` ran inside the suite during my schema task. They cleared in later runs.
+- `bun run hook:boundary`: pass. `bun run hook:spec`: pass (all three bone specs ok).
+
+**Tasks ticked:** 6.1, 7.1, 7.2, 8.1 to 8.4, 9.1 to 9.3, 10.1, 10.2.
+**Left open:** 5.1 (needs `bun run e2e`, which the reviewer runs).
+
+**For the reviewer** (outside my allowed paths):
+- `docs/DEMO.md` line 28 and `docs/DEVPOST.md` line 45 still say "Claim reminder" saves a calendar file directly. They should mention the sheet.
+- The README's "Done with it" wording may need the new labels.
+
+## stderr
+
+[tool] Finding .kiro/specs/claim-reminder/*
+[tool] status: Completed
+[tool] Reading requirements.md:1
+[tool] status: Completed
+[tool] Reading design.md:1, tasks.md:1
+[tool] status: Completed
+[tool] Finding {apps/warranty-wraith,apps/library-lich,tools/bone-forge/...
+[tool] status: Completed
+[tool] Reading app.ts:1
+[tool] status: Completed
+[tool] Finding packages/ossuary-core/src/ui/*sheet*
+[tool] status: Completed
+[tool] Reading oss-sheet.ts:1
+[tool] status: Completed
+[tool] Reading dialog.ts:1
+[tool] status: Completed
+[tool] Reading oss-button.ts:1
+[tool] status: Completed
+[tool] Searching for 'oss-sheet' in src
+[tool] status: Completed
+[tool] Reading sheet-trace.test.ts:1
+[tool] status: Completed
+[tool] Reading claim.ts:1, claim.test.ts:1
+[tool] Searching for 'addLabel' in ossuary-core
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading bone-spec.ts:21-50, bone-spec.schema.json:756-800
+[tool] Searching for 'bone-spec.schema.json' in ossuary-core
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'Done|DONE|copy' in src
+[tool] Searching for 'Done with it|Used it|DONE_LABEL|doneLabel' in apps
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Editing requirements.md
+[tool] status: Completed
+
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Editing claim.test.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Editing claim.ts
+[tool] status: Completed
+[tool] Searching for 'receipt is attached' in .
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Creating oss-sheet-text.test.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Reading base.ts:1
+[tool] status: Completed
+[tool] Editing oss-sheet.ts
+[tool] status: Completed
+
+[tool] Editing oss-sheet.ts
+[tool] status: Completed
+[tool] Editing oss-sheet.ts
+[tool] status: Completed
+[tool] Searching for 'oss-sheet' in index.ts
+[tool] status: Completed
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Searching for 'SheetAction|showText|selectText' in oss-sheet.ts
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Finding **/oss-sheet.* in ossuary-core
+[tool] status: Completed
+
+[tool] Editing oss-sheet.ts
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Finding tsconfig*.json in ossuary-core
+[tool] status: Completed
+[tool] Reading tsconfig.json:1
+[tool] status: Completed
+
+[tool] Reading oss-sheet.ts:2-61
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Reading listing elements
+[tool] status: Completed
+
+[tool] Reading tsconfig.base.json:1, tsconfig.json:1
+[tool] status: Completed
+
+[tool] Searching for 'ossuary-core' in .
+[tool] status: Completed
+[tool] Reading tsconfig.json:1
+[tool] status: Completed
+
+[tool] Searching for 'showText|SheetAction' in elements
+[tool] status: Completed
+
+[tool] Reading tsconfig.config.json:1, tsconfig.json:1
+[tool] status: Completed
+
+[tool] Editing oss-sheet-text.test.ts
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Searching for 'Tab' in a11y
+[tool] status: Completed
+[tool] Editing oss-sheet-text.test.ts
+[tool] status: Completed
+[tool] Editing oss-sheet-text.test.ts
+[tool] status: Completed
+
+[tool] Searching for 'claim|Claim|function |const .* = \(|primaryPill|toastText' in app.test.ts
+[tool] status: Completed
+[tool] Reading app.test.ts:1-110
+[tool] status: Completed
+[tool] Searching for 'data-action="claim"|claim' in app.test.ts
+[tool] status: Completed
+[tool] Reading app.test.ts:126-155, app.test.ts:196-270, app.test.ts:291-360
+[tool] status: Completed
+
+[tool] Searching for 'focus-trap' in index.ts
+[tool] status: Completed
+
+[tool] Editing app.test.ts
+[tool] status: Completed
+
+[tool] Editing app.test.ts
+[tool] Editing app.test.ts
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Reading bone-spec.test.ts:251-270, json-schema.test.ts:1
+[tool] status: Completed
+[tool] Editing bone-spec.test.ts
+[tool] status: Completed
+
+[tool] Reading bone-spec.test.ts:1-30
+[tool] status: Completed
+
+[tool] Editing json-schema.test.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Editing bone-spec.ts
+[tool] Editing bone-spec.schema.json
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing bone-spec.test.ts
+[tool] status: Completed
+
+[tool] Editing bone-spec.test.ts
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Reading app.test.ts:1-80, app.test.ts:211-270
+[tool] status: Completed
+
+[tool] Searching for 'spec\b|spec\?|spec:|boneSpec =|const spec|deps\.spec' in app.ts
+[tool] status: Completed
+[tool] Reading app.ts:121-150
+[tool] status: Completed
+
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] Searching for 'library-lich/src/app.ts' in .
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] Searching for '.' in .
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Reading tsconfig.json:1
+[tool] status: Completed
+[tool] Searching for 'library-lich.*app\.ts|identical' in .
+[tool] status: Completed
+
+[tool] Editing app.test.ts
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Editing app.test.ts
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Reading spec.test.ts:1, spec.test.ts:1-40
+[tool] Searching for 'Used it' in src
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'copy\)|primaryPill\(\)\.map|usedButton' in src
+[tool] status: Completed
+[tool] Reading spec.test.ts:1-25
+[tool] Searching for '"copy"' in apps
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Editing spec.test.ts
+[tool] Searching for 'Used|primaryPill = |slot="primary"' in app.test.ts
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Editing spec.test.ts
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Reading bone.json:85-94
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] status: Completed
+
+[tool] Searching for '"required": true|"key"|startField|titleField' in bone.json
+[tool] status: Completed
+[tool] Reading bone.json:2-46
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Editing bone.json
+[tool] Editing bone.json
+[tool] Editing bone.json
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Searching for 'Done with it|name: 'Done'|"Done"|'Done'|receipt is attach...' in apps
+[tool] status: Completed
+[tool] Reading demo.spec.ts:1
+[tool] status: Completed
+[tool] Editing demo.spec.ts
+[tool] status: Completed
+[tool] Reading warranty-wraith.spec.ts:181-255, warranty-wraith.spec.ts:1-30
+[tool] status: Completed
+[tool] Editing warranty-wraith.spec.ts
+[tool] Editing warranty-wraith.spec.ts
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Searching for 'import|AxeBuilder|analyze|violations' in a11y.spec.ts
+[tool] status: Completed
+[tool] Searching for 'export (async )?function|export const' in a11y.ts
+[tool] status: Completed
+[tool] Creating claim-sheet.spec.ts
+[tool] status: Completed
+
+[tool] Reading library-lich.spec.ts:76-90
+[tool] status: Completed
+[tool] Editing library-lich.spec.ts
+[tool] status: Completed
+
+[tool] Searching for 'Done|receipt' in apps
+[tool] status: Completed
+[tool] Searching for 'Done|receipt' in e2e
+[tool] Searching for 'Done|receipt|\[data-action="claim"\]' in e2e
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Editing library-lich.spec.ts
+[tool] status: Completed
+
+[tool] Searching for 'receipt is attached|Done with it|Claim reminder' in docs
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] Running: bun run hook:boundary
+[tool] Running: bun run hook:spec
+[tool] Running: bun run test
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed

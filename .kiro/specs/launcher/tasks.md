@@ -25,3 +25,16 @@ Rules for every task: write the failing test first, then the code, and keep the 
 - [x] 6. Wrap-up
   - [x] 6.1 Check that the launcher imports no app code, adds no runtime dependency, and that core stays free of domain words. _Requirements: 4.2_
   - [x] 6.2 Run the full gate: `bun run test`, `bun run typecheck`, `bun run e2e`, `bun run hook:boundary` and `bun run hook:spec`. Fix every failure before closing the spec. _Requirements: 5.4_
+
+
+- [x] 7. Live decay on the cards (requirement 6)
+  - [x] 7.1 Write a failing happy-dom test (`page.test.ts`, fake timers): with `effects: true` and no reduced motion, after 1200 ms the three `oss-decay` have a lower `fraction` than at the start; after enough ticks it returns to full and goes down again; no other attribute changes; `stop()` clears the timer (no change after it) and a second `stop()` is safe. Then add `loopDecay` to `page.ts`. _Requirements: 6.1, 6.2, 6.4_
+  - [x] 7.2 Write a failing test: under reduced motion no timer starts and `fraction` stays `0.75`; a bare render (no effects) stays still; a hidden tab (`visibilitychange`) pauses the loop; a reduced-motion change event stops it and restores `0.75`. Then add the guards. _Requirements: 6.3, 6.4_
+
+- [x] 8. The Warranty Wraith teaser (requirement 6)
+  - [x] 8.1 Write a failing test in `page.test.ts`: the Wraith card holds `span.teaser` "Checks 264 recalls · writes your claim", `aria-hidden`, listed in the card's `aria-describedby`, with no link, button or `tabindex` inside it; the other two cards have none; the card's name is still the app name. Then add `teaser` to `CardData`, `cards.ts` and `appCard`. _Requirements: 6.5_
+  - [x] 8.2 Write a failing `cards.test.ts`: the number in the teaser equals the length of `apps/warranty-wraith/data/cpsc-recalls.raw.json`. Then make the count in `cards.ts` match. _Requirements: 6.6_
+  - [x] 8.3 Write a failing source test (`page.test.ts`): `launcher.css` styles `.teaser` with tokens only and hides `.card[data-teaser] .blurb` on a phone. Then add the CSS. _Requirements: 6.7_
+
+- [x] 9. E2E expectations (requirement 6; written, not run by the agent)
+  - [x] 9.1 Update `hero.spec.ts`, `launcher.spec.ts` and `a11y.spec.ts` as named in the design, then run `bun run test` and `bun run typecheck`. The reviewer runs Playwright. _Requirements: 6.1, 6.3, 6.5, 6.7_

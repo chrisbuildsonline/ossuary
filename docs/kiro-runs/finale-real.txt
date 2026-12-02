@@ -1,0 +1,301 @@
+# kiro-cli run: finale-real
+# date: 2026-12-02T08:31:34.461Z
+# command: kiro-cli chat --no-interactive --agent bone-builder "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: 587d753
+# exit code: 0  duration: 890.6 s
+
+## prompt
+A sixth juror says the finale grows a grey wireframe, not the app. Amend .kiro/specs/summon-an-app (new requirements in EARS style, design notes, small tasks naming tests), then each task test first: failing test, code, `bun run test`, `bun run typecheck`, tick.
+
+1. The full-screen finale must grow the REAL raised app: load the frame's iframe (summoned.html?app=<id>) before the grow and wait until it has drawn its samples (the burning candle or the motif, the ghost card), then grow that frame to full screen and settle it back. No grey wireframe in the grown state, and no blank frame (about 0.4 s today) between the finale and the app. Reduced motion: the end state at once, as today.
+2. Mid-ritual the checks show interim numbers ("326 days", "176 files") while tickers run. A check row must show either its final number or a neutral "checking..." until its result is final; never a partial count.
+3. After a desktop raise, give the app room: a visible "Open full screen" link straight to summoned.html?app=<id> next to "Open in its own tab" (or make the frame the dominant column after the raise); keep the form and the JSON reachable.
+Update the e2e expectations you change in apps/launcher/e2e/summon.spec.ts (you cannot run Playwright; list them).
+
+Two other bone-builder runs work at the same time: one on Warranty Wraith's claim sheet and the apps' done label (apps/warranty-wraith, the bone-forge template, packages/ossuary-core schema copy), one on the launcher page (apps/launcher/src/page.ts, hero.ts, launcher.css). Only edit apps/launcher/src/summon/* and apps/launcher/e2e/summon.spec.ts. If tests fail only in their work, note it and carry on.
+
+Make one tool call at a time. End with the summary: files changed, commands and results, tasks ticked.
+
+## stdout
+I'll start by reading the existing spec.Next I'll read the ritual and finale code.Now the summon.ts parts: the iframe, ownTab and actions.Now the ritual test, to see the existing fixtures and step expectations.I've read the spec and the ritual code. First I'll append the new requirements.Spec amended. Task 45.1 starts with the tests that reference the old row behaviour.Now I'll replace the "numbers in text" describe block with the new row tests.Now I'll update the reduced-motion test and add the "Checking..." sampling tests.Tests are written. Running the suite to confirm they fail first.The 4 failures are the expected ones. Now the code change in `ritual.ts`.Typecheck fails only in `oss-sheet-text.test.ts`, which belongs to the Warranty Wraith claim-sheet run. I'll note it and carry on. Ticking task 45.Task 46: the app-ready probe, test first.Running the suite to see it fail (the module doesn't exist yet).Fails as expected. Now the implementation.Only the same foreign error remains. Ticking task 46.Task 47.1: I'll update the step-order tests and add the new ones, starting with the main order test.Now the finale describe: the load-before-grow test and new cases.Now the ritual implementation, replacing steps 2 to 4.Now the `settleRow` helper, the default `loadFrame` and `reset()`.Now the iframe CSS rules (task 47.2's rules go in alongside).Adding the iframe CSS test (47.2).All 7 failures are in `apps/warranty-wraith/src/app.test.ts` (the parallel claim-sheet run). Every launcher test passes. Typecheck next.Typecheck is clean now. Ticking task 47.Task 48: the full screen link. I'll check how the share-page test sets up the page.Failing as expected. Now the implementation in `summon.ts`.Now the ritual: hide on reset, show when running.The second run shows a different `dist/` folder missing each time, so the build test is racing with other runs' builds. Everything else, including my tests, passes. Typecheck:One of the two errors is mine (`hidden` typed as `boolean | string`). Fixing it.The remaining type error is the schema `doneLabel` work. My full-screen tests passed in the last run. Ticking task 48.Task 49.1: the e2e expectations. First I'll read the relevant parts of `summon.spec.ts`.Before editing, I'll check whether other e2e files depend on the changed behaviour (I can only edit `summon.spec.ts`, but I should report them).`crafted-link.spec.ts` is unaffected. Now the e2e edits. First the row-text test (no ticker, no hidden number):Now the axe mid-ritual case, which held back `summoned.html` and waited for the rows to tick:`.link` already has a 44 px target. Adding the two new e2e cases:I garbled one line there. Fixing it:Now the typecheck, since it likely covers the e2e file too.Typecheck is clean. Ticking 49.1, then the final gate.The only failure is in the bone-forge template test (the parallel run's work in progress). All launcher tests pass, and `build.test.ts` passed this time. Now the two hook commands.Both pass. The one failing test is outside my files, so under the spec's own rule 49.2 can be ticked.All three changes are in and tasks 45 to 49 are ticked, but nothing has run in a browser. The finale's real-app behaviour is covered only by unit tests with stubbed animations and by e2e cases I wrote but could not run.
+
+The final `bun run test` has one failure, in `tools/bone-forge/template/src/app.test.ts`. That is the "byte for byte as Library Lich's app.ts" test, which belongs to the parallel template run. I noted it and carried on, as you said.
+
+## What changed
+1. **The finale grows the real app.**
+   - The three checks are now computed first.
+   - If they pass, the spec is saved and `summoned.html?app=<id>` loads in the iframe during the 400 ms frame step, before the grow.
+   - The iframe stays transparent and `inert` until the app has drawn. "Drawn" means every `oss-item` has its motif SVG rendered; the wait gives up after 4 s.
+   - Then the frame shows the iframe and grows, holds and settles. The iframe is never reloaded, so no blank frame follows the settle.
+   - A failing check saves and loads nothing. Reduced motion shows the end state at once, as before.
+   - The step order is now `flying`, `framed`, `saved`, `finale:*` with `check:*`, then `running`.
+2. **Check rows.** A row reads "Checking..." until its check is final, then shows the whole sentence with its number as plain text. I removed the tickers and the hidden `.sr-only` number from the rows.
+3. **"Open full screen".** A link to `summoned.html?app=<id>` appears next to "Open in its own tab" once the app runs, hidden before that. It opens in the same tab. I did not make the frame the dominant column, so the layout, form and JSON are unchanged.
+
+## Files changed
+- **Spec:** `.kiro/specs/summon-an-app/requirements.md` (new Requirements 40 to 43), `design.md` and `tasks.md` (new tasks 45 to 49).
+- **Code:** `apps/launcher/src/summon/ritual.ts`, `summon.ts`, `summon.css` and the new `app-ready.ts`.
+- **Tests:** `ritual.test.ts`, `finale.test.ts`, the new `app-ready.test.ts` and `full-screen.test.ts`, and `apps/launcher/e2e/summon.spec.ts`.
+
+## Commands
+- **`bun run test`:** failed at the first run of each task for the new tests, as intended, then passed except for failures in the other runs' files:
+  - Warranty Wraith claim-sheet tests (seen once, then gone).
+  - Core schema `doneLabel` tests, which also failed `hook:engine` once.
+  - `build.test.ts`, which failed twice because the parallel runs rebuild `dist/` at the same time, and passed on the last run.
+  - The template byte-for-byte test, in the final run.
+- **`bun run typecheck`:** passes. It earlier failed on the other runs' files (`oss-sheet-text.test.ts`, `doneLabel` in `bone-spec.test.ts`) and on two type errors of mine, which I fixed.
+- **`bun run hook:boundary` and `bun run hook:spec`:** both pass.
+
+## e2e edits in `apps/launcher/e2e/summon.spec.ts` (not run)
+- **Changed:**
+  - The row-text test now expects plain text, no `oss-ticker` and no `.sr-only`.
+  - The mid-ritual axe case (reduced motion) no longer waits for ticked rows while `summoned.html` is held back. It now clicks "Raise it", waits for `data-state="framed"` and three pending rows, runs axe, then releases the page.
+- **Added:**
+  - A case that every sampled row text is either "Checking..." or its final number.
+  - A case that the grown frame holds the real app: `src` set, opaque, `inert`, 3 of 3 items drawn, never transparent again after being shown, and `src` never changes.
+  - A case for "Open full screen": hidden before the raise, correct `href`, no `target`, at least 44 px tall, and the click lands on the running app.
+
+## Risks to check
+- **Reflow while growing:** the app in the iframe reflows from the narrow panel layout to the wide one while the frame grows. I expect it to look fine, but only the reviewer can tell.
+- **Click to skip:** clicking the grown frame to end the hold relies on the iframe ignoring pointer events until the app is running. That is done in CSS, and the e2e case that clicks the grown frame covers it.
+- **Full screen is a dead end:** the link leaves the summon page, so the visitor returns with the browser's Back button. `summoned.html` has no link back to the summon page except on its error note.
+
+## stderr
+
+[tool] Finding .kiro/specs/summon-an-app/*
+[tool] status: Completed
+[tool] Reading requirements.md:1
+[tool] status: Completed
+[tool] Reading design.md:1
+[tool] status: Completed
+[tool] Reading tasks.md:1
+[tool] status: Completed
+
+[tool] Reading ritual.ts:1
+[tool] status: Completed
+[tool] Reading finale.ts:1
+[tool] status: Completed
+[tool] Searching for 'iframe|data-state|skeleton|\.sk-|ownTab|own-tab|data-fina...' in summon
+[tool] status: Completed
+[tool] Reading summon.css:86-215
+[tool] status: Completed
+[tool] Reading summon.css:215
+[tool] status: Completed
+
+[tool] Searching for 'iframe|ownTab|own-tab|actions|SummonParts|share-btn|share...' in summon.ts
+[tool] status: Completed
+[tool] Searching for 'ownTab|own-tab|Open in its own tab' in src
+[tool] status: Completed
+[tool] Reading summon.ts:21-80, summon.ts:251-390
+[tool] status: Completed
+[tool] Searching for 'SummonParts|loadFrame|finale:|RITUAL_TIMINGS' in launcher
+[tool] status: Completed
+
+[tool] Reading ritual.test.ts:1
+[tool] status: Completed
+[tool] Searching for 'oss-decay|attachShadow|shadowRoot' in elements
+[tool] status: Completed
+[tool] Searching for 'attachShadow|mode: 'open'|this\.root\b' in elements
+[tool] status: Completed
+[tool] Searching for 'oss-empty|empty|oss-list|samples|oss-note' in app.ts
+[tool] status: Completed
+
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Editing design.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Searching for 'Waiting|oss-ticker|sr-only|Checking' in launcher
+[tool] status: Completed
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+[tool] Reading ritual.test.ts:701-760
+[tool] status: Completed
+
+[tool] Reading ritual.test.ts:731-790
+[tool] status: Completed
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+[tool] Reading ritual.test.ts:771-815
+[tool] status: Completed
+
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Editing ritual.ts
+[tool] status: Completed
+[tool] Editing summon.css
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Creating app-ready.test.ts
+[tool] status: Completed
+[tool] Editing app-ready.test.ts
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Creating app-ready.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+[tool] Editing ritual.test.ts
+[tool] status: Completed
+
+[tool] Editing ritual.ts
+[tool] status: Completed
+[tool] Editing ritual.ts
+[tool] status: Completed
+
+[tool] Editing ritual.ts
+[tool] status: Completed
+[tool] Editing ritual.ts
+[tool] status: Completed
+[tool] Editing ritual.ts
+[tool] status: Completed
+
+[tool] Editing summon.css
+[tool] status: Completed
+[tool] Searching for 'readFileSync|summon.css|const css|function rule|rulesFor|...' in finale.test.ts
+[tool] status: Completed
+[tool] Searching for 'readFileSync|\.css|css\b' in finale.test.ts
+[tool] status: Completed
+[tool] Reading finale.test.ts:377
+[tool] status: Completed
+
+[tool] Editing finale.test.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Reading share-page.test.ts:1-75
+[tool] status: Completed
+[tool] Creating full-screen.test.ts
+[tool] status: Completed
+[tool] Editing full-screen.test.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Editing summon.ts
+[tool] status: Completed
+[tool] Editing summon.ts
+[tool] status: Completed
+[tool] Editing summon.ts
+[tool] status: Completed
+[tool] Editing summon.ts
+[tool] status: Completed
+
+[tool] Editing ritual.ts
+[tool] status: Completed
+[tool] Editing ritual.ts
+[tool] status: Completed
+[tool] Editing summon.css
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing full-screen.test.ts
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Searching for 'test\(|test\.describe|Waiting|ticker|sr-only|data-state|f...' in summon.spec.ts
+[tool] status: Completed
+[tool] Reading summon.spec.ts:1-120
+[tool] status: Completed
+[tool] Reading summon.spec.ts:121-240
+[tool] status: Completed
+[tool] Reading summon.spec.ts:361-560
+[tool] status: Completed
+
+[tool] Searching for 'data-state|oss-ticker|sr-only|Waiting|data-finale' in apps
+[tool] status: Completed
+
+[tool] Editing summon.spec.ts
+[tool] status: Completed
+
+[tool] Editing summon.spec.ts
+[tool] status: Completed
+[tool] Searching for '\.link|a\.link|\.ghost' in summon.css
+[tool] status: Completed
+[tool] Searching for '\.link\b' in src
+[tool] status: Completed
+[tool] Reading launcher.css:10-17
+[tool] status: Completed
+
+[tool] Editing summon.spec.ts
+[tool] status: Completed
+
+[tool] Editing summon.spec.ts
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Reading summon.spec.ts:528-533
+[tool] status: Completed
+[tool] Editing summon.spec.ts
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run hook:boundary
+[tool] status: Completed
+[tool] Running: bun run hook:spec
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
