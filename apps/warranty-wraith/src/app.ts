@@ -119,7 +119,7 @@ function withDismissed(values: Item, ids: string[]): Item {
   const { recalls_dismissed: _, ...rest } = values;
   return ids.length ? { ...rest, recalls_dismissed: ids.join(' ') } : rest;
 }
-/** "CPSC 27054: DREO Space Heaters, model DR-HSH015, The recalled space heaters can overheat ..." */
+
 /** "CPSC 27060: Harkla Sensory Swings. The recalled swings' ceiling hook ..." The product and the hazard as two sentences. */
 const noticeText = (r: Recall) => `CPSC ${r.id}: ${[r.names[0] ?? r.title, r.hazard].filter(Boolean).map((part) => part.trim().replace(/\.$/, '')).join('. ')}.`;
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
