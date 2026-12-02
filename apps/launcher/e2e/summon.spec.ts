@@ -415,7 +415,83 @@ for (const size of sizes) {
       expect(errors).toEqual([]);
     });
 
-    test('each check row reads its whole sentence with its number as real text', async ({ page, baseURL }) => {
+    test('the grown frame shows the real app with its samples, never the skeleton, and no blank frame follows the settle (requirement 40)', async ({ page, baseURL }) => {
+      test.skip(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), 'reduced motion has no finale');
+      await openSummon(page, baseURL);
+      const frame = page.locator('.frame');
+      // From the click to the running app, on every animation frame: once the iframe is shown it never goes transparent again, and its
+      // address never changes (the app is loaded once, before the grow, and not again after the settle).
+      await page.evaluate(() => {
+        const w = window as Window & { blank?: boolean; srcs?: string[] };
+        w.blank = false;
+        w.srcs = [];
+        let shown = false;
+        const tick = (): void => {
+          const f = document.querySelector<HTMLIFrameElement>('.frame iframe');
+          if (f) {
+            const src = f.getAttribute('src') ?? '';
+            if (!w.srcs?.includes(src)) w.srcs?.push(src);
+            if (getComputedStyle(f).opacity === '1') shown = true;
+            else if (shown) w.blank = true;
+          }
+          if (document.querySelector('.frame[data-state="running"]') === null) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.getByRole('button', { name: 'Raise it' }).click();
+      await expect(frame).toHaveAttribute('data-finale', 'grown', slow);
+      const iframe = frame.locator('iframe');
+      // When the frame grows, the app is in it: shown, with every sample card's motif drawn, out of reach (inert) for now.
+      await expect(iframe).toHaveAttribute('src', 'summoned.html?app=passport');
+      await expect(iframe).toHaveCSS('opacity', '1');
+      await expect(iframe).toHaveAttribute('inert', '');
+      const drawn = await page.evaluate(() => {
+        const deep = (root: ParentNode, selector: string): Element[] => [
+          ...root.querySelectorAll(selector),
+          ...[...root.querySelectorAll('*')].flatMap((e) => (e.shadowRoot ? deep(e.shadowRoot, selector) : [])),
+        ];
+        const doc = document.querySelector<HTMLIFrameElement>('.frame iframe')?.contentDocument;
+        const items = doc ? deep(doc, 'oss-item') : [];
+        return { items: items.length, drawn: items.filter((i) => deep(i.shadowRoot ?? i, 'oss-decay').every((d) => d.shadowRoot && d.shadowRoot.querySelector('svg'))).length };
+      });
+      expect(drawn).toEqual({ items: 3, drawn: 3 });
+      // The iframe fills the frame, so the skeleton behind it is not seen.
+      const [f, i] = await Promise.all([frame.boundingBox(), iframe.boundingBox()]);
+      expect(Math.abs((f?.width ?? 0) - (i?.width ?? 1))).toBeLessThanOrEqual(1);
+      expect(Math.abs((f?.height ?? 0) - (i?.height ?? 1))).toBeLessThanOrEqual(1);
+
+      await expect(frame).toHaveAttribute('data-state', 'running', slow);
+      await expect(iframe).not.toHaveAttribute('inert');
+      const watched = await page.evaluate(() => {
+        const w = window as Window & { blank?: boolean; srcs?: string[] };
+        return { blank: w.blank, srcs: w.srcs };
+      });
+      expect(watched).toEqual({ blank: false, srcs: ['summoned.html?app=passport'] });
+      expect(errors).toEqual([]);
+    });
+
+    test('"Open full screen" goes straight to the running app in this tab, beside "Open in its own tab" (requirement 42)', async ({ page, baseURL }) => {
+      await openSummon(page, baseURL);
+      await expect(page.getByRole('link', { name: 'Open full screen' })).toBeHidden();
+      await raise(page);
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      const link = page.getByRole('link', { name: 'Open full screen' });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', 'summoned.html?app=passport');
+      await expect(link).not.toHaveAttribute('target', /.+/);
+      await expect(page.getByRole('link', { name: 'Open in its own tab' })).toBeVisible();
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // The form and the JSON are still on the page, and the page still has one primary pill.
+      await expect(page.locator('#panel-form')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Bone spec JSON' })).toBeVisible();
+      await expect(page.locator('button.pill, a.pill')).toHaveCount(1);
+      await link.click();
+      await expect(page).toHaveURL(`${baseURL}/summoned.html?app=passport`);
+      await expect(page.locator('oss-item', { hasText: 'My passport' })).toBeVisible(slow);
+      expect(errors).toEqual([]);
+    });
+
+    test('each check row reads its whole sentence with its final number as plain text, and no ticker', async ({ page, baseURL }) => {
       await openSummon(page, baseURL);
       await raise(page);
       const boundary = page.locator('.check[data-check="boundary"]');
@@ -424,12 +500,45 @@ for (const size of sizes) {
       const count = /The core boundary holds \((\d+) files checked\)/.exec(said);
       expect(count, said).not.toBeNull();
       expect(said).not.toContain('( files');
-      // The number in the words is the number of the hidden text, and the digits that move are hidden from assistive technology.
-      expect(count?.[1]).toBe(await boundary.locator('.sr-only').first().textContent());
-      await expect(boundary.locator('oss-ticker')).toHaveAttribute('aria-hidden', 'true');
+      // The number is in the words once: no moving digits and no hidden copy beside them.
+      await expect(page.locator('.check oss-ticker')).toHaveCount(0);
+      await expect(page.locator('.check .sr-only')).toHaveCount(0);
       const days = (await engine.innerText()).replace(/\s+/g, ' ');
       expect(days).toMatch(/The engine counted a first item: Passport: \d+ days left/);
       expect(days).not.toContain(': days left');
+    });
+
+    test('a check row is "Checking..." or its final number, never a partial count (requirement 41)', async ({ page, baseURL }) => {
+      test.skip(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), 'reduced motion ticks at once');
+      await openSummon(page, baseURL);
+      // Sample every row's text on each animation frame from the click until the app runs.
+      await page.evaluate(() => {
+        const w = window as Window & { rows?: string[][] };
+        w.rows = [];
+        const tick = (): void => {
+          const rows = [...document.querySelectorAll<HTMLElement>('.check[data-check]')].map((r) => r.innerText.replace(/\s+/g, ' ').trim());
+          if (rows.length === 3) w.rows?.push(rows);
+          if (document.querySelector('.frame[data-state="running"]') === null) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.getByRole('button', { name: 'Raise it' }).click();
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      const rows = await page.evaluate(() => (window as Window & { rows?: string[][] }).rows ?? []);
+      expect(rows.length).toBeGreaterThan(10);
+      const last = rows.at(-1) ?? [];
+      const boundary = last[1] ?? '';
+      const engine = last[2] ?? '';
+      const files = /\((\d+) files checked\)/.exec(boundary)?.[1];
+      const days = /Passport: (\d+) days left/.exec(engine)?.[1];
+      expect(files, boundary).toBeDefined();
+      expect(days, engine).toBeDefined();
+      for (const sample of rows) {
+        // A row that is not final says "Checking..." and has no digit of its count; a final row has the one final number.
+        expect(sample[0]).toMatch(/^The spec is valid( Checking\.\.\.)?$/);
+        expect(sample[1]).toMatch(new RegExp(`^The core boundary holds( Checking\\.\\.\\.|.*\\(${files} files checked\\))`));
+        expect(sample[2]).toMatch(new RegExp(`^The engine counted a first item( Checking\\.\\.\\.|: Passport: ${days} days left$)`));
+      }
     });
 
     test('the summoned page of an unknown app shows its error note and a way back', async ({ page, baseURL }) => {
@@ -494,7 +603,8 @@ for (const size of sizes) {
         };
         await both();
 
-        // Mid-ritual: the checks are ticked and the frame is held back until the page of the app is let through.
+        // Mid-ritual: the app is saved and loading, so the three checks still say "Checking..." and the frame is held back until
+        // the page of the app is let through (the rows tick only after the app has drawn, since the app is loaded before the finale).
         let release: () => void = () => undefined;
         const gate = new Promise<void>((done) => {
           release = done;
@@ -503,8 +613,9 @@ for (const size of sizes) {
           await gate;
           await route.continue();
         });
-        await raise(page);
-        await expect(page.locator('.frame')).toHaveAttribute('data-state', 'checking');
+        await page.getByRole('button', { name: 'Raise it' }).click();
+        await expect(page.locator('.frame')).toHaveAttribute('data-state', 'framed');
+        await expect(page.locator('.check[data-state="pending"]')).toHaveCount(3);
         await both();
 
         release();

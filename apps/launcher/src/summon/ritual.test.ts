@@ -54,11 +54,9 @@ afterEach(() => {
 });
 
 const rows = () => [...page.parts.checks.querySelectorAll<HTMLElement>('li[data-check]')];
-/** A row's sentence as a person reads it: the real text of the row (the number is in it as visually hidden text, the ticker is not read). */
+/** A row's sentence as a person reads it: the real text of the row, with its final number in it as plain text. */
 function sentence(li: Element): string {
-  const copy = li.cloneNode(true) as Element;
-  for (const t of copy.querySelectorAll('oss-ticker')) t.remove();
-  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return (li.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
 describe('planBones', () => {
@@ -171,11 +169,11 @@ describe('the ritual: the bones stay inside the frame', () => {
 });
 
 describe('the ritual: the order of the steps', () => {
-  it('flies, frames, ticks the three checks in order, saves, then starts the app', async () => {
+  it('flies, frames, saves, ticks the three checks in order, then starts the app', async () => {
     const d = deps();
     const result = await runRitual(specFor(), page.parts, d);
     expect(result).toMatchObject({ ok: true });
-    expect(steps.filter((s) => !s.startsWith('finale:'))).toEqual(['flying', 'framed', 'check:valid', 'check:boundary', 'check:engine', 'saved', 'running']);
+    expect(steps.filter((s) => !s.startsWith('finale:'))).toEqual(['flying', 'framed', 'saved', 'check:valid', 'check:boundary', 'check:engine', 'running']);
     expect(d.save).toHaveBeenCalledTimes(1);
     expect(page.parts.frame.dataset.state).toBe('running');
   });
@@ -193,18 +191,18 @@ describe('the ritual: the order of the steps', () => {
     for (const r of rows()) expect(r.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('counts the boundary files and the days left into tickers, with the true values in the words', async () => {
+  it('writes the boundary files and the days left into the rows as plain text, with no ticker', async () => {
     const spec = specFor();
     await runRitual(spec, page.parts, deps());
     const [valid, boundary, engine] = rows();
     expect(sentence(valid as HTMLElement)).toBe('The spec is valid');
     const files = Object.keys(coreSources).length;
     expect(sentence(boundary as HTMLElement)).toContain(`The core boundary holds (${files} files checked)`);
-    expect(boundary?.querySelector('oss-ticker')?.getAttribute('value')).toBe(String(files));
+    expect(boundary?.querySelector('oss-ticker')).toBeNull();
     expect(sentence(boundary as HTMLElement)).toMatch(/0 core files mention passport/);
     const days = checkEngine(spec, now).count;
     expect(sentence(engine as HTMLElement)).toBe(`The engine counted a first item: Passport: ${days} days left`);
-    expect(engine?.querySelector('oss-ticker')?.getAttribute('value')).toBe(String(days));
+    expect(engine?.querySelector('oss-ticker')).toBeNull();
   });
 
   it('draws the mention line with a tick only when the count is 0, and a neutral glyph with plain words otherwise', async () => {
@@ -337,14 +335,94 @@ describe('the ritual: the finale', () => {
     return { d, release, at, order };
   }
 
-  it('grows, holds and settles once each, between the frame and the end, and loads the app only after the settle', async () => {
+  it('grows, holds and settles once each, between the frame and the end, and loads the app before the grow', async () => {
     const { d, order } = gatedDeps();
     await runRitual(specFor(), page.parts, d);
     const finale = order.filter((s) => s.startsWith('finale:'));
     expect(finale).toEqual(['finale:grow', 'finale:hold', 'finale:settle']);
     expect(order.indexOf('finale:grow')).toBeGreaterThan(order.indexOf('framed'));
-    expect(order.indexOf('finale:settle')).toBeLessThan(order.indexOf('saved'));
-    expect(order.indexOf('load')).toBeGreaterThan(order.indexOf('finale:settle'));
+    expect(order.indexOf('saved')).toBeLessThan(order.indexOf('load'));
+    expect(order.indexOf('load')).toBeLessThan(order.indexOf('finale:grow'));
+    expect(order.indexOf('finale:settle')).toBeLessThan(order.indexOf('running'));
+    // The app is loaded once, and never again after the settle.
+    expect(order.filter((s) => s === 'load')).toHaveLength(1);
+  });
+
+  it('has the real app in the frame when it grows: loaded, shown, still out of reach, with the skeleton behind it', async () => {
+    const seen: Record<string, { src: string | null; inert: boolean; app: string | undefined; skeleton: boolean }> = {};
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    const d = deps({
+      sleep: (ms) => (ms === FINALE_TIMINGS.hold ? gate : Promise.resolve()),
+      onStep: (s) => {
+        steps.push(s);
+        if (s === 'check:engine') release();
+        seen[s] = {
+          src: page.parts.iframe.getAttribute('src'),
+          inert: page.parts.iframe.hasAttribute('inert'),
+          app: page.parts.frame.dataset.app,
+          skeleton: page.parts.frame.contains(page.parts.skeleton),
+        };
+      },
+    });
+    await runRitual(specFor(), page.parts, d);
+    for (const step of ['finale:grow', 'finale:hold', 'finale:settle'] as const) {
+      expect(seen[step], step).toEqual({ src: 'summoned.html?app=passport', inert: true, app: 'ready', skeleton: true });
+    }
+    // The app is not shown before it has loaded: at `saved` the frame is not ready yet.
+    expect(seen.saved?.app).toBeUndefined();
+    // Once the app runs it is reachable.
+    expect(page.parts.iframe.hasAttribute('inert')).toBe(false);
+    expect(page.parts.frame.dataset.state).toBe('running');
+  });
+
+  it('waits for the app to be loaded and drawn before the frame grows', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    const d = deps({
+      loadFrame: async (parts, url) => {
+        parts.iframe.setAttribute('src', url);
+        await gate;
+      },
+    });
+    const run = runRitual(specFor(), page.parts, d);
+    await vi.waitFor(() => expect(steps).toContain('saved'));
+    await new Promise((done) => setTimeout(done, 25));
+    expect(steps).not.toContain('finale:grow');
+    expect(steps).not.toContain('check:valid');
+    expect(page.parts.frame.dataset.app).toBe('loading');
+    release();
+    await run;
+    expect(steps.indexOf('finale:grow')).toBeGreaterThan(steps.indexOf('saved'));
+    expect(page.parts.frame.dataset.app).toBe('ready');
+  });
+
+  it('computes the checks before it saves: nothing is saved or loaded when one fails, and the frame is never shown as the app', async () => {
+    const load = vi.fn(async () => {});
+    const { d } = gatedDeps({ sources: { 'src/engine/x.ts': 'export const pantry = 1;' }, words, loadFrame: load });
+    const result = await runRitual(specFor(), page.parts, d);
+    expect(result).toMatchObject({ ok: false, failed: 'boundary' });
+    expect(d.save).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
+    expect(steps).not.toContain('saved');
+    expect(page.parts.frame.dataset.app).toBeUndefined();
+    expect(page.parts.iframe.getAttribute('src')).toBeNull();
+  });
+
+  it('draws every row as a pending row at the moment it saves, so no row ticks before the app is up', async () => {
+    const states: string[][] = [];
+    await runRitual(specFor(), page.parts, deps({ onStep: (s) => void (steps.push(s), s === 'saved' && states.push(rows().map((r) => r.dataset.state ?? ''))) }));
+    expect(states).toEqual([['pending', 'pending', 'pending']]);
+  });
+
+  it('settles the rows, says so in an error note and starts no finale when the frame cannot be loaded', async () => {
+    const result = await runRitual(specFor(), page.parts, deps({ loadFrame: async () => Promise.reject(new Error('no frame')) }));
+    expect(result).toMatchObject({ ok: false, failed: 'frame' });
+    expect(steps.filter((s) => s.startsWith('finale:'))).toEqual([]);
+    expect(rows().map((r) => r.dataset.state)).toEqual(['ok', 'ok', 'ok']);
+    expect(page.parts.notes.querySelector('oss-note')?.getAttribute('tone')).toBe('error');
+    expect(page.parts.frame.dataset.state).toBe('failed');
+    expect(page.parts.frame.dataset.finale).toBeUndefined();
   });
 
   it('has the frame grown while the checks tick, and nothing grown when the app is saved', async () => {
@@ -491,7 +569,8 @@ describe('the ritual: reduced motion', () => {
 
   it('still lists the steps in order, and a failing check still stops the list', async () => {
     await runRitual(specFor(), page.parts, deps());
-    expect(steps).toEqual(['flying', 'framed', 'check:valid', 'check:boundary', 'check:engine', 'saved', 'running']);
+    expect(steps).toEqual(['flying', 'framed', 'saved', 'check:valid', 'check:boundary', 'check:engine', 'running']);
+    expect(page.parts.frame.dataset.app).toBe('ready');
     steps.length = 0;
     const result = await runRitual(specFor(), page.parts, deps({ sources: { 'src/engine/x.ts': 'pantry' }, words }));
     expect(result.ok).toBe(false);
@@ -776,19 +855,16 @@ describe('the check rows carry their numbers in text', () => {
     expect(text(engine)).not.toContain(': days left');
   });
 
-  it('keeps the number in a visually hidden span and the moving digits hidden from assistive technology', async () => {
+  it('has no ticker and no hidden copy of the number in a row: the number is read once, from the row text', async () => {
     const spec = specFor();
     await runRitual(spec, page.parts, deps());
     const files = Object.keys(coreSources).length;
     const days = checkEngine(spec, now).count;
     const [, boundary, engine] = rows();
     for (const [li, value] of [[boundary, files], [engine, days]] as const) {
-      const hidden = li?.querySelector('.words .sr-only');
-      expect(hidden?.textContent).toBe(String(value));
-      const ticker = li?.querySelector('oss-ticker');
-      expect(ticker?.getAttribute('aria-hidden')).toBe('true');
-      expect(ticker?.getAttribute('value')).toBe(String(value));
-      expect(hidden?.closest('oss-ticker')).toBeNull();
+      expect(li?.querySelector('oss-ticker')).toBeNull();
+      expect(li?.querySelector('.sr-only')).toBeNull();
+      expect(text(li).split(String(value)).length - 1).toBe(1);
     }
   });
 
@@ -798,7 +874,42 @@ describe('the check rows carry their numbers in text', () => {
     await runRitual(spec, page.parts, deps());
     const days = checkEngine(spec, now).count;
     expect(text(rows()[2])).toBe(`The engine counted a first item: Passport: ${days} days left`);
-    expect(rows()[2]?.querySelector('oss-ticker')?.getAttribute('aria-hidden')).toBe('true');
+    expect(rows()[2]?.querySelector('oss-ticker')).toBeNull();
+  });
+
+  it('shows "Checking..." with the open ring until a row is final, and never a partial count', async () => {
+    const spec = specFor();
+    const files = Object.keys(coreSources).length;
+    const days = checkEngine(spec, now).count;
+    const title = ['The spec is valid', 'The core boundary holds', 'The engine counted a first item'];
+    const final = [/^The spec is valid$/, new RegExp(`^The core boundary holds \\(${files} files checked\\)`), new RegExp(`^The engine counted a first item: Passport: ${days} days left$`)];
+    const samples: string[][] = [];
+    const snap = (): void => void samples.push(rows().map((r) => sentence(r)));
+    await runRitual(spec, page.parts, deps({ onStep: (s) => void (steps.push(s), snap()) }));
+    snap();
+    expect(samples.some((s) => s.length === 3)).toBe(true);
+    for (const sample of samples.filter((s) => s.length === 3)) {
+      sample.forEach((text, i) => {
+        // Either the neutral line, with no digit at all, or the whole final sentence.
+        const pending = text.replace(/\s/g, '') === `${title[i]}Checking...`.replace(/\s/g, '');
+        expect(pending || (final[i] as RegExp).test(text), `row ${i}: ${text}`).toBe(true);
+        if (pending) expect(text).not.toMatch(/\d/);
+      });
+    }
+    // The first sample with rows is before any check has run: all three say so.
+    expect(samples.find((s) => s.length === 3)?.every((t) => t.endsWith('Checking...'))).toBe(true);
+    // The last is final: no row says it any more.
+    expect(samples.at(-1)?.some((t) => t.includes('Checking...'))).toBe(false);
+  });
+
+  it('draws the open ring on a row that is still being checked, then its own mark when it settles', async () => {
+    const ring = svg(toneGlyph('steady')).outerHTML;
+    const tick = svg(toneGlyph('fresh')).outerHTML;
+    const marks: string[][] = [];
+    await runRitual(specFor(), page.parts, deps({ onStep: (s) => void (steps.push(s), marks.push(rows().map((r) => r.querySelector('.mark svg')?.outerHTML ?? ''))) }));
+    const first = marks.find((m) => m.length === 3);
+    expect(first).toEqual([ring, ring, ring]);
+    expect(rows().map((r) => r.querySelector('.mark svg')?.outerHTML)).toEqual([tick, tick, tick]);
   });
 
   it('leaves a failed check as its one sentence, with no number and no ticker', async () => {

@@ -10,6 +10,7 @@ import { type Box, type Effect, animateEl, borderBeam, createBeam } from '../../
 import { glyph, toneGlyph } from '../../../../packages/ossuary-core/src/ui/glyphs.ts';
 import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
 import domainWords from '../../../../scripts/domain-words.json';
+import { waitForApp } from './app-ready';
 import { type CheckResult, checkBoundary, checkEngine, checkSpecValid, coreMentions } from './checks';
 import { type Finale, chipFrom, chipSize, clearOfBox, keepInside, planChips, startFinale } from './finale';
 import { type SaveResult, saveSpec } from './saved';
@@ -104,14 +105,16 @@ export function frameVisibility(rect: { top: number; height: number }, viewportH
 const reducedNow = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const realSleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-function defaultLoadFrame(parts: SummonParts, url: string): Promise<void> {
-  return new Promise((done) => {
+/** Attaches the app's iframe, waits for it to load, then waits until it has drawn its samples (or gives up after 4 s and goes on). */
+async function defaultLoadFrame(parts: SummonParts, url: string): Promise<void> {
+  await new Promise<void>((done) => {
     parts.iframe.addEventListener('load', () => done(), { once: true });
     // A frame that never reports back must not hold the ritual: the app is there, only the signal is missing.
     setTimeout(done, 8000);
     parts.iframe.setAttribute('src', url);
     parts.frame.append(parts.iframe);
   });
+  await waitForApp(parts.iframe, { sleep: realSleep, now: () => performance.now() });
 }
 
 const MARKS = { pending: () => toneGlyph('steady'), ok: () => toneGlyph('fresh'), notice: () => toneGlyph('steady'), failed: () => glyph('alert') } as const;
@@ -127,25 +130,16 @@ function row(key: CheckKey): HTMLLIElement {
     'li',
     { class: 'check', 'data-check': key, 'data-state': 'pending' },
     h('span', { class: 'mark' }, svg(MARKS.pending())),
-    h('span', { class: 'words' }, TITLES[key], h('span', { class: 'check-sub' }, 'Waiting')),
+    h('span', { class: 'words' }, TITLES[key], h('span', { class: 'check-sub' }, 'Checking...')),
   );
 }
 
-/** The sentence of a result, with its number (files checked, days left) as a ticker that lands on the true value. */
+/**
+ * The sentence of a result. Its number (files checked, days left) is plain text in the sentence and appears only when the
+ * check is final, at once: a row says "Checking..." until then, so no partial count is ever drawn or read.
+ */
 function sentenceOf(result: CheckResult): (Node | string)[] {
-  const count = result.count;
-  if (!result.ok || count === undefined) return [result.text];
-  const digits = String(Math.abs(count));
-  const at = result.text.lastIndexOf(digits);
-  if (at < 0) return [result.text];
-  return [
-    result.text.slice(0, at),
-    // The number is real text in the row (visually hidden), so `textContent`, `innerText` and a screen reader read the whole
-    // sentence. The ticker only draws the moving digits, so it is hidden from assistive technology.
-    h('span', { class: 'sr-only' }, digits),
-    h('oss-ticker', { value: digits, duration: String(RITUAL_TIMINGS.tick - 50), 'aria-hidden': 'true' }),
-    result.text.slice(at + digits.length),
-  ];
+  return [result.text];
 }
 
 function settle(li: HTMLElement, state: RowState, content: (Node | string)[], sub?: Node | string): void {
@@ -161,6 +155,13 @@ function mentionLine(text: string, count: number): HTMLElement {
   return h('span', { class: 'check-sub', 'data-mention': count === 0 ? 'clear' : 'some' }, svg(toneGlyph(count === 0 ? 'fresh' : 'steady')), words);
 }
 
+/** Settles a row that passed: a tick for a count of 0 words, the neutral mark when a core file uses the app's own words (reported, never a failure). */
+function settleRow(li: HTMLElement, key: CheckKey, result: CheckResult, spec: BoneSpec, sources: Readonly<Record<string, string>>): void {
+  // The words of the app's own name, counted in the core.
+  const mentions = key === 'boundary' ? coreMentions(sources, spec) : undefined;
+  settle(li, mentions && mentions.count > 0 ? 'notice' : 'ok', sentenceOf(result), mentions ? mentionLine(mentions.text, mentions.count) : undefined);
+}
+
 const finished = (animation: Animation): Promise<unknown> => animation.finished.catch(() => undefined);
 
 /** Resets everything a earlier ritual left behind, so a second raise starts from the form. */
@@ -171,8 +172,12 @@ function reset(parts: SummonParts, spec: BoneSpec): void {
   parts.bones.style.removeProperty('clip-path');
   parts.iframe.remove();
   parts.iframe.removeAttribute('src');
+  // The app in the frame cannot be reached (no focus, no pointer) until the ritual is over and the app runs.
+  parts.iframe.setAttribute('inert', '');
+  delete parts.frame.dataset.app;
   parts.iframe.title = `${spec.name}, running on this device`;
   parts.ownTab.hidden = true;
+  parts.fullScreen.hidden = true;
   for (const slot of parts.slots) slot.removeAttribute('data-lit');
   applyTheme(parts.frame, spec.theme);
   parts.heading.textContent = spec.name;
@@ -288,29 +293,70 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
     effects.push(borderBeam(parts.frame, { size: 160, duration: 2400 }));
     parts.checks.replaceChildren(...(['valid', 'boundary', 'engine'] as const).map(row));
     step('framed');
-    if (!reduced) await sleep(RITUAL_TIMINGS.frame);
 
-    // 3. The three checks tick in order. A failing check stops the list and leaves the form to the page.
-    parts.frame.dataset.state = 'checking';
-    // The frame grows to fill the screen while the checks tick (they are drawn over it), holds, and settles back before the app loads.
-    if (!reduced) finale = startFinale(parts, { sleep, onStep: step });
+    // The three results come first. They are pure and fast, so the rows can still tick one by one below, each only after its
+    // check has passed, and nothing is saved or loaded for a spec that fails a check.
+    const keys = ['valid', 'boundary', 'engine'] as const;
     const runs: Record<CheckKey, () => CheckResult> = {
       valid: () => checkSpecValid(spec),
       boundary: () => checkBoundary(sources, words),
       engine: () => checkEngine(spec, deps.now()),
     };
-    const keys = ['valid', 'boundary', 'engine'] as const;
+    const results = {} as Record<CheckKey, CheckResult>;
+    for (const key of keys) {
+      try {
+        results[key] = runs[key]();
+      } catch (error) {
+        results[key] = { ok: false, text: `${TITLES[key]}: the check could not run (${error instanceof Error ? error.message : 'unknown error'}).` };
+      }
+    }
+    const passed = keys.every((key) => results[key].ok);
+
+    // The real app is saved and loaded now, during the frame step and before the frame grows, so the finale grows the app and
+    // never a wireframe. The iframe is transparent and out of reach (inert) until it has drawn its samples.
+    const url = `summoned.html?app=${encodeURIComponent(spec.id)}`;
+    let saved: SaveResult | undefined;
+    let loadFailed = false;
+    if (passed) {
+      const prepare = async (): Promise<void> => {
+        saved = (deps.save ?? saveSpec)(spec);
+        step('saved');
+        if (saved.kept === 'memory') note(parts, 'This app cannot be kept on this device. It works for this visit only.');
+        parts.frame.dataset.app = 'loading';
+        try {
+          await (deps.loadFrame ?? defaultLoadFrame)(parts, url);
+        } catch {
+          loadFailed = true;
+        }
+      };
+      await Promise.all([reduced ? undefined : sleep(RITUAL_TIMINGS.frame), prepare()]);
+    } else if (!reduced) {
+      await sleep(RITUAL_TIMINGS.frame);
+    }
+    if (loadFailed) {
+      // The checks passed: show them as they settled, say why the app is not there, and start no finale.
+      for (const key of keys) {
+        const li = parts.checks.querySelector<HTMLElement>(`[data-check="${key}"]`);
+        if (li) settleRow(li, key, results[key], spec, sources);
+      }
+      stopEffects();
+      parts.frame.dataset.state = 'failed';
+      note(parts, 'The app could not be loaded in the frame. Raise it again to retry.', 'error');
+      return { ok: false, failed: 'frame' };
+    }
+    if (passed) parts.frame.dataset.app = 'ready';
+
+    // 3. The three checks tick in order. A failing check stops the list and leaves the form to the page.
+    parts.frame.dataset.state = 'checking';
+    // The frame (with the app in it, when the checks passed) grows to fill the screen while the checks tick (they are drawn over it),
+    // holds, and settles back.
+    if (!reduced) finale = startFinale(parts, { sleep, onStep: step });
     for (const [i, key] of keys.entries()) {
       const li = parts.checks.querySelector<HTMLElement>(`[data-check="${key}"]`);
       if (!li) continue;
       step(`check:${key}`);
       if (!reduced) await sleep(RITUAL_TIMINGS.tick);
-      let result: CheckResult;
-      try {
-        result = runs[key]();
-      } catch (error) {
-        result = { ok: false, text: `${TITLES[key]}: the check could not run (${error instanceof Error ? error.message : 'unknown error'}).` };
-      }
+      const result = results[key];
       if (!result.ok) {
         settle(li, 'failed', [result.text]);
         for (const later of keys.slice(i + 1)) {
@@ -324,32 +370,19 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
         parts.frame.dataset.state = 'failed';
         return { ok: false, failed: key };
       }
-      // The words of the app's own name, counted in the core: reported, never a failure.
-      const mentions = key === 'boundary' ? coreMentions(sources, spec) : undefined;
-      // A tick only for a count of 0. A count above 0 settles the row on the neutral mark, and its words say so.
-      settle(li, mentions && mentions.count > 0 ? 'notice' : 'ok', sentenceOf(result), mentions ? mentionLine(mentions.text, mentions.count) : undefined);
+      settleRow(li, key, result, spec, sources);
     }
 
-    // 4. The frame has settled, the spec is saved where summoned.html reads it, and the real app starts in the frame.
+    // 4. The frame has settled and the app in it is already up: nothing is saved or loaded again.
     await finale?.settled;
-    const saved = (deps.save ?? saveSpec)(spec);
-    step('saved');
-    if (saved.replaced) parts.checks.append(h('li', { class: 'check', 'data-note': 'replaced', 'data-state': 'ok' }, h('span', { class: 'mark' }, svg(MARKS.ok())), h('span', { class: 'words' }, 'Replaced the app saved under this name')));
-    if (saved.kept === 'memory') note(parts, 'This app cannot be kept on this device. It works for this visit only.');
-
-    const url = `summoned.html?app=${encodeURIComponent(spec.id)}`;
-    try {
-      await (deps.loadFrame ?? defaultLoadFrame)(parts, url);
-    } catch {
-      stopEffects();
-      parts.frame.dataset.state = 'failed';
-      note(parts, 'The app could not be loaded in the frame. Raise it again to retry.', 'error');
-      return { ok: false, failed: 'frame' };
-    }
+    if (saved?.replaced) parts.checks.append(h('li', { class: 'check', 'data-note': 'replaced', 'data-state': 'ok' }, h('span', { class: 'mark' }, svg(MARKS.ok())), h('span', { class: 'words' }, 'Replaced the app saved under this name')));
     stopEffects();
     parts.frame.dataset.state = 'running';
+    parts.iframe.removeAttribute('inert');
     parts.ownTab.setAttribute('href', url);
     parts.ownTab.hidden = false;
+    parts.fullScreen.setAttribute('href', url);
+    parts.fullScreen.hidden = false;
     step('running');
     parts.heading.focus({ preventScroll: true });
     return { ok: true };

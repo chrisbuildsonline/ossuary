@@ -112,7 +112,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   position: relative; flex: 1 1 auto; min-height: 440px; margin-top: var(--s-4); overflow: hidden; border-radius: var(--r-xl);
   background: var(--canvas); box-shadow: var(--shadow-3);
 }
-.frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--canvas); }
+.frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--canvas); opacity: 0; pointer-events: none; }
+/* The app loads and draws its samples under the skeleton, unseen. When it is ready the frame shows it, so the finale grows the
+   real app and never the wireframe. It cannot be clicked until the ritual is over, so a click on the grown frame ends the hold. */
+.frame[data-app="ready"] iframe { opacity: 1; }
+.frame[data-state="running"] iframe { pointer-events: auto; }
 /* The app inside is drawn at 80%, like a preview window, so a phone-width app with its tab bar fits even a narrow frame. */
 .ritual .frame iframe { width: 125%; height: 125%; transform: scale(.8); transform-origin: 0 0; }
 .frame iframe[hidden] { display: none; }
@@ -155,14 +159,10 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .check-sub svg { flex: none; width: 14px; height: 14px; margin: 0; }
 .check-sub[data-mention="clear"] svg { color: var(--tone-fresh-fg); }
 .check-sub[data-mention="some"] svg { color: var(--text-3); }
-/* The number of a counted check is real text in the row, clipped away: the ticker beside it draws the moving digits. */
-/* The number stays inline (not absolutely placed), so innerText and a screen reader read "(197 files checked)" with no
-   break inside the brackets; only its box is clipped away, and the ticker beside it draws the digits. */
-.check .sr-only { display: inline-block; width: 1px; height: 1px; margin: 0 -1px 0 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; vertical-align: baseline; border: 0; }
 .notes { display: grid; gap: var(--s-2); }
 .notes:not(:empty) { margin-top: var(--s-3); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }
-.actions .own-tab[hidden] { display: none; }
+.actions .own-tab[hidden], .actions .full-screen[hidden] { display: none; }
 .hint { margin: var(--s-3) 0 0; font: var(--t-caption); color: var(--text-2); }
 .hint code { font: inherit; font-weight: 600; color: var(--text); }
 .share-line { margin: var(--s-3) 0 0; font: var(--t-label); color: var(--text-2); }

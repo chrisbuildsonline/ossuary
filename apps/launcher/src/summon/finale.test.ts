@@ -427,3 +427,30 @@ describe('summon.css: the grown frame and the checks over it', () => {
     expect(body).toMatch(/pointer-events:\s*none/);
   });
 });
+
+describe('summon.css: the app in the frame is hidden until it is ready, then shown, and clickable only when it runs', () => {
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'summon.css'), 'utf8');
+  const rule = (selector: string): string => {
+    const at = css.indexOf(`${selector} {`);
+    if (at < 0) throw new Error(`no rule for ${selector}`);
+    return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+  };
+
+  it('draws the loading iframe fully transparent and out of the way of the pointer', () => {
+    const body = rule('.frame iframe');
+    expect(body).toMatch(/opacity:\s*0\b/);
+    expect(body).toMatch(/pointer-events:\s*none/);
+  });
+
+  it('shows it when the frame is ready, and gives the pointer back when the app runs', () => {
+    expect(rule('.frame[data-app="ready"] iframe')).toMatch(/opacity:\s*1\b/);
+    expect(rule('.frame[data-state="running"] iframe')).toMatch(/pointer-events:\s*auto/);
+  });
+
+  it('uses tokens only in those rules, outside the reduced-motion block', () => {
+    for (const selector of ['.frame iframe', '.frame[data-app="ready"] iframe', '.frame[data-state="running"] iframe']) {
+      expect(rule(selector), selector).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
+    }
+    expect(css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))).not.toContain('data-app');
+  });
+});

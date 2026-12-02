@@ -43,6 +43,8 @@ export interface SummonParts {
   notes: HTMLElement;
   bones: HTMLElement;
   ownTab: HTMLAnchorElement;
+  /** "Open full screen": the running app in this tab, so it fills the window. Shown with `ownTab`. */
+  fullScreen: HTMLAnchorElement;
 }
 
 export interface SummonDeps {
@@ -284,6 +286,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   const checks = h('ol', { class: 'checks', 'aria-live': 'polite', 'aria-label': 'Checks' });
   const notes = h('div', { class: 'notes' });
   const ownTab = h('a', { class: 'link own-tab', target: '_blank', rel: 'noopener noreferrer', hidden: true }, 'Open in its own tab');
+  const fullScreen = h('a', { class: 'link full-screen', hidden: true }, 'Open full screen');
   const downloadButton = h('button', { type: 'button', class: 'ghost download' }, svg(glyph('archive')), 'Download bone.json');
   // Shown with "Open in its own tab" (the ritual shows and hides that link; see the observer below), never before a raise.
   const shareButton = h('button', { type: 'button', class: 'ghost share', hidden: true }, svg(glyph('arrow')), 'Copy share link');
@@ -300,6 +303,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     h(
       'div',
       { class: 'actions' },
+      fullScreen,
       ownTab,
       shareButton,
       downloadButton,
@@ -370,6 +374,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     notes,
     bones,
     ownTab,
+    fullScreen,
   };
 
   // ---- keeping the three in step -------------------------------------------------------------------------------------
