@@ -12,7 +12,7 @@ import { glyph, toneGlyph } from '../../../../packages/ossuary-core/src/ui/glyph
 import { loadDisplayFont } from '../../../../packages/ossuary-core/src/ui/fonts.ts';
 import { ensureDocumentTokens } from '../../../../packages/ossuary-core/src/ui/styles.ts';
 import { applyTheme } from '../../../../packages/ossuary-core/src/ui/theme.ts';
-import { type Motif, type PaletteId, type SummonInput, type Unit, buildSpec } from './build-spec';
+import { type Motif, type PaletteId, type SummonInput, type Unit, buildSpec, parsePlaces, placesOf } from './build-spec';
 import { palettes, presets } from './presets';
 import { DEFAULT_LOOK, type Look, deriveLook } from './look';
 import { type IntentStorage, cleanName, readSummonParams, takeRaise } from './params';
@@ -85,9 +85,12 @@ interface FormState {
   lifespans: Row[];
   motif: Motif;
   palette: PaletteId;
+  /** "Where is it kept", as typed: places separated by commas. */
+  places: string;
 }
 interface Errors {
   name?: string;
+  places?: string;
   rows: { label?: string; amount?: string; unit?: string }[];
 }
 
@@ -122,6 +125,7 @@ const inputOf = (s: FormState): SummonInput => ({
   lifespans: s.lifespans.map((l) => ({ label: l.label, amount: Number(l.amount), unit: l.unit })),
   motif: s.motif,
   palette: s.palette,
+  places: parsePlaces(s.places),
 });
 
 /** Sorts the builder's `path: message` issues onto the fields they belong to. Issues with no field stay in the status. */
@@ -133,6 +137,7 @@ function fieldErrors(issues: readonly string[], rows: number): Errors {
     const path = issue.slice(0, at);
     const message = issue.slice(at + 2);
     if (path === 'name' || path === 'id') errors.name ??= message;
+    if (path === 'places') errors.places ??= message;
     const row = /^lifespans\[(\d+)\]\.(label|amount|unit)$/.exec(path);
     if (row) {
       const target = errors.rows[Number(row[1])];
@@ -152,19 +157,20 @@ function field(labelText: string, control: HTMLElement, error: HTMLElement): HTM
 
 const errorLine = (id: string): HTMLElement => h('p', { class: 'error', id, hidden: true }, svg(glyph('alert')), h('span'));
 
-/** Shows or clears an error under a control, wired to it with aria-describedby. */
-function setError(control: HTMLElement, error: HTMLElement, message: string | undefined): void {
+/** Shows or clears an error under a control, wired to it with aria-describedby. `keep` is a description that stays either way (a hint). */
+function setError(control: HTMLElement, error: HTMLElement, message: string | undefined, keep?: string): void {
   const text = error.querySelector('span');
   if (message === undefined) {
     error.hidden = true;
     if (text) text.textContent = '';
-    control.removeAttribute('aria-describedby');
+    if (keep) control.setAttribute('aria-describedby', keep);
+    else control.removeAttribute('aria-describedby');
     control.setAttribute('aria-invalid', 'false');
     return;
   }
   if (text) text.textContent = message;
   error.hidden = false;
-  control.setAttribute('aria-describedby', error.id);
+  control.setAttribute('aria-describedby', keep ? `${keep} ${error.id}` : error.id);
   control.setAttribute('aria-invalid', 'true');
 }
 
@@ -176,6 +182,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     lifespans: toRows(first?.lifespans ?? []),
     motif: first?.motif ?? 'candle',
     palette: palettes[0]?.id ?? 'ember',
+    places: (first?.places ?? []).join(', '),
   };
   let spec: BoneSpec | undefined;
   /** The preset chip that is pressed: the one last clicked, until the name is typed in. */
@@ -184,6 +191,8 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   let followName = first ? first.lifespans[0]?.label === first.name : true;
   /** Whether the visitor has changed lifespan 1's length or unit since the last preset. A typed name resets it until then. */
   let lengthTouched = false;
+  /** Whether the visitor has edited "Where is it kept" since the last preset. A typed name empties it until then. */
+  let placesTouched = false;
   /** Whether the visitor has picked a motif or a palette themselves. A pick wins for the rest of the visit, per axis. */
   let motifPicked = false;
   let palettePicked = false;
@@ -205,6 +214,31 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   });
   nameInput.value = state.name;
   const nameError = errorLine(`${nameId}-error`);
+
+  // "Where is it kept": optional, comma-separated. A hint stays tied to the field next to any error.
+  const placesId = `${nameId}-places`;
+  const placesHintId = `${placesId}-hint`;
+  const placesInput = h('input', {
+    id: placesId,
+    name: 'places',
+    type: 'text',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    class: 'control',
+    'aria-invalid': 'false',
+    'aria-describedby': placesHintId,
+  });
+  placesInput.value = state.places;
+  const placesError = errorLine(`${placesId}-error`);
+  const placesHint = h('p', { class: 'hint', id: placesHintId }, 'Optional. Up to 6 places, separated by commas, like Hallway, Kitchen, Garage.');
+  const placesField = h(
+    'div',
+    { class: 'field' },
+    h('label', { class: 'field-label', for: placesId }, 'Where is it kept'),
+    placesInput,
+    placesHint,
+    placesError,
+  );
 
   const chips = h(
     'div',
@@ -254,6 +288,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     field('What expires?', nameInput, nameError),
     h('div', { class: 'presets' }, h('p', { class: 'field-label', id: `${nameId}-presets` }, 'Or start from'), chips),
     h('div', { class: 'group lifespan-group' }, h('p', { class: 'field-label' }, 'How long it lasts'), rowsBox, addButton),
+    placesField,
     motifs,
     swatches,
   );
@@ -493,6 +528,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     spec = result.spec;
     const errors = fieldErrors(result.issues, state.lifespans.length);
     setError(nameInput, nameError, errors.name);
+    setError(placesInput, placesError, errors.places, placesHintId);
     state.lifespans.forEach((_, i) => {
       const controls = rowControls[i];
       const own = errors.rows[i];
@@ -508,7 +544,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
       if (spec.theme) deps.onTheme?.(spec.theme);
       for (const decay of skeleton.querySelectorAll('oss-decay')) decay.setAttribute('motif', state.motif);
       skName.textContent = spec.name;
-      skPill.textContent = spec.copy?.addLabel ?? `Add ${spec.name}`;
+      skPill.textContent = spec.copy?.addLabel ?? 'Add one';
     } else {
       json = '';
       code.textContent = 'The bone spec appears here once the form is valid.';
@@ -555,6 +591,16 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
         controls.unit.value = NEUTRAL_LENGTH.unit;
       }
     }
+    // A preset's places (the passport's drawer) are not the places of your own thing: empty them, in place, until the visitor edits them.
+    if (!placesTouched && state.places !== '') {
+      state.places = '';
+      placesInput.value = '';
+    }
+    refresh();
+  });
+  placesInput.addEventListener('input', () => {
+    state.places = placesInput.value;
+    placesTouched = true;
     refresh();
   });
   chips.addEventListener('click', (e) => {
@@ -566,6 +612,9 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     state.lifespans = toRows(preset.lifespans);
     pressed = preset.name;
     lengthTouched = false;
+    state.places = (preset.places ?? []).join(', ');
+    placesInput.value = state.places;
+    placesTouched = false;
     followName = preset.lifespans[0]?.label === preset.name;
     applyLook(DEFAULT_LOOK);
     nameInput.value = state.name;
@@ -715,11 +764,15 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   // A shared link (requirement 35): decode it and only fill the form. Nothing here raises, writes storage or opens a database,
   // and the app is made from the form's own buildSpec when the visitor presses "Raise it".
   let stopped = false;
-  const applyShared = (input: SummonInput): void => {
+  const applyShared = (input: SummonInput, decoded: BoneSpec): void => {
     state.name = input.name;
     state.lifespans = toRows(input.lifespans);
     state.motif = input.motif;
     state.palette = input.palette;
+    // `inputFromSpec` (share.ts) knows nothing of places, so they come from the decoded spec's own "place" field.
+    state.places = placesOf(decoded).join(', ');
+    placesInput.value = state.places;
+    placesTouched = true;
     // The shared values are the visitor's picks for this visit: typing in the name no longer rewrites them.
     motifPicked = true;
     palettePicked = true;
@@ -748,7 +801,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   if (deps.shared !== undefined) {
     void decodeSpec(deps.shared).then((decoded) => {
       const input = stopped || !decoded ? undefined : inputFromSpec(decoded);
-      if (input) applyShared(input);
+      if (input && decoded) applyShared(input, decoded);
     });
   }
 

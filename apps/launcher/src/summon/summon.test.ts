@@ -261,7 +261,7 @@ describe('summon page: your own name', () => {
   it('reads the date fields naturally in the JSON for every default label', () => {
     mount();
     for (let n = 2; n <= 4; n++) click(q('button.add-lifespan'));
-    expect(jsonSpec().entity.fields.slice(1).map((f) => f.label)).toEqual([
+    expect(jsonSpec().entity.fields.filter((f) => f.kind === 'date').map((f) => f.label)).toEqual([
       'Start of Passport',
       'Start of Renewal',
       'Start of Reminder',
@@ -485,17 +485,21 @@ describe('summon page: the raise bar hides no choice', () => {
     for (const b of blocks.filter((x) => /min-width/.test(x.query))) expect(rule(b.body, '.raise'), b.query).not.toMatch(/sticky|fixed/);
   });
 
+  // The stylesheet has more than one 899px block (the finale's and the phone layout), so the rules of all of them count.
+  const phoneBody = blocks
+    .filter((b) => b.query === '(max-width: 899px)')
+    .map((b) => b.body)
+    .join('\n');
+
   it('stays sticky on the phone, under the 899px query, with its fade', () => {
-    const phone = blocks.find((b) => b.query === '(max-width: 899px)');
-    expect(phone).toBeDefined();
-    const bar = rule(phone?.body ?? '', '.raise');
+    expect(phoneBody).not.toBe('');
+    const bar = rule(phoneBody, '.raise');
     expect(bar).toMatch(/position:\s*sticky/);
     expect(bar).toMatch(/linear-gradient/);
   });
 
   it('keeps the sticky bar at the bottom of the screen on the phone, ending the form so the last choice is above it', () => {
-    const phone = blocks.find((b) => b.query === '(max-width: 899px)');
-    expect(rule(phone?.body ?? '', '.raise')).toMatch(/bottom:\s*0/);
+    expect(rule(phoneBody, '.raise')).toMatch(/bottom:\s*0/);
   });
 });
 
@@ -743,5 +747,111 @@ describe('summon page: a typed name gets its own look (requirement 31)', () => {
     type(nameInput(), 'Smoke alarm battery');
     expect(all<HTMLInputElement>('input[name="motif"]')[0]).toBe(radioBefore);
     expect(document.activeElement).toBe(nameInput());
+  });
+});
+
+describe('summon page: where is it kept', () => {
+  const places = () => q<HTMLInputElement>('input[name="places"]');
+  const chip = (name: string) => all('button.chip').find((b) => b.textContent === name) as HTMLElement;
+  const placeField = () => jsonSpec().entity.fields.find((f) => f.key === 'place');
+
+  it('has a labelled optional field with a hint tied to it by aria-describedby', () => {
+    mount();
+    expect(q(`label[for="${places().id}"]`).textContent).toBe('Where is it kept');
+    expect(describedBy(places())).toMatch(/optional/i);
+    expect(describedBy(places())).toMatch(/6/);
+    expect(describedBy(places())).toMatch(/comma/i);
+    expect(places().getAttribute('aria-invalid')).toBe('false');
+    expect(all('button.pill')).toHaveLength(1);
+  });
+
+  it('starts with the first preset\'s places, and the JSON has the place field and summaryFields', () => {
+    mount();
+    expect(places().value).toBe('Drawer, Safe, Travel bag');
+    expect(placeField()).toMatchObject({ kind: 'enum', label: 'Where' });
+    expect(placeField()).not.toHaveProperty('required');
+    expect((placeField() as { options: { label: string }[] }).options.map((o) => o.label)).toEqual(['Drawer', 'Safe', 'Travel bag']);
+    expect(jsonSpec().entity.summaryFields).toEqual(['place']);
+    expect(parseBoneSpec(jsonSpec()).ok).toBe(true);
+  });
+
+  it('follows what is typed in the field, live', () => {
+    mount();
+    type(places(), 'Hallway, Kitchen, Garage');
+    expect((placeField() as { options: { label: string }[] }).options.map((o) => o.label)).toEqual(['Hallway', 'Kitchen', 'Garage']);
+    type(places(), '');
+    expect(placeField()).toBeUndefined();
+    expect(jsonSpec().entity.summaryFields).toBeUndefined();
+    expect(raise().disabled).toBe(false);
+  });
+
+  it('sets the preset\'s places from a chip, and empties them for Car inspection', () => {
+    mount();
+    click(chip('Gym pass'));
+    expect(places().value).toBe('Wallet, Gym bag');
+    click(chip('Car inspection'));
+    expect(places().value).toBe('');
+    expect(placeField()).toBeUndefined();
+  });
+
+  it('empties the field, in place, when a name is typed, so a preset\'s places do not carry onto your own thing', () => {
+    mount();
+    const field = places();
+    type(nameInput(), 'Smoke alarm battery');
+    expect(places()).toBe(field);
+    expect(field.value).toBe('');
+    expect(placeField()).toBeUndefined();
+  });
+
+  it('leaves the field alone when the visitor edited it before typing a name, until the next chip', () => {
+    mount();
+    type(places(), 'Hallway, Kitchen');
+    type(nameInput(), 'Smoke alarm battery');
+    expect(places().value).toBe('Hallway, Kitchen');
+    expect((placeField() as { options: unknown[] }).options).toHaveLength(2);
+    click(chip('Passport'));
+    expect(places().value).toBe('Drawer, Safe, Travel bag');
+    type(nameInput(), 'Another thing');
+    expect(places().value).toBe('');
+  });
+
+  it('shows an error next to the field for more than 6 places, and disables "Raise it" until it is fixed', () => {
+    mount();
+    type(places(), 'a1, b2, c3, d4, e5, f6, g7');
+    expect(places().getAttribute('aria-invalid')).toBe('true');
+    expect(describedBy(places())).toContain('Use 6 places or fewer.');
+    expect(describedBy(places())).toMatch(/optional/i);
+    expect(raise().disabled).toBe(true);
+    type(places(), 'a1, b2, c3');
+    expect(places().getAttribute('aria-invalid')).toBe('false');
+    expect(describedBy(places())).not.toContain('Use 6 places');
+    expect(raise().disabled).toBe(false);
+  });
+
+  it('reports a place of more than 40 characters on the field, not in the status alone', () => {
+    mount();
+    type(places(), 'x'.repeat(41));
+    expect(describedBy(places())).toContain('40 characters or fewer');
+    expect(raise().disabled).toBe(true);
+  });
+
+  it('fills the field from the places of a shared link, so raising from the form keeps them', async () => {
+    const { buildSpec } = await import('./build-spec');
+    const { encodeSpec } = await import('./share');
+    const built = buildSpec({
+      name: 'Shared thing',
+      lifespans: [{ label: 'Shared thing', amount: 2, unit: 'year' }],
+      motif: 'ghost',
+      palette: 'spectral',
+      places: ['Shelf', 'Box'],
+    }).spec;
+    const payload = await encodeSpec(built as BoneSpec);
+    mount({ effects: false, shared: payload });
+    await vi.waitFor(() => expect(nameInput().value).toBe('Shared thing'));
+    expect(places().value).toBe('Shelf, Box');
+    expect((placeField() as { options: { label: string }[] }).options.map((o) => o.label)).toEqual(['Shelf', 'Box']);
+    // Typing in the name later does not wipe what the link brought in.
+    type(nameInput(), 'Shared thing 2');
+    expect(places().value).toBe('Shelf, Box');
   });
 });

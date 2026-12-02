@@ -51,9 +51,9 @@ const frameOf = (page: Page, name: string): FrameLocator => page.frameLocator(`i
 /** Where the raised app is: the frame on the summon page, or a page of its own. */
 type Scope = Pick<Page, 'getByRole' | 'locator'>;
 
-/** Adds one item in the raised app, through its own sheet. The title field is always called "Name"; the button carries the app's name. */
-async function addItem(app: Scope, appName: string, title: string): Promise<void> {
-  await app.getByRole('button', { name: `Add ${appName}` }).filter({ visible: true }).first().click();
+/** Adds one item in the raised app, through its own sheet. The title field is always called "Name"; the add pill always reads "Add one". */
+async function addItem(app: Scope, _appName: string, title: string): Promise<void> {
+  await app.getByRole('button', { name: 'Add one' }).filter({ visible: true }).first().click();
   const sheet = app.locator('oss-sheet dialog');
   await expect(sheet).toBeVisible();
   await sheet.getByLabel('Name', { exact: true }).fill(title);
@@ -221,11 +221,45 @@ for (const size of sizes) {
       await expect(row).toHaveAttribute('data-state', 'ok');
       await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
       const app = frameOf(page, 'Smoke alarm battery');
-      await app.getByRole('button', { name: 'Add Smoke alarm battery' }).filter({ visible: true }).first().click();
+      await app.getByRole('button', { name: 'Add one' }).filter({ visible: true }).first().click();
       await expect(app.locator('oss-sheet dialog').getByLabel('Name', { exact: true })).toBeVisible();
       for (const name of ['My smoke alarm battery', 'Spare smoke alarm battery', 'Old smoke alarm battery']) {
         await expect(app.locator('oss-item', { hasText: name })).toHaveCount(1);
       }
+    });
+
+    test('a preset with places shows the place on the samples, in the add sheet and on the new card; a typed name has none (requirement 44)', async ({ page, baseURL }) => {
+      await openSummon(page, baseURL);
+      const json = page.getByRole('region', { name: 'Bone spec JSON' });
+      const places = page.getByLabel('Where is it kept');
+      await expect(places).toHaveValue('Drawer, Safe, Travel bag');
+      await expect(json).toContainText('"key": "place"');
+      await expect(json).toContainText('"summaryFields"');
+      // The copy is the same for every name and sits in the spec.
+      await expect(json).toContainText('"addLabel": "Add one"');
+      await expect(json).toContainText('"emptyTitle": "Nothing here yet"');
+      await raise(page);
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      const app = frameOf(page, 'Passport');
+      // The three samples take the places in order, on the card's short line.
+      await expect(app.locator('oss-item', { hasText: 'My passport' })).toContainText('Drawer', slow);
+      await expect(app.locator('oss-item', { hasText: 'Spare passport' })).toContainText('Safe', slow);
+      await expect(app.locator('oss-item', { hasText: 'Old passport' })).toContainText('Travel bag', slow);
+      // The add sheet asks "Where", and the choice shows on the new card.
+      await app.getByRole('button', { name: 'Add one' }).filter({ visible: true }).first().click();
+      const sheet = app.locator('oss-sheet dialog');
+      await expect(sheet).toBeVisible();
+      await sheet.getByRole('radio', { name: 'Travel bag' }).click();
+      await sheet.getByLabel('Name', { exact: true }).fill('Sam passport');
+      await sheet.getByRole('button', { name: 'Save item' }).click();
+      await expect(sheet).toBeHidden();
+      await expect(app.locator('oss-item', { hasText: 'Sam passport' })).toContainText('Travel bag');
+
+      // Your own name does not inherit the preset's places.
+      await page.reload();
+      await page.getByLabel('What expires?').fill('Smoke alarm battery');
+      await expect(page.getByLabel('Where is it kept')).toHaveValue('');
+      await expect(page.getByRole('region', { name: 'Bone spec JSON' })).not.toContainText('"key": "place"');
     });
 
     test('different typed names look different, and a pick of the visitor wins (requirement 31)', async ({ page, baseURL }) => {

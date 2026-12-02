@@ -2,6 +2,7 @@
 // the decay shows at once. Pure: the day is passed in, and the engine does the counting.
 import { evaluate, fromDayNumber, toDayNumber } from '../../../../packages/ossuary-core/src/engine/index.ts';
 import type { BoneSpec, IsoDay, Item } from '../../../../packages/ossuary-core/src/schema/index.ts';
+import { PLACE_KEY } from './build-spec';
 import { fillItem } from './item-fill';
 
 /** How far past the end the dead sample is, so it reads "3 days ago". */
@@ -55,5 +56,12 @@ export function buildSamples(spec: BoneSpec, today: IsoDay): Item[] {
     startFor(spec, today, full, -DAYS_PAST, (days) => days < 0),
   ];
   const names = sampleNames(spec.name);
-  return starts.map((start, i) => fillItem(spec, start, names[i]));
+  // With a "place" field (from "Where is it kept") the samples take its options in turn, so the cards show where each is kept.
+  const place = spec.entity.fields.find((f) => f.key === PLACE_KEY);
+  const options = place?.kind === 'enum' ? place.options : [];
+  return starts.map((start, i) => {
+    const item = fillItem(spec, start, names[i]);
+    const option = options[i % Math.max(options.length, 1)];
+    return option ? { ...item, [PLACE_KEY]: option.value } : item;
+  });
 }

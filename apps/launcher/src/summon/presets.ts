@@ -18,6 +18,8 @@ export interface LifespanInput {
 export interface Preset {
   name: string;
   lifespans: LifespanInput[];
+  /** Where this kind of thing is usually kept: fills "Where is it kept". None for a preset that has no sensible list. */
+  places?: string[];
   /** Presets leave the motif and palette as the visitor chose them. */
   motif?: Motif;
 }
@@ -44,13 +46,18 @@ export const palettes: readonly Palette[] = [
 ];
 
 export const presets: readonly Preset[] = [
-  { name: 'Passport', lifespans: [{ label: 'Passport', amount: 10, unit: 'year' }] },
+  {
+    name: 'Passport',
+    lifespans: [{ label: 'Passport', amount: 10, unit: 'year' }],
+    places: ['Drawer', 'Safe', 'Travel bag'],
+  },
   {
     name: 'Gym pass',
     lifespans: [
       { label: 'Membership', amount: 1, unit: 'year' },
       { label: 'Freeze', amount: 1, unit: 'month' },
     ],
+    places: ['Wallet', 'Gym bag'],
   },
   {
     name: 'Sourdough starter',
@@ -58,6 +65,7 @@ export const presets: readonly Preset[] = [
       { label: 'Feed', amount: 7, unit: 'day' },
       { label: 'Discard', amount: 90, unit: 'day' },
     ],
+    places: ['Fridge', 'Counter'],
   },
   {
     name: 'Car inspection',

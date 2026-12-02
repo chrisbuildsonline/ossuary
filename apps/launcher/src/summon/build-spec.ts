@@ -10,6 +10,8 @@ export interface SummonInput {
   lifespans: LifespanInput[];
   motif: Motif;
   palette: PaletteId;
+  /** Where the thing is kept: 1 to 6 places make an enum field "place" on the add form. Absent or empty adds nothing. */
+  places?: string[];
 }
 
 export interface BuildResult {
@@ -36,6 +38,13 @@ const MAX_LABEL = 60;
 // The schema allows a stage threshold of at most 9999 days.
 const MAX_THRESHOLD = 9999;
 
+/** The words of every raised app. They do not hold the name, so they read the same for "Passport" and "Smoke alarm battery". */
+const COPY = {
+  emptyTitle: 'Nothing here yet',
+  emptyBody: 'Add your first one to watch it count down.',
+  addLabel: 'Add one',
+} as const;
+
 /** Lower-case ascii words from any text: accents folded, everything else a separator. */
 function fold(text: string, separator: string): string {
   const words = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, separator);
@@ -48,6 +57,51 @@ export function slugId(name: string): string {
   if (id === '') return 'thing';
   if (!/^[a-z]/.test(id)) id = `a-${id}`;
   return id.slice(0, 40).replace(/-+$/, '');
+}
+
+/** The key of the enum field that "Where is it kept" adds to the built spec. One place for the key: the samples read it too. */
+export const PLACE_KEY = 'place';
+/** At most this many places, and at most this many characters in one. */
+export const MAX_PLACES = 6;
+const MAX_PLACE = 40;
+
+/** What makes two places the same: the option value they would get, or the lower-cased words when that is empty. */
+const placeKey = (place: string): string => fold(place, '-') || place.toLowerCase();
+
+/** The places, trimmed, without blanks and without a repeat (by option value). The first spelling stays. */
+function distinctPlaces(places: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const raw of places) {
+    const place = raw.trim();
+    if (place === '' || seen.has(placeKey(place))) continue;
+    seen.add(placeKey(place));
+    kept.push(place);
+  }
+  return kept;
+}
+
+/** The places in a comma-separated text. It does not cut the list: buildSpec reports one that is too long. */
+export function parsePlaces(text: string): string[] {
+  return distinctPlaces(text.split(','));
+}
+
+/** The place labels of a spec that has an enum field "place" (what the form's field shows for it), else none. */
+export function placesOf(spec: BoneSpec): string[] {
+  const field = spec.entity.fields.find((f) => f.key === PLACE_KEY);
+  return field?.kind === 'enum' ? field.options.map((o) => o.label) : [];
+}
+
+/** The enum options for the places: a slug value each (`place-<n>` when there is nothing to slug), unique. */
+function placeOptions(places: readonly string[]): { value: string; label: string }[] {
+  const taken = new Set<string>();
+  return places.map((label, i) => {
+    const base = fold(label, '-') || `place-${i + 1}`;
+    let value = base;
+    for (let n = 2; taken.has(value); n += 1) value = `${base}-${n}`;
+    taken.add(value);
+    return { value, label };
+  });
 }
 
 /** A lifespan id (a to z, digits and `_`), unique among `taken`. */
@@ -106,6 +160,16 @@ function inputIssues(input: Record<string, unknown>): string[] {
   }
   if (!MOTIFS.includes(input.motif as Motif)) issues.push('motif: Choose a candle, a ghost or an hourglass.');
   if (!palettes.some((p) => p.id === input.palette)) issues.push('palette: Choose one of the four palettes.');
+  const places = input.places;
+  if (places !== undefined) {
+    if (!Array.isArray(places) || places.some((p) => typeof p !== 'string')) issues.push('places: Give the places as a list of names.');
+    else {
+      if (places.length > MAX_PLACES) issues.push(`places: Use ${MAX_PLACES} places or fewer.`);
+      if (places.some((p: string) => p.trim() === '' || p.trim().length > MAX_PLACE)) {
+        issues.push(`places: Each place needs a name of ${MAX_PLACE} characters or fewer.`);
+      }
+    }
+  }
   return issues;
 }
 
@@ -122,6 +186,7 @@ export function buildSpec(input: SummonInput): BuildResult {
 
   const palette = palettes.find((p) => p.id === input.palette);
   const many = input.lifespans.length > 1;
+  const places = distinctPlaces(input.places ?? []);
   const taken = new Set<string>();
   const candidate = {
     id,
@@ -129,6 +194,8 @@ export function buildSpec(input: SummonInput): BuildResult {
     version: 1,
     entity: {
       titleField: 'name',
+      // The place shows on the card's short line and in the add sheet, through the spec alone.
+      ...(places.length > 0 ? { summaryFields: [PLACE_KEY] } : {}),
       fields: [
         // The field is called "Name" on the add form. The app's own name is in `name`, the wordmark and the copy.
         { key: 'name', kind: 'text', label: 'Name', required: true },
@@ -138,6 +205,8 @@ export function buildSpec(input: SummonInput): BuildResult {
           label: many ? `Start of ${l.label.trim()}` : 'Start date',
           required: true,
         })),
+        // Optional: the add sheet's segmented control starts with nothing chosen, so a required place would block "Save item".
+        ...(places.length > 0 ? [{ key: PLACE_KEY, kind: 'enum', label: 'Where', options: placeOptions(places) }] : []),
       ],
     },
     lifespans: input.lifespans.map((l, i) => ({
@@ -148,7 +217,7 @@ export function buildSpec(input: SummonInput): BuildResult {
       stages: stagesFor(l.amount * DAYS_PER_UNIT[l.unit]),
     })),
     theme: { ...palette?.theme, motif: input.motif, emptyArt: EMPTY_ART[input.motif], wordmark: name },
-    copy: { emptyTitle: `No ${name} yet.`, emptyBody: `Add your first ${name}.`, addLabel: `Add ${name}` },
+    copy: COPY,
   };
 
   const parsed = parseBoneSpec(candidate);

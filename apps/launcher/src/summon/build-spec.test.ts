@@ -6,7 +6,7 @@ import lich from '../../../library-lich/bone.json';
 import pantry from '../../../pantry-reaper/bone.json';
 import wraith from '../../../warranty-wraith/bone.json';
 import template from '../../../../tools/bone-forge/template/bone.json';
-import { type SummonInput, type Unit, RESERVED_IDS, buildSpec, slugId } from './build-spec';
+import { type SummonInput, type Unit, MAX_PLACES, PLACE_KEY, RESERVED_IDS, buildSpec, parsePlaces, placesOf, slugId } from './build-spec';
 import { palettes, presets } from './presets';
 
 const input = (over: Partial<SummonInput> = {}): SummonInput => ({
@@ -274,12 +274,17 @@ describe('theme and copy', () => {
     });
   });
 
-  it('writes the copy from the name', () => {
-    expect(buildSpec(input({ name: 'Gym Pass' })).spec?.copy).toEqual({
-      emptyTitle: 'No Gym Pass yet.',
-      emptyBody: 'Add your first Gym Pass.',
-      addLabel: 'Add Gym Pass',
-    });
+  it('writes the same natural copy for every name, in the spec copy fields', () => {
+    const copy = {
+      emptyTitle: 'Nothing here yet',
+      emptyBody: 'Add your first one to watch it count down.',
+      addLabel: 'Add one',
+    };
+    for (const name of ['Gym Pass', 'Smoke alarm battery', ...presets.map((p) => p.name)]) {
+      const built = buildSpec(input({ name })).spec?.copy;
+      expect(built).toEqual(copy);
+      expect(JSON.stringify(built).toLowerCase()).not.toContain(name.toLowerCase());
+    }
   });
 });
 
@@ -345,5 +350,118 @@ describe('bad input', () => {
 
   it('never throws on any input', () => {
     fc.assert(fc.property(fc.anything(), (x) => { buildSpec(x as SummonInput); }));
+  });
+});
+
+describe('places: where it is kept', () => {
+  const withPlaces = (places: unknown) => buildSpec({ ...input(), places } as unknown as SummonInput);
+  const placeField = (spec: ReturnType<typeof buildSpec>['spec']) => spec?.entity.fields.find((f) => f.key === PLACE_KEY);
+
+  it('parsePlaces splits on commas, trims, drops blanks and repeats, keeping the first spelling', () => {
+    expect(parsePlaces('Hallway, Kitchen ,, Garage')).toEqual(['Hallway', 'Kitchen', 'Garage']);
+    expect(parsePlaces('  ')).toEqual([]);
+    expect(parsePlaces('')).toEqual([]);
+    expect(parsePlaces('Safe, safe, SAFE , Draw er, Draw-er')).toEqual(['Safe', 'Draw er']);
+  });
+
+  it('parsePlaces does not cut the list, so buildSpec can report one that is too long', () => {
+    expect(parsePlaces('a1,b2,c3,d4,e5,f6,g7,h8')).toHaveLength(8);
+  });
+
+  it('adds an optional enum field "place" labelled "Where", after the date fields, and lists it in summaryFields', () => {
+    const spec = withPlaces(['Hallway', 'Kitchen']).spec;
+    const keys = spec?.entity.fields.map((f) => f.key);
+    expect(keys).toEqual(['name', 'start_1', PLACE_KEY]);
+    expect(placeField(spec)).toEqual({
+      key: 'place',
+      kind: 'enum',
+      label: 'Where',
+      options: [
+        { value: 'hallway', label: 'Hallway' },
+        { value: 'kitchen', label: 'Kitchen' },
+      ],
+    });
+    expect(spec?.entity.summaryFields).toEqual(['place']);
+    expect(spec?.entity.titleField).toBe('name');
+  });
+
+  it('builds exactly the old spec when places is absent or empty', () => {
+    const plain = buildSpec(input());
+    expect(withPlaces(undefined)).toEqual(plain);
+    expect(withPlaces([])).toEqual(plain);
+    expect(plain.spec?.entity.summaryFields).toBeUndefined();
+    expect(placeField(plain.spec)).toBeUndefined();
+  });
+
+  it('accepts 6 places and rejects 7 with the places path and no spec', () => {
+    expect(MAX_PLACES).toBe(6);
+    expect(withPlaces(['a1', 'b2', 'c3', 'd4', 'e5', 'f6']).issues).toEqual([]);
+    expect(withPlaces(['a1', 'b2', 'c3', 'd4', 'e5', 'f6', 'g7'])).toEqual({ issues: ['places: Use 6 places or fewer.'] });
+  });
+
+  it('reports a non-array, a non-string, a blank place and one over 40 characters, each with the places path', () => {
+    for (const places of ['Hallway', [1], ['Kitchen', '  '], ['x'.repeat(41)]]) {
+      const result = withPlaces(places);
+      expect(result.spec).toBeUndefined();
+      expect(result.issues.length).toBeGreaterThan(0);
+      for (const issue of result.issues) expect(issue).toMatch(/^places: /);
+    }
+    expect(withPlaces(['Kitchen', '  ']).issues).toEqual(['places: Each place needs a name of 40 characters or fewer.']);
+    expect(withPlaces(['x'.repeat(40)]).issues).toEqual([]);
+  });
+
+  it('gives a place with no letters or digits a numbered value, and keeps values unique', () => {
+    const options = (placeField(withPlaces(['!!!', 'Shed']).spec) as { options: { value: string; label: string }[] }).options;
+    expect(options).toEqual([
+      { value: 'place-1', label: '!!!' },
+      { value: 'shed', label: 'Shed' },
+    ]);
+  });
+
+  it('is deterministic and does not touch its input', () => {
+    const i = { ...input(), places: ['Hallway', 'Kitchen'] };
+    const copy = structuredClone(i);
+    expect(JSON.stringify(buildSpec(i))).toBe(JSON.stringify(buildSpec(i)));
+    expect(i).toEqual(copy);
+  });
+
+  it('places the field in the spec for every preset, and keeps the spec valid (fast-check over 1 to 6 places)', () => {
+    const word = fc.stringMatching(/^[A-Za-z][A-Za-z ]{0,19}$/).map((s) => s.trim()).filter((s) => s !== '');
+    fc.assert(
+      fc.property(fc.array(word, { minLength: 1, maxLength: 12 }), (raw) => {
+        const places = parsePlaces(raw.join(','));
+        fc.pre(places.length >= 1 && places.length <= MAX_PLACES);
+        const { spec, issues } = withPlaces(places);
+        expect(issues).toEqual([]);
+        expect(parseBoneSpec(JSON.parse(JSON.stringify(spec))).ok).toBe(true);
+        expect((placeField(spec) as { options: { label: string }[] }).options.map((o) => o.label)).toEqual(places);
+        expect(placesOf(spec as NonNullable<typeof spec>)).toEqual(places);
+      }),
+    );
+  });
+
+  it('placesOf is empty for a spec with no place field, and ignores a field of another kind or key', () => {
+    expect(placesOf(buildSpec(input()).spec as NonNullable<ReturnType<typeof buildSpec>['spec']>)).toEqual([]);
+    expect(placesOf(pantry as never)).toEqual([]);
+  });
+});
+
+describe('presets: places', () => {
+  it('carries a sensible list for three presets and none for Car inspection', () => {
+    const places = Object.fromEntries(presets.map((p) => [p.name, p.places]));
+    expect(places).toEqual({
+      Passport: ['Drawer', 'Safe', 'Travel bag'],
+      'Gym pass': ['Wallet', 'Gym bag'],
+      'Sourdough starter': ['Fridge', 'Counter'],
+      'Car inspection': undefined,
+    });
+  });
+
+  it('builds a valid spec with its places for every preset', () => {
+    for (const p of presets) {
+      const { spec, issues } = buildSpec({ name: p.name, lifespans: p.lifespans, motif: 'candle', palette: 'ember', places: p.places });
+      expect(issues, p.name).toEqual([]);
+      expect(placesOf(spec as NonNullable<typeof spec>), p.name).toEqual(p.places ?? []);
+    }
   });
 });

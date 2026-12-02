@@ -133,3 +133,32 @@ describe('buildSamples', () => {
     expect(buildSamples(spec, TODAY)[0]?.start_1).toBe(TODAY);
   });
 });
+
+describe('buildSamples: where each one is kept', () => {
+  const placeOf = (spec: BoneSpec) => buildSamples(spec, TODAY).map((item) => item.place);
+
+  it('gives the samples the places in order: first, second, third', () => {
+    expect(placeOf(specOf({ places: ['Drawer', 'Safe', 'Travel bag'] }))).toEqual(['drawer', 'safe', 'travel-bag']);
+  });
+
+  it('wraps back to the first place when there are fewer places than samples', () => {
+    expect(placeOf(specOf({ places: ['Drawer', 'Safe'] }))).toEqual(['drawer', 'safe', 'drawer']);
+    expect(placeOf(specOf({ places: ['Drawer'] }))).toEqual(['drawer', 'drawer', 'drawer']);
+  });
+
+  it('keeps only the first three of six places', () => {
+    expect(placeOf(specOf({ places: ['a1', 'b2', 'c3', 'd4', 'e5', 'f6'] }))).toEqual(['a1', 'b2', 'c3']);
+  });
+
+  it('sets no place key when the spec has no place field', () => {
+    for (const item of buildSamples(specOf(), TODAY)) expect('place' in item).toBe(false);
+  });
+
+  it('reaches the same stages as without places, for every preset, and stays deterministic', () => {
+    for (const p of presets) {
+      const spec = specOf({ name: p.name, lifespans: p.lifespans, places: ['Drawer', 'Safe', 'Travel bag'] });
+      expectThree(spec);
+      expect(buildSamples(spec, TODAY)).toEqual(buildSamples(spec, TODAY));
+    }
+  });
+});
