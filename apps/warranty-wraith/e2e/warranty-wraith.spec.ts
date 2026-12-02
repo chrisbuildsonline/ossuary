@@ -195,7 +195,7 @@ for (const height of [664, 844]) {
     const targets = [
       ...(await detail(page).getByRole('button').all()),
       ...(await detail(page).getByRole('link').all()),
-      ...(await page.locator('oss-shell').getByRole('button', { name: 'Returned or replaced' }).all()),
+      ...(await page.locator('oss-shell').getByRole('button', { name: 'Returned' }).all()),
     ];
     let checked = 0;
     for (const target of targets) {
@@ -240,10 +240,10 @@ test('9. Import and Backup: the tabs, the import link, a backup and a restore th
   expect(backup.items).toHaveLength(1);
   expect(backup.items[0]?.values.recalls_dismissed).toBeTruthy();
 
-  // Returned or replaced, then restore it from the file: the purchase and its hidden notice both come back.
+  // Returned, then restore it from the file: the purchase and its hidden notice both come back.
   await tab(page, 'Items').click();
   await page.locator('oss-item', { hasText: name }).click();
-  await page.locator('oss-shell').getByRole('button', { name: 'Returned or replaced' }).click();
+  await page.locator('oss-shell').getByRole('button', { name: 'Returned' }).click();
   await expect(page.locator('oss-item')).toHaveCount(0);
   await tab(page, 'Backup').click();
   await page.locator('.ww-backup input[type="file"]').setInputFiles(file);

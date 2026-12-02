@@ -53,7 +53,7 @@
     "emptyArt": "ghost-parcel",
     "wordmark": "Warranty Wraith"
   },
-  "copy": { "emptyTitle": "No ghosts in the drawer yet.", "addLabel": "Add purchase", "doneLabel": "Returned or replaced" },
+  "copy": { "emptyTitle": "No ghosts in the drawer yet.", "addLabel": "Add purchase", "doneLabel": "Returned" },
   "sources": [
     {
       "id": "cpsc_recalls",

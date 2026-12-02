@@ -219,10 +219,10 @@ describe('warranty wraith app: home, add, edit and done', () => {
     await vi.waitFor(() => expect(document.querySelector('h1')?.textContent).toBe('Nothing closes this week'));
   });
 
-  it('removes a purchase with "Returned or replaced" and brings it back with Undo', async () => {
+  it('removes a purchase with "Returned" and brings it back with Undo', async () => {
     app = await mountApp(document.body, deps(await seeded(kettle)));
     await openItem('Acme kettle');
-    expect(primaryPill().map((b) => b.textContent)).toEqual(['Returned or replaced']);
+    expect(primaryPill().map((b) => b.textContent)).toEqual(['Returned']);
     primaryPill()[0]?.click();
     await waitFor(() => shadow(list(), 'oss-empty'));
     expect(document.querySelector('.ww-detail')?.hasAttribute('hidden')).toBe(true);
