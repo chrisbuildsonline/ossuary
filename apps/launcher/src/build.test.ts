@@ -145,7 +145,9 @@ describe('bun run build', () => {
     // The one worker at the root is the one of summoned.html, and nothing else at the root is a script.
     expect(filesIn(dist).filter((f) => !f.includes('/') && f.endsWith('.js'))).toEqual(['summoned-sw.js']);
     const launcherJs = filesIn(dist).filter((f) => !f.includes('/') || f.startsWith('assets/'));
-    for (const f of launcherJs.filter((x) => x.endsWith('.js') && !embedsCore(x))) expect(read(f), f).not.toContain('serviceWorker');
+    // Reading navigator.serviceWorker is allowed (stage alerts ask whether a worker controls the page, to show a
+    // notification through it). Registering one is not: that is what could take control of an app folder.
+    for (const f of launcherJs.filter((x) => x.endsWith('.js') && !embedsCore(x))) expect(read(f), f).not.toMatch(/serviceWorker\s*\??\.\s*register\b/);
   });
 
   it('loads the core sources only when an app is raised, so the summon page opens light', () => {

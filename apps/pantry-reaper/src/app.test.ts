@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
 import { openStore } from '@ossuary/core/store';
-import type { OssField } from '@ossuary/core/ui';
+import type { AlertEnv, OssField } from '@ossuary/core/ui';
 import { IDBFactory } from 'fake-indexeddb';
 import ICAL from 'ical.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -327,5 +327,116 @@ describe('first visit', () => {
   it('adds nothing without samples', async () => {
     app = await mountApp(document.body, { ...deps(), storage: memory() });
     await vi.waitFor(() => expect(list()?.shadowRoot?.querySelector('oss-empty')).not.toBeNull());
+  });
+});
+
+/** A fake Notification API and timers for the alerts control. Nothing here is the real browser. */
+function notifications(permission: NotificationPermission = 'default', answer: NotificationPermission = 'granted') {
+  const seen = { asked: 0, shown: [] as { title: string; options?: NotificationOptions }[], timers: new Map<number, () => void>() };
+  class FakeNotification {
+    static permission: NotificationPermission = permission;
+    static async requestPermission(): Promise<NotificationPermission> {
+      seen.asked += 1;
+      FakeNotification.permission = answer;
+      return answer;
+    }
+    constructor(title: string, options?: NotificationOptions) {
+      seen.shown.push({ title, options });
+    }
+  }
+  let handle = 0;
+  const env: Partial<AlertEnv> = {
+    Notification: FakeNotification,
+    serviceWorker: undefined,
+    setTimer: (fn) => {
+      seen.timers.set(++handle, fn);
+      return handle;
+    },
+    clearTimer: (h) => void seen.timers.delete(h as number),
+  };
+  return { env, seen };
+}
+
+/** Remembers the alerts choice in memory, as localStorage would. */
+function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
+  const kept = new Map<string, string>();
+  return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
+}
+
+const alertsControl = () => document.querySelector('oss-alerts');
+const alertsWord = () => shadow(alertsControl(), '.word')?.textContent;
+const pressAlerts = () => (shadow(alertsControl(), 'button') as HTMLElement).click();
+const toastText = () => shadow(document.querySelector('oss-toast'), '.toast span')?.textContent;
+const alertDeps = (indexedDB: IDBFactory, extra: Partial<AppDeps>): AppDeps => ({ ...deps(indexedDB), ...extra });
+
+describe('pantry reaper app: stage alerts', () => {
+  const bought = { name: 'Yogurt', food_id: yogurt.id, storage: 'fridge', bought: '2026-11-17' };
+
+  it('puts the warnings control in the top bar and asks for nothing on load', async () => {
+    const n = notifications();
+    app = await mountApp(document.body, alertDeps(await seeded(bought), { alerts: n.env, storage: memoryStorage() }));
+    await vi.waitFor(() => expect(shadow(list(), 'oss-item')).not.toBeNull());
+    expect(alertsControl()?.getAttribute('slot')).toBe('actions');
+    expect(alertsControl()?.parentElement).toBe(document.querySelector('oss-shell'));
+    expect(alertsWord()).toBe('Warn me');
+    expect(n.seen.asked).toBe(0);
+    expect(n.seen.shown).toEqual([]);
+  });
+
+  it('turns on with a press, asks once, and says so in the toast', async () => {
+    const n = notifications();
+    app = await mountApp(document.body, alertDeps(await seeded(bought), { alerts: n.env, storage: memoryStorage() }));
+    await vi.waitFor(() => expect(shadow(list(), 'oss-item')).not.toBeNull());
+    pressAlerts();
+    await vi.waitFor(() => expect(toastText()).toBe('Warnings on'));
+    expect(n.seen.asked).toBe(1);
+    expect(alertsWord()).toBe('Warnings on');
+    expect(shadow(alertsControl(), '.card')?.textContent).toContain('use Add to calendar');
+  });
+
+  it('says so when the browser has no notifications, and blocked when permission was denied', async () => {
+    app = await mountApp(document.body, alertDeps(await seeded(bought), { alerts: { Notification: undefined }, storage: memoryStorage() }));
+    await vi.waitFor(() => expect(shadow(list(), 'oss-item')).not.toBeNull());
+    expect(alertsWord()).toBe('Warnings unavailable');
+    pressAlerts();
+    expect(toastText()).toBeUndefined();
+    app.close();
+    document.body.replaceChildren();
+
+    const denied = notifications('denied');
+    app = await mountApp(document.body, alertDeps(await seeded(bought), { alerts: denied.env, storage: memoryStorage() }));
+    await vi.waitFor(() => expect(shadow(list(), 'oss-item')).not.toBeNull());
+    expect(alertsWord()).toBe('Warnings blocked');
+    expect(shadow(alertsControl(), '.state')?.textContent).toBe('Blocked in browser settings.');
+    pressAlerts();
+    expect(denied.seen.asked).toBe(0);
+  });
+
+  it("on the next open announces what crossed, counted with the food's own shelf life", async () => {
+    // A food whose fridge life is not the 7 days of bone.json, so the wrong spec would give another day and another stage.
+    const long = foods.find((f) => (f.days.fridge ?? 0) >= 20 && (f.days.fridge ?? 0) <= 60);
+    if (!long?.days.fridge) throw new Error('foods.json has no food with 20 to 60 days in the fridge');
+    const item = { name: long.name, food_id: long.id, storage: 'fridge', bought: '2026-11-17' };
+    const indexedDB = await seeded(item);
+    const storage = memoryStorage();
+    const n = notifications();
+
+    app = await mountApp(document.body, alertDeps(indexedDB, { alerts: n.env, storage }));
+    await vi.waitFor(() => expect(shadow(list(), 'oss-item')).not.toBeNull());
+    pressAlerts();
+    await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
+    expect(n.seen.shown).toEqual([]);
+    app.close();
+    expect(n.seen.timers.size).toBe(0);
+    document.body.replaceChildren();
+
+    // Three days before the food's own end: Use soon. The date rolls over months as a local Date does.
+    const reopened = () => new Date(2026, 10, 17 + long.days.fridge! - 3, 9, 30);
+    app = await mountApp(document.body, { ...alertDeps(indexedDB, { alerts: n.env, storage }), clock: reopened });
+    await vi.waitFor(() => expect(n.seen.shown).toHaveLength(1));
+    expect(n.seen.shown[0]).toMatchObject({
+      title: long.name,
+      options: { body: 'Use soon. Best by ends in 3 days.', tag: 'pantry-reaper:seed-1:best_by' },
+    });
   });
 });

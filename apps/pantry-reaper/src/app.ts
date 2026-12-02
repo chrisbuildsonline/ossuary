@@ -2,6 +2,8 @@
 import { type BoneSpec, type Evaluation, type IsoDay, type Item, type Now, evaluate, toDayNumber } from '@ossuary/core';
 import { type Store, openStore } from '@ossuary/core/store';
 import {
+  type AlertEnv,
+  type AlertsState,
   type Download,
   type GlyphName,
   type ListEntry,
@@ -10,7 +12,9 @@ import {
   type OssSheet,
   type OssToast,
   accessibleName,
+  alertsToast,
   applyTheme,
+  createAlerts,
   downloadText,
   ensureDocumentTokens,
   fieldText,
@@ -38,8 +42,10 @@ export interface AppDeps {
   download?: Download;
   /** Sample items for the very first visit to an empty store (main.ts passes them; tests opt in). */
   samples?: (today: IsoDay) => Item[];
-  /** Where the first visit is remembered; localStorage by default. */
+  /** Where the first visit and the alerts choice are remembered; localStorage by default. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  /** The browser pieces stage alerts use (Notification, service worker, timers). Tests pass fakes; the browser is the default. */
+  alerts?: Partial<AlertEnv>;
 }
 
 export interface App {
@@ -198,6 +204,25 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   let selected: string | undefined;
   let view: 'items' | 'backup' = 'items';
 
+  // Stage alerts: opt-in browser notifications while the app is open. Each item is counted with its own food's spec.
+  // Items are offered only once the list has loaded, so an empty list at start-up can never move the "last checked" mark.
+  let loaded = false;
+  const alerts = createAlerts({
+    spec: boneSpec,
+    specFor: (item) => {
+      const food = foodOf(item.values);
+      return food ? specForFood(food) : undefined;
+    },
+    items: () => (loaded ? entries.map(({ id, values }) => ({ id, values })) : undefined),
+    clock: now,
+    storage: deps.storage,
+    env: deps.alerts,
+  });
+  const alertsControl = el('oss-alerts', { slot: 'actions' });
+  alertsControl.alerts = alerts;
+  alertsControl.addEventListener('oss-alerts', (e) => say(alertsToast((e as CustomEvent<{ state: AlertsState }>).detail.state)));
+  shell.append(alertsControl);
+
   function render(): void {
     const entry = entries.find((e) => e.id === selected);
     const food = entry && foodOf(entry.values);
@@ -341,6 +366,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     }
     if (!entries.some((e) => samples.includes(e.id))) sampleNote.remove();
     render();
+    loaded = true;
+    void alerts.start();
   }
 
   /** An item whose food left the snapshot: one line and one action. */
@@ -453,5 +480,10 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
 
   renderHome();
   await start();
-  return { close: () => store?.close() };
+  return {
+    close: () => {
+      alerts.stop();
+      store?.close();
+    },
+  };
 }

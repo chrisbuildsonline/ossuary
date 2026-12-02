@@ -2,6 +2,8 @@
 import { type IsoDay, type Item, evaluate, exportIcs } from '@ossuary/core';
 import { type Store, openStore } from '@ossuary/core/store';
 import {
+  type AlertEnv,
+  type AlertsState,
   type Download,
   type GlyphName,
   type ListEntry,
@@ -11,7 +13,9 @@ import {
   type OssList,
   type OssSheet,
   type OssToast,
+  alertsToast,
   applyTheme,
+  createAlerts,
   downloadText,
   ensureDocumentTokens,
   glyph,
@@ -38,8 +42,10 @@ export interface AppDeps {
   download?: Download;
   /** Sample items for the very first visit to an empty store (main.ts passes them; tests opt in). */
   samples?: (today: IsoDay) => Item[];
-  /** Where the first visit is remembered; localStorage by default. */
+  /** Where the first visit and the alerts choice are remembered; localStorage by default. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  /** The browser pieces stage alerts use (Notification, service worker, timers). Tests pass fakes; the browser is the default. */
+  alerts?: Partial<AlertEnv>;
   /** The recall list to match against; when absent, `loadRecalls` loads it. */
   recalls?: readonly Recall[];
   /** Loads the recall list; the bundled CPSC snapshot by default. */
@@ -212,6 +218,21 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   /** Open (not dismissed) recall matches per purchase id, worked out on every reload. */
   let matches = new Map<string, RecallMatch[]>();
 
+  // Stage alerts: opt-in browser notifications while the app is open, for both countdowns of each purchase. Items are
+  // offered only once the list has loaded, so an empty list at start-up can never move the "last checked" mark.
+  let loaded = false;
+  const alerts = createAlerts({
+    spec: boneSpec,
+    items: () => (loaded ? entries.map(({ id, values }) => ({ id, values })) : undefined),
+    clock: now,
+    storage: deps.storage,
+    env: deps.alerts,
+  });
+  const alertsControl = el('oss-alerts', { slot: 'actions' });
+  alertsControl.alerts = alerts;
+  alertsControl.addEventListener('oss-alerts', (e) => say(alertsToast((e as CustomEvent<{ state: AlertsState }>).detail.state)));
+  shell.append(alertsControl);
+
   function openMatches(values: Item): RecallMatch[] {
     const dismissed = new Set(idsOf(values));
     const model = values.model === undefined ? undefined : String(values.model);
@@ -371,6 +392,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     }
     if (!entries.some((e) => samples.includes(e.id))) sampleNote.remove();
     render();
+    loaded = true;
+    void alerts.start();
   }
 
   /** Ids of the samples added on this visit; the note goes once none of them is left. */
@@ -497,5 +520,10 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
 
   renderHome();
   await start();
-  return { close: () => store?.close() };
+  return {
+    close: () => {
+      alerts.stop();
+      store?.close();
+    },
+  };
 }

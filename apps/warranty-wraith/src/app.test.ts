@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
 import { openStore } from '@ossuary/core/store';
-import type { OssBanner, OssField, OssLifespan, OssTrace } from '@ossuary/core/ui';
+import type { AlertEnv, OssBanner, OssField, OssLifespan, OssTrace } from '@ossuary/core/ui';
 import { IDBFactory } from 'fake-indexeddb';
 import ICAL from 'ical.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -724,5 +724,124 @@ describe('first visit', () => {
   it('adds nothing without samples', async () => {
     app = await mountApp(document.body, { ...deps(), storage: memory() });
     await vi.waitFor(() => expect(list()?.shadowRoot?.querySelector('oss-empty')).not.toBeNull());
+  });
+});
+
+/** A fake Notification API and timers for the alerts control. Nothing here is the real browser. */
+function notifications(permission: NotificationPermission = 'default', answer: NotificationPermission = 'granted') {
+  const seen = { asked: 0, shown: [] as { title: string; options?: NotificationOptions }[], timers: new Map<number, () => void>() };
+  class FakeNotification {
+    static permission: NotificationPermission = permission;
+    static async requestPermission(): Promise<NotificationPermission> {
+      seen.asked += 1;
+      FakeNotification.permission = answer;
+      return answer;
+    }
+    constructor(title: string, options?: NotificationOptions) {
+      seen.shown.push({ title, options });
+    }
+  }
+  let handle = 0;
+  const env: Partial<AlertEnv> = {
+    Notification: FakeNotification,
+    serviceWorker: undefined,
+    setTimer: (fn) => {
+      seen.timers.set(++handle, fn);
+      return handle;
+    },
+    clearTimer: (h) => void seen.timers.delete(h as number),
+  };
+  return { env, seen };
+}
+
+/** Remembers the alerts choice in memory, as localStorage would. */
+function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
+  const kept = new Map<string, string>();
+  return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
+}
+
+const alertsControl = () => document.querySelector('oss-alerts');
+const alertsWord = () => shadow(alertsControl(), '.word')?.textContent;
+const pressAlerts = () => (shadow(alertsControl(), 'button') as HTMLElement).click();
+
+describe('warranty wraith app: stage alerts', () => {
+  // Return window 30 days from 2026-10-20: ends 2026-11-19. Warranty 12 months: ends 2027-10-20.
+  const blender: Values = { name: 'Acme blender', bought: '2026-10-20', return_days: 30, warranty_months: 12 };
+  // Return window long gone. Warranty 7 months from 2026-05-20: ends 2026-12-20.
+  const toaster: Values = { name: 'Old toaster', bought: '2026-05-20', return_days: 30, warranty_months: 7 };
+
+  it('puts the warnings control in the top bar and asks for nothing on load', async () => {
+    const n = notifications();
+    app = await mountApp(document.body, deps(await seeded(blender), { alerts: n.env, storage: memoryStorage(), recalls: [] }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(alertsControl()?.getAttribute('slot')).toBe('actions');
+    expect(alertsControl()?.parentElement).toBe(document.querySelector('oss-shell'));
+    expect(alertsWord()).toBe('Warn me');
+    expect(n.seen.asked).toBe(0);
+    expect(n.seen.shown).toEqual([]);
+    expect(primaryPill().map((b) => b.textContent)).toEqual(['Add purchase']);
+  });
+
+  it('turns on with a press, asks once, and says so in the toast, with the limits next to the control', async () => {
+    const n = notifications();
+    app = await mountApp(document.body, deps(await seeded(blender), { alerts: n.env, storage: memoryStorage(), recalls: [] }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    pressAlerts();
+    await vi.waitFor(() => expect(toastText()).toBe('Warnings on'));
+    expect(n.seen.asked).toBe(1);
+    expect(alertsWord()).toBe('Warnings on');
+    expect(shadow(alertsControl(), '.card')?.textContent).toContain('When it is closed nothing is sent, and the next open catches up.');
+  });
+
+  it('says so when the browser has no notifications', async () => {
+    app = await mountApp(document.body, deps(await seeded(blender), { alerts: { Notification: undefined }, storage: memoryStorage(), recalls: [] }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(alertsWord()).toBe('Warnings unavailable');
+    pressAlerts();
+    expect(toastText()).toBeUndefined();
+    expect(shadow(alertsControl(), '.state')?.textContent).toBe('This browser has no notifications.');
+  });
+
+  it('on the next open announces what crossed in either countdown, as one summary', async () => {
+    const indexedDB = await seeded(blender, toaster);
+    const storage = memoryStorage();
+    const n = notifications();
+
+    app = await mountApp(document.body, deps(indexedDB, { clock: () => new Date(2026, 10, 10, 9, 30), alerts: n.env, storage, recalls: [] }));
+    await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
+    pressAlerts();
+    await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
+    expect(n.seen.shown).toEqual([]);
+    app.close();
+    expect(n.seen.timers.size).toBe(0);
+    document.body.replaceChildren();
+
+    // 25 Nov: the blender's return window has lapsed, the toaster's warranty is Closing (25 days left).
+    app = await mountApp(document.body, deps(indexedDB, { clock: () => new Date(2026, 10, 25, 9, 30), alerts: n.env, storage, recalls: [] }));
+    await vi.waitFor(() => expect(n.seen.shown).toHaveLength(1));
+    expect(n.seen.shown[0]).toMatchObject({
+      title: 'Warranty Wraith: 2 things changed while you were away',
+      options: { body: 'Acme blender (Lapsed), Old toaster (Closing)', tag: 'warranty-wraith:summary' },
+    });
+  });
+
+  it('announces one crossing on its own, with the countdown it belongs to', async () => {
+    const indexedDB = await seeded(blender);
+    const storage = memoryStorage();
+    const n = notifications();
+    app = await mountApp(document.body, deps(indexedDB, { clock: () => new Date(2026, 10, 10, 9, 30), alerts: n.env, storage, recalls: [] }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    pressAlerts();
+    await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
+    app.close();
+    document.body.replaceChildren();
+
+    // 18 Nov: one day of the return window left, so Last days. The warranty has not moved.
+    app = await mountApp(document.body, deps(indexedDB, { clock: () => new Date(2026, 10, 18, 9, 30), alerts: n.env, storage, recalls: [] }));
+    await vi.waitFor(() => expect(n.seen.shown).toHaveLength(1));
+    expect(n.seen.shown[0]).toMatchObject({
+      title: 'Acme blender',
+      options: { body: 'Last days. Return window ends tomorrow.', tag: 'warranty-wraith:seed-1:return_window' },
+    });
   });
 });

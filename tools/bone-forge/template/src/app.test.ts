@@ -3,7 +3,7 @@
 import 'fake-indexeddb/auto';
 import { openStore } from '@ossuary/core/store';
 import { parseBoneSpec } from '@ossuary/core/schema';
-import type { OssField } from '@ossuary/core/ui';
+import type { AlertEnv, OssField } from '@ossuary/core/ui';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type App, type AppDeps, mountApp } from './app';
@@ -345,5 +345,146 @@ describe('template app: a passed spec', () => {
     await waitFor(() => shadow(list(), 'oss-empty'));
     expect(document.querySelector('h1')?.textContent).toBe(boneSpec.name);
     expect(specIdOf(list())).toBe(boneSpec.id);
+  });
+});
+
+/** A fake Notification API and timers for the alerts control. Nothing here is the real browser. */
+function notifications(permission: NotificationPermission = 'default', answer: NotificationPermission = 'granted') {
+  const seen = { asked: 0, shown: [] as { title: string; options?: NotificationOptions }[], timers: new Map<number, () => void>() };
+  class FakeNotification {
+    static permission: NotificationPermission = permission;
+    static async requestPermission(): Promise<NotificationPermission> {
+      seen.asked += 1;
+      FakeNotification.permission = answer;
+      return answer;
+    }
+    constructor(title: string, options?: NotificationOptions) {
+      seen.shown.push({ title, options });
+    }
+  }
+  let handle = 0;
+  const env: Partial<AlertEnv> = {
+    Notification: FakeNotification,
+    serviceWorker: undefined,
+    setTimer: (fn) => {
+      seen.timers.set(++handle, fn);
+      return handle;
+    },
+    clearTimer: (h) => void seen.timers.delete(h as number),
+  };
+  return { env, seen };
+}
+
+const alertsControl = () => document.querySelector('oss-alerts');
+const alertsWord = () => shadow(alertsControl(), '.word')?.textContent;
+const pressAlerts = () => (shadow(alertsControl(), 'button') as HTMLElement).click();
+const lateOne: Values = { name: 'Late one', started: '2026-10-22' }; // a 30 day window: ends 2026-11-21
+
+describe('template app: stage alerts', () => {
+  it('puts the warnings control in the top bar and asks for nothing on load', async () => {
+    const n = notifications();
+    app = await mountApp(document.body, deps(await seeded(lateOne), { alerts: n.env, storage: memory() }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    const control = alertsControl();
+    expect(control?.getAttribute('slot')).toBe('actions');
+    expect(control?.parentElement).toBe(document.querySelector('oss-shell'));
+    expect(alertsWord()).toBe('Warn me');
+    expect(n.seen.asked).toBe(0);
+    expect(n.seen.shown).toEqual([]);
+    expect(primaryPill().map((b) => b.textContent)).toEqual(['Add item']);
+  });
+
+  it('turns on with a press: asks once, and the toast and the control say so', async () => {
+    const n = notifications();
+    app = await mountApp(document.body, deps(await seeded(lateOne), { alerts: n.env, storage: memory() }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    pressAlerts();
+    await vi.waitFor(() => expect(toastText()).toBe('Warnings on'));
+    expect(n.seen.asked).toBe(1);
+    expect(alertsWord()).toBe('Warnings on');
+    pressAlerts();
+    await vi.waitFor(() => expect(toastText()).toBe('Warnings off'));
+    expect(alertsWord()).toBe('Warn me');
+    expect(n.seen.asked).toBe(1);
+  });
+
+  it('says so when the browser has no notifications, and a press does nothing', async () => {
+    app = await mountApp(document.body, deps(await seeded(lateOne), { alerts: { Notification: undefined }, storage: memory() }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(alertsWord()).toBe('Warnings unavailable');
+    pressAlerts();
+    await Promise.resolve();
+    expect(toastText()).toBeUndefined();
+    expect(shadow(alertsControl(), '.state')?.textContent).toBe('This browser has no notifications.');
+  });
+
+  it('says blocked in browser settings when permission was denied', async () => {
+    const n = notifications('denied');
+    app = await mountApp(document.body, deps(await seeded(lateOne), { alerts: n.env, storage: memory() }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(alertsWord()).toBe('Warnings blocked');
+    expect(shadow(alertsControl(), '.state')?.textContent).toBe('Blocked in browser settings.');
+    pressAlerts();
+    expect(n.seen.asked).toBe(0);
+  });
+
+  it('shows the honest limits next to the control', async () => {
+    app = await mountApp(document.body, deps(await seeded(lateOne), { alerts: notifications().env, storage: memory() }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(shadow(alertsControl(), '.card')?.textContent).toContain('When it is closed nothing is sent, and the next open catches up.');
+    expect(shadow(alertsControl(), '.card')?.textContent).toContain('use Add to calendar');
+  });
+
+  it('on the next open announces what crossed while the app was closed', async () => {
+    const indexedDB = await seeded(lateOne);
+    const storage = memory();
+    const n = notifications();
+    app = await mountApp(document.body, deps(indexedDB, { clock: () => new Date(2026, 10, 10, 9, 30), alerts: n.env, storage }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    pressAlerts();
+    await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
+    expect(n.seen.shown).toEqual([]); // eleven days left: nothing has crossed since the opt-in
+    app.close();
+    expect(n.seen.timers.size).toBe(0);
+    document.body.replaceChildren();
+
+    app = await mountApp(document.body, deps(indexedDB, { clock: () => new Date(2026, 10, 19, 9, 30), alerts: n.env, storage }));
+    await vi.waitFor(() => expect(n.seen.shown).toHaveLength(1));
+    expect(n.seen.shown[0]).toMatchObject({
+      title: 'Late one',
+      options: { body: 'Last days. Window ends in 2 days.', tag: 'bone-template:seed-1:window' },
+    });
+    expect(alertsWord()).toBe('Warnings on');
+  });
+
+  it('does not announce the same crossing again after the app is opened once more', async () => {
+    const indexedDB = await seeded(lateOne);
+    const storage = memory();
+    const n = notifications();
+    app = await mountApp(document.body, deps(indexedDB, { clock: () => new Date(2026, 10, 10, 9, 30), alerts: n.env, storage }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    pressAlerts();
+    await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
+    app.close();
+    document.body.replaceChildren();
+    const later = () => new Date(2026, 10, 19, 9, 30);
+    app = await mountApp(document.body, deps(indexedDB, { clock: later, alerts: n.env, storage }));
+    await vi.waitFor(() => expect(n.seen.shown).toHaveLength(1));
+    app.close();
+    document.body.replaceChildren();
+    app = await mountApp(document.body, deps(indexedDB, { clock: later, alerts: n.env, storage }));
+    await waitFor(() => shadow(list(), 'oss-item'));
+    expect(n.seen.shown).toHaveLength(1);
+  });
+
+  it('works for a spec that is not bone.json, under its own memory key', async () => {
+    const storage = memory();
+    const n = notifications('granted');
+    app = await mountApp(document.body, deps(new IDBFactory(), { spec: passportSpec, alerts: n.env, storage }));
+    await waitFor(() => shadow(list(), 'oss-empty'));
+    pressAlerts();
+    await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
+    expect(storage.getItem('ossuary:passport-test:alerts')).not.toBeNull();
+    expect(storage.getItem('ossuary:bone-template:alerts')).toBeNull();
   });
 });
