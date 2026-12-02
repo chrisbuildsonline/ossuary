@@ -179,8 +179,9 @@ export function renderLauncher(root: ParentNode, cards: readonly CardData[], opt
     effects.push(loopDecay(doc, [...apps.querySelectorAll<HTMLElement>('a.card oss-decay')]));
     effects.push(shimmer(pill));
     for (const link of apps.querySelectorAll<HTMLElement>('a.card')) effects.push(spotlight(link));
-    // Page chrome only: the intro and the cards come in one after the other. They carry no style of their own.
-    effects.push(blurFade([intro, ...apps.querySelectorAll<HTMLElement>(':scope > li')], { step: 90 }));
+    // The headline and the cards are there at the first paint; only the extra, the bone.json chip, comes in.
+    const extras = [...main.querySelectorAll<HTMLElement>('figure.hero')];
+    if (extras.length > 0) effects.push(blurFade(extras, { step: 90 }));
   }
   return {
     hero,

@@ -357,13 +357,17 @@ describe('launcher effects', () => {
     expect(all('a.card .text').every((t) => t.querySelector('.fx-layer') === null)).toBe(true);
   });
 
-  it('brings in the intro and the three cards with an entrance that leaves them in place without script', () => {
+  it('shows the headline and the three cards at the first paint: no entrance runs on them, only on the extras', () => {
     stubReducedMotion(false);
     start();
     for (const el of [...all('.intro'), ...all('.apps > li')]) {
       expect(el.getAttribute('style'), el.className).toBeNull();
       expect(el.hasAttribute('hidden')).toBe(false);
     }
+    // The entrance runs on the extras only (the chip and its caption), never on the headline or the cards.
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'page.ts'), 'utf8');
+    const call = /blurFade\(\[([^\]]*)\]/.exec(source)?.[1] ?? '';
+    expect(call).not.toMatch(/intro|apps|card/);
   });
 
   it('draws no effect at all under reduced motion, only the beams as still lines', () => {
