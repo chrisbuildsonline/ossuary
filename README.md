@@ -270,8 +270,8 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | One expectation in that e2e (it forgot the added lifespan's word) | Claude | inside `9731e04` | |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
-12,207 of 41,871 lines (29%): 4,619 of the 4,813 lines of `.kiro/` (the rest are task ticks committed with code)
-and 7,537 of 34,758 lines of code and tests (22%). By
+12,207 of 41,927 lines (29%): 4,619 of the 4,813 lines of `.kiro/` (the rest are task ticks committed with code)
+and 7,537 of 34,793 lines of code and tests (22%). By
 feature: Kiro wrote every spec, the steering, the hooks and the agent; built the summon feature and its juror fixes
 end to end; and scaffolded Library Lich through bone-forge. Claude Code wrote the code of the earlier features from
 Kiro's specs. The agent may run
