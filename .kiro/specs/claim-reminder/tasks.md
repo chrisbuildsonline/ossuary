@@ -36,7 +36,7 @@ Amendment tasks (claim sheet, receipt wording, done label). Each task: failing t
 - [x] 9. Done label from the spec
   - [x] 9.1 Write the failing schema tests (`copy.doneLabel` accepted, 81 characters rejected, unknown copy field still rejected, `bone-spec.schema.json` equal to the generated schema). Then add the field to `copySchema` and to `bone-spec.schema.json`. _Requirements: 6.1, 6.5, 7.1_
   - [x] 9.2 Write the failing template test (a spec with `copy.doneLabel` shows it as the primary pill, and the default is `Done`). Then make `tools/bone-forge/template/src/app.ts` read it, and copy that file to `apps/library-lich/src/app.ts` so they stay identical. _Requirements: 6.2, 6.4_
-  - [x] 9.3 Write the failing spec and app tests: `copy.doneLabel` is `Used it` in Pantry Reaper, `Returned or replaced` in Warranty Wraith and `Returned` in Library Lich, and each detail pill shows it. Then set it in the three `bone.json` files and read it in the Pantry Reaper and Warranty Wraith apps. _Requirements: 6.2, 6.3_
+  - [x] 9.3 Write the failing spec and app tests: `copy.doneLabel` is `Used it` in Pantry Reaper, `Returned` in Warranty Wraith and `Returned` in Library Lich, and each detail pill shows it. Then set it in the three `bone.json` files and read it in the Pantry Reaper and Warranty Wraith apps. _Requirements: 6.2, 6.3_
 
 - [x] 10. e2e and gate for the amendment
   - [x] 10.1 Update the e2e expectations (`warranty-wraith.spec.ts`, `demo.spec.ts`, `apps/library-lich/e2e`) and add the claim sheet e2e case. Not run by the agent. _Requirements: 7.3_

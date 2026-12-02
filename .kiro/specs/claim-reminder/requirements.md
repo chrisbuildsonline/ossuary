@@ -100,7 +100,7 @@ A ready-to-send warranty claim reminder in Warranty Wraith. From a purchase that
 
 6.2 WHEN `copy.doneLabel` is absent, THE SYSTEM SHALL show the label each app and the bone-forge template used before: `Used it` in Pantry Reaper, `Done with it` in Warranty Wraith and `Done` in the template. The core has no default of its own.
 
-6.3 THE SYSTEM SHALL set `copy.doneLabel` to `Used it` in Pantry Reaper, `Returned or replaced` in Warranty Wraith and `Returned` in Library Lich, and each app's detail primary pill SHALL show it.
+6.3 THE SYSTEM SHALL set `copy.doneLabel` to `Used it` in Pantry Reaper, `Returned` in Warranty Wraith and `Returned` in Library Lich, and each app's detail primary pill SHALL show it.
 
 6.4 THE SYSTEM SHALL have the bone-forge template read `copy.doneLabel` (default `Done`), and `apps/library-lich/src/app.ts` SHALL stay byte-identical to `tools/bone-forge/template/src/app.ts`.
 

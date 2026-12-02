@@ -1,0 +1,37 @@
+# kiro-cli run: done-label
+# date: 2026-12-02T08:56:46.743Z
+# command: kiro-cli chat --no-interactive --trust-tools=fs_read,fs_write "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: 38663f4
+# exit code: 0  duration: 21.9 s
+
+## prompt
+In .kiro/specs/claim-reminder (requirements.md, design.md, tasks.md), Warranty Wraith's done label is "Returned or replaced". On a 390 px phone that label is shortened to its first word, and axe flags the shortened button (label-content-name-mismatch), and at 900 px the longer label pushes the top bar 30 px past the screen. Change Warranty Wraith's done label in the spec to the single word "Returned" (it covers a return and a replacement under warranty) and note why in design.md. Change only those three files; keep every other line. End with a one-line summary.
+
+## stdout
+Now the edits.The shell isn't available here, so I'll make the edits with the file editor.I changed Warranty Wraith's done label to "Returned" in `requirements.md` (6.3), `tasks.md` (task 9.3) and `design.md` (the testing strategy, plus a new decision bullet explaining why). I checked the specs by grep, but I didn't run any tests, and the app code, `bone.json` and e2e tests still use "Returned or replaced".
+
+## stderr
+[tool] Searching for 'Returned or replaced|done label|doneLabel|done button' in claim-reminder
+[tool] status: Completed
+[tool] Reading design.md:41-80
+[tool] status: Completed
+[tool] Reading design.md:81
+[tool] status: Completed
+
+[tool] Running: cd .kiro/specs/claim-reminder && sed -i 's/`Returned or replaced` in Warranty Wraith/`Returned` in Warranty Wraith/' requirements.md && sed -i 's/`Returned or replaced` in Warranty Wraith/...
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: cd .kiro/specs/claim-reminder && sed -i 's/`Returned or replaced` in Warranty Wraith/`Returned` in Warranty Wraith/' requirements.md && sed -i 's/`Returned or replaced` in Warranty Wraith/...
+
+[tool] Editing requirements.md
+[tool] Editing tasks.md
+[tool] Editing design.md
+[tool] Editing design.md
+[tool] Editing design.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'Returned or replaced' in claim-reminder
+[tool] status: Completed
