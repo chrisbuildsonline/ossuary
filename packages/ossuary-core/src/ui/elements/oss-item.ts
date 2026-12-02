@@ -18,7 +18,7 @@ const WISP =
   '<path d="M21 77c4-7-4-12 0-19s7-11 0-19-6-10 0-17"/></svg>';
 
 export class OssItem extends OssElement {
-  static observedAttributes = ['variant', 'href'];
+  static observedAttributes = ['variant', 'href', 'flag'];
   static override styles = `
 :host { display: block; min-width: 0; }
 ${toneCss}
@@ -107,6 +107,7 @@ ${toneCss}
 .card oss-decay { grid-area: decay; }
 .card .count { grid-area: count; align-self: end; }
 .card oss-pill { grid-area: pill; }
+.meta oss-pill.flag { grid-area: auto; display: inline-flex; margin-inline-start: var(--s-2); vertical-align: middle; }
 .card .date { grid-area: date; font: var(--t-caption); color: var(--text-3); margin-top: var(--s-1); }
 .card .title { grid-area: title; margin-top: var(--s-4); }
 .card .meta { grid-area: meta; }
@@ -215,8 +216,11 @@ a:focus-visible { outline: var(--focus); outline-offset: 2px; }
           e.lifespans.filter((_, i) => i !== e.primaryIndex).map((l) => this.#otherLine(l, now)),
         )
       : null;
+    const flag = this.getAttribute('flag')?.trim();
+    const flagPill = flag ? h('oss-pill', { class: 'flag', tone: 'urgent', label: flag }) : null;
     const titleEl = h('span', { class: 'title' }, title);
-    const meta = h('span', { class: 'meta' }, shortLine(spec, values, now));
+    // The flag rides on the meta line, so the title stays the item's name alone.
+    const meta = h('span', { class: 'meta' }, shortLine(spec, values, now), flagPill);
 
     const link = h('a', {
       class: `item ${row ? 'row' : 'card'} motif-${spec.theme?.motif ?? 'hourglass'} tone-${primary.stage.tone}${dead ? ' dead ghost' : ''}${enter ? ' enter' : ''}${gutter ? ' gutter' : ''}`,
@@ -235,7 +239,7 @@ a:focus-visible { outline: var(--focus); outline-offset: 2px; }
     // The link is named from its content: one plain sentence for screen readers, and the visible parts (the same
     // facts) for the eye only. No aria-label, so the name never contradicts the text inside (WCAG 2.5.3).
     for (const part of Array.from(link.children)) part.setAttribute('aria-hidden', 'true');
-    link.append(h('span', { class: 'sr-only said' }, accessibleName(title, e, now)));
+    link.append(h('span', { class: 'sr-only said' }, `${accessibleName(title, e, now)}${flag ? ` ${flag}.` : ''}`));
     this.root.replaceChildren(link);
     this.#holdUntilSeen(gutter ? link : undefined, decay);
   }

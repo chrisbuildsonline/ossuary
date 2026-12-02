@@ -15,6 +15,8 @@ export interface ListEntry {
   id: string;
   values: Item;
   evaluation: Evaluation;
+  /** A short word the app wants seen on the card (for example a match it found), shown as a pill and said aloud. */
+  flag?: string;
 }
 
 export const groupOrder: readonly Tone[] = ['urgent', 'soon', 'steady', 'fresh', 'dead'];
@@ -203,7 +205,7 @@ h2 { margin: 0; display: flex; align-items: center; gap: var(--s-3); font: var(-
   }
 
   #item(e: ListEntry, rows: boolean): OssItem {
-    const el = h('oss-item', { variant: rows ? 'row' : 'card', href: `#item-${e.id}`, 'data-id': e.id }) as OssItem;
+    const el = h('oss-item', { variant: rows ? 'row' : 'card', href: `#item-${e.id}`, 'data-id': e.id, flag: e.flag ?? null }) as OssItem;
     Object.assign(el, { spec: this.#spec, now: this.#now, values: e.values, evaluation: e.evaluation });
     el.addEventListener('click', (event) => {
       event.preventDefault();

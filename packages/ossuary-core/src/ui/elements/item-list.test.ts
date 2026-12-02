@@ -153,6 +153,17 @@ describe('oss-list', () => {
     }
   });
 
+  it('shows an entry\'s flag as a pill on its card and in its spoken sentence', () => {
+    const entries = widgets();
+    const id = entries[0]?.id ?? '';
+    const el = list(entries.map((e) => (e.id === id ? { ...e, flag: 'Flagged' } : e)), 'grid');
+    const items = Array.from(el.shadowRoot?.querySelectorAll('oss-item') ?? []);
+    const flagged = items.find((i) => i.getAttribute('data-id') === id) as Element;
+    expect(flagged.shadowRoot?.querySelector('oss-pill.flag')?.getAttribute('label')).toBe('Flagged');
+    expect(flagged.shadowRoot?.querySelector('.said')?.textContent).toContain('Flagged.');
+    expect(items.filter((i) => i.shadowRoot?.querySelector('oss-pill.flag'))).toHaveLength(1);
+  });
+
   it('heads each group with a pill and an item count', () => {
     const el = list([...widgets(), entry(widget, 'w5', { name: 'Grey widget', place: 'cold', made: '2026-11-05' })]);
     const soon = q(el, 'section[data-tone="soon"]') as Element;

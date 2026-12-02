@@ -222,8 +222,11 @@ describe('warranty wraith app: home, add, edit and done', () => {
   it('removes a purchase with "Returned" and brings it back with Undo', async () => {
     app = await mountApp(document.body, deps(await seeded(kettle)));
     await openItem('Acme kettle');
-    expect(primaryPill().map((b) => b.textContent)).toEqual(['Returned']);
-    primaryPill()[0]?.click();
+    // The header keeps "Add purchase"; "Returned" sits on the purchase, first in its row of actions.
+    expect(primaryPill().map((b) => b.textContent)).toEqual(['Add purchase']);
+    const done = document.querySelector('.ww-detail .ww-actions oss-button[data-action="done"]') as HTMLElement;
+    expect(done.textContent).toBe('Returned');
+    done.click();
     await waitFor(() => shadow(list(), 'oss-empty'));
     expect(document.querySelector('.ww-detail')?.hasAttribute('hidden')).toBe(true);
     expect(toastText()).toBe('Done with Acme kettle');
@@ -475,8 +478,8 @@ describe('warranty wraith app: recall banner, dismissal and home line', () => {
     expect(banners().map((b) => b.getAttribute('tone'))).toEqual(['urgent', 'urgent']);
     expect(banners().map((b) => b.heading)).toEqual(['Possible recall match', 'Possible recall match']);
     expect(banners().map((b) => b.text)).toEqual([
-      'CPSC 27101: DREO Space Heaters, model DR-HSH004, The recalled space heaters can overheat and ignite, posing fire and burn hazards.',
-      'CPSC 27054: DREO Space Heaters, model DR-HSH015, The recalled space heaters can overheat and ignite, posing fire and burn hazards.',
+      'CPSC 27101: DREO Space Heaters, model DR-HSH004. The recalled space heaters can overheat and ignite, posing fire and burn hazards.',
+      'CPSC 27054: DREO Space Heaters, model DR-HSH015. The recalled space heaters can overheat and ignite, posing fire and burn hazards.',
     ]);
     expect(shadow(banners()[0], '[role="status"]')).not.toBeNull();
     const link = banners()[1]?.querySelector('a[slot="actions"]');

@@ -119,9 +119,9 @@ function withDismissed(values: Item, ids: string[]): Item {
   const { recalls_dismissed: _, ...rest } = values;
   return ids.length ? { ...rest, recalls_dismissed: ids.join(' ') } : rest;
 }
-
 /** "CPSC 27054: DREO Space Heaters, model DR-HSH015, The recalled space heaters can overheat ..." */
-const noticeText = (r: Recall) => `CPSC ${r.id}: ${[r.names[0] ?? r.title, r.hazard].filter(Boolean).join(', ')}`;
+/** "CPSC 27060: Harkla Sensory Swings. The recalled swings' ceiling hook ..." The product and the hazard as two sentences. */
+const noticeText = (r: Recall) => `CPSC ${r.id}: ${[r.names[0] ?? r.title, r.hazard].filter(Boolean).map((part) => part.trim().replace(/\.$/, '')).join('. ')}.`;
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const when = (d: number) => (d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`);
 
@@ -157,7 +157,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   shell.spec = boneSpec;
 
   const addButton = el('oss-button', { variant: 'primary', slot: 'primary', hidden: '' }, boneSpec.copy?.addLabel ?? 'Add purchase');
-  const doneButton = el('oss-button', { variant: 'primary', slot: 'primary', hidden: '' }, DONE_LABEL);
+  // The header keeps "Add purchase"; the done action sits on the purchase itself, first in its row of actions.
+  const doneButton = el('oss-button', { variant: 'ghost', 'data-action': 'done' }, DONE_LABEL);
 
   let recalls: readonly Recall[] = deps.recalls ?? [];
   let recallsFailed = false;
@@ -208,7 +209,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
       option('import', 'From a spreadsheet', 'Paste a CSV or upload a file. You see a preview before anything is added.', importList),
     ),
   );
-  shell.append(addButton, doneButton, home, detail, backup, sheet, toast, importer);
+  shell.append(addButton, home, detail, backup, sheet, toast, importer);
   root.append(shell);
 
   let store: Store | undefined;
@@ -248,8 +249,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     home.hidden = !items || selected !== undefined;
     detail.hidden = !items || selected === undefined;
     // One primary pill per screen: the empty state and the backup screen bring their own.
-    addButton.hidden = !items || selected !== undefined || entries.length === 0;
-    doneButton.hidden = !items || selected === undefined;
+    addButton.hidden = !items || entries.length === 0;
     renderHome();
     if (entry) renderDetail(entry);
   }
@@ -257,7 +257,8 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   function renderHome(): void {
     list.now = now();
     list.removeAttribute('state');
-    list.entries = entries;
+    // A purchase with an open recall match says so on its own card.
+    list.entries = entries.map((e) => (matches.get(e.id)?.length ? { ...e, flag: 'Recall' } : e));
     // One line for every open match, in list order; nothing at all when there is none.
     const affected = groupEntries(entries).flatMap((g) => g.entries).filter((e) => matches.get(e.id)?.length);
     const total = affected.reduce((n, e) => n + (matches.get(e.id)?.length ?? 0), 0);
@@ -319,7 +320,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
         ],
       });
     });
-    const actions = [calendar, ...(warranty && warranty.stage.tone !== 'dead' ? [claim] : []), edit];
+    const actions = [doneButton, calendar, ...(warranty && warranty.stage.tone !== 'dead' ? [claim] : []), edit];
     const title = el('h1', { tabindex: '-1' }, titleOf(boneSpec, v));
     const meta = [
       String(v.retailer ?? ''),
