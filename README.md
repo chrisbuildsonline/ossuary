@@ -255,7 +255,7 @@ What Kiro did, with the evidence:
   `docs/kiro-runs/hook-log.txt`: 14, 1,567 and 14 times over fourteen runs (most ran two or three at a time, so their lines interleave).
 - **Walls.** Five exact commands, no write or shell trust, no access to the scripts and configs those commands run.
   Every other command it tried (`cat >>`, `echo`, `echo skip`) was refused and logged.
-- **Share.** 42% of the repo's lines by `git blame`, 36% of the code and tests (details below).
+- **Share.** 43% of the repo's lines by `git blame`, 37% of the code and tests (details below).
 
 Claude Code, the reviewer, wrote the earlier features' code from Kiro's specs, ran the e2e suite the agent may not run
 and fixed what broke; [the full who-built-what table](#who-built-what-in-the-summon-feature) has every step.
@@ -322,8 +322,8 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | The launcher headline and cards show at first paint (the entrance runs only on the chip); the grown finale stops above the checks row; a taller settled frame; no flying key chips on phones; docs | Claude | `3a58ad6` and the commit before it | |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
-21,640 of 51,605 lines (42%): 6,032 of the 6,226 lines of `.kiro/` (the rest are task ticks committed with code)
-and 15,553 of 42,976 lines of code and tests (36%). By
+22,770 of 52,755 lines (43%): 6,270 of the 6,464 lines of `.kiro/` (the rest are task ticks committed with code)
+and 16,445 of 43,885 lines of code and tests (37%). By
 feature: Kiro wrote every spec, the steering, the hooks and the agent (logged in `docs/kiro-runs/`: the
 `summon-an-app` spec and its amendments, `stage-alerts`, the steering update, the agent and its hooks; the ten earlier
 specs, the first steering and the IDE hooks were written in kiro-cli sessions before the logs); built the summon feature and its juror fixes
