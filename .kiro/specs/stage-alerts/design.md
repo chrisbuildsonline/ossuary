@@ -128,3 +128,20 @@ No Playwright is run by the builder. An e2e case, if added, stays beside the exi
 - **A text hint panel, not a second control or a page banner.** The top bar has room for one 44px button. The panel keeps the limits one line away and out of the page flow.
 - **The toast announces, the element does not.** Matches the design system and the existing live-region test.
 - **No `aria-pressed`.** The visible word carries the state, as the brief's labels do, and a toggle whose name also changes confuses screen readers.
+
+
+## Addendum: end words and repeated labels (Requirement 9)
+
+New pure file `packages/ossuary-core/src/alerts/end-text.ts` (exported from `alerts/index.ts` and `ui/index.ts`):
+
+```ts
+endWhen(endWord: string | undefined, remainingDays: number): string
+showsLabel(c: { label: string; lifespanCount: number; endWord?: string; title: string; appName: string }): boolean
+endLine(c: same, remainingDays: number): string      // "Dracula: due today", "Late one: Window ends in 3 days"
+```
+
+`StageCrossing` gains optional `endWord` and `hideLabel`, set by `stageCrossings` only when they apply, so the existing `toEqual` tests of crossings keep passing. `crossingMessage` reads them. Nothing else in the runner changes.
+
+**Why "repeats" is containment.** The juror's case was the item "Spare smoke alarm battery" with the label "Smoke alarm battery". Equality would miss it, so the rule is "one contains the other". It applies to single-lifespan specs only: with two lifespans the label tells them apart.
+
+**Why an end word also drops the label.** The juror asked for "Dracula: due today" for Library Lich, whose label "Loan" repeats neither the item nor the app name. A spec that names its end word ("Due") has said what ends, so the label adds nothing on a one-lifespan app. The trade-off: this rule is a little wider than "repeats a name". Pantry Reaper and Warranty Wraith set no end word and keep their words.

@@ -290,3 +290,53 @@ The sticky `.raise` rule moves into `@media (max-width: 899px)`. At 900 px and w
 ### 26. Gate
 
 Each task updates the unit tests that assert the old behaviour in the same step. Playwright is not run by the builder, so the e2e edits (`apps/launcher/e2e/summon.spec.ts`, `apps/library-lich/e2e/library-lich.spec.ts`) are listed in the summary for the reviewer. The parallel `stage-alerts` work owns `packages/ossuary-core/src/alerts/` and the alerts control in the apps' `app.ts` files, and this spec edits none of them.
+
+## Third juror fix: a fourth app from the launcher (Requirement 27)
+
+A third juror wants to see a fourth app born without leaving the launcher. The hero gets a name box. The summon page learns to start from it. Nothing else in the ritual changes.
+
+### The address (`apps/launcher/src/summon/params.ts`, new, pure)
+
+```ts
+export const NAME_MAX = 60;
+export function cleanName(raw: string): string;                       // control characters out, trimmed, cut to 60
+export function summonUrl(name: string): string;                      // 'summon.html' or 'summon.html?name=<encoded>&raise=1'
+export function readSummonParams(search: string): { name: string; raise: boolean } | undefined;
+```
+
+`summonUrl` uses `encodeURIComponent` on the cleaned name, so the address is the same for every browser. A blank name gives `summon.html`, the old link. `readSummonParams` uses `URLSearchParams`, runs `cleanName`, returns `undefined` for a blank name, and `raise` is true only for the exact value `1`. Both the launcher and the summon page import this one file, so they cannot disagree. It reads no `window`, `Date` or storage.
+
+### The launcher form (`page.ts`, `launcher.css`)
+
+The `.cta` block holds `form.raise-box` (a native `<form action="summon.html" method="get">`, so it still works without script), then the quiet remix link.
+
+```
+.cta   form.raise-box
+         label.raise-label  "Name a thing that expires"            (for = raise-name)
+         div.raise-row      input#raise-name.name-box (maxlength 60, autocomplete off)
+                            button.pill[type=submit] "Raise it"    (shimmer)
+       a.quiet "How remixing works"
+```
+
+The submit handler cancels the native submit and calls `navigate(summonUrl(input.value))`. `navigate` is an option of `renderLauncher` (default `location.assign`), so a test sees the address without leaving the page. The native fallback would send `summon.html?name=&raise=1` for an empty name. The summon page treats a blank name as absent, so the fallback is harmless.
+
+*First screen.* The old phone budget (design, "Beam endpoints at 390x844") had 772 of 844 px used. The label (20 px + 8 px gap) is the only addition, because the field and the pill share one row: 772 + 28 = 800. The pill keeps 56 px on a phone, the field matches it, and `.pill { width: 100% }` on a phone moves to the row's `button` so it only takes its own width (the field gets the rest, about 200 px at 390). On a desktop the row sits in the 392 px left column under the lede. The field is 52 px tall on a desktop (the height of the pill), `--surface-sunken`, a 1px `--line-strong` outline and `--r-sm`, like the text field of `design/DESIGN.md` section 6, with the focus ring. Placeholder text uses `--text-3` (5.9:1 on the crypt, 4.75:1 on the light canvas).
+
+### The summon page (`summon.ts`)
+
+`SummonDeps` gains `initial?: { name: string; raise: boolean }`. After the first `refresh()`, `renderSummon` sets `nameInput.value` and dispatches an `input` event, so the exact rules of typing apply (one code path: chip cleared, label 1 follows, length reset to 1 year). If `initial.raise` and `spec` is valid, it calls `raise()` once the document has loaded: at once when `readyState` is `complete`, otherwise on the window `load` event, in both cases on a timer of 0 so the first paint comes first. `stop()` cancels it. `startSummon` reads `readSummonParams(location.search)`, passes it, and then calls `history.replaceState(null, '', location.pathname)` inside a `try`, which makes the read happen once. The ritual already scrolls the frame into view at every width (task 16), so nothing is added for that.
+
+### Decisions
+
+- **A form, not a link with script.** A real `<form>` gives Enter-to-submit, the browser's label handling and a fallback without script.
+- **One parsing file** shared by both pages, rather than a copy of the rules in each.
+- **The typed-name path is reused by dispatching `input`** instead of a second function that copies the chip, label and length rules.
+- **The query is removed after reading**, so a reload does not raise a second time and does not replace the app saved under that name without being asked.
+- **The ritual and the checks are untouched.** The feature only decides when the ritual starts.
+
+
+## Addendum: pill width, remembered samples, end words (Requirements 27 to 29)
+
+- **Pill (27).** In `oss-shell.ts` the phone rule becomes `.primary { width: 160px; max-width: 160px }`, with `::slotted([slot="primary"]) { width: 100% }`. In `oss-button.ts` the slot sits in `<span class="label">` with `min-width: 0; overflow: hidden; text-overflow: ellipsis`, and `.primary` on a phone takes `padding: 0 var(--s-4)`. The text stays in the button, so the accessible name is the full label. Alternative considered: shorten the label to "Add" on a narrow screen. Rejected because every app sets its own label, so the core cannot know which word to keep, and the name would change with the width.
+- **Samples (28).** `first-visit.ts` writes `ossuary:<spec id>:samples` after it adds samples, and exports `readSampleIds` and `forgetSampleIds`. In the template, `start()` sets `samples` to the ids just added, or else the remembered ones, puts the note above the list when there are any, and `reload()` removes the note and forgets the ids once none is in the list. The key sits beside `:visited`, `:alerts` and `:seen`.
+- **Words (29).** The template's `renderHome` calls `endLine` and a small headline rule. The functions live in `alerts/end-text.ts` (stage-alerts Requirement 9) so the home line and the notifications share one source.

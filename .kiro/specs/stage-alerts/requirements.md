@@ -131,3 +131,28 @@ The logic is generic and lives in `packages/ossuary-core`, with no domain words.
 8.2 THE SYSTEM SHALL have unit tests for every acceptance criterion above that is behaviour, in the files named in `tasks.md`.
 
 8.3 THE SYSTEM SHALL pass `bun run test`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec` before the spec is closed. The reviewer runs e2e.
+
+
+## Requirement 9: Alert wording follows the lifespan's end word and never repeats a name
+
+**User story:** As a Library Lich user, I want "Due in 2 days", not "ends in 2 days". As someone who typed "Smoke alarm battery", I do not want to read "Spare smoke alarm battery: Smoke alarm battery ends in 3 days."
+
+A third juror found both in raised apps. This requirement amends 2.1 and 2.2. The same pure functions also word the home line of the bone-forge template app (summon-an-app, Requirement 29), so notifications and the list text cannot drift apart.
+
+### Acceptance criteria
+
+9.1 THE SYSTEM SHALL carry the lifespan's optional `endWord` (summon-an-app 25) on a crossing as `endWord`, and a boolean `hideLabel` when the label is left out (9.4). Each key SHALL be present only when set, so a crossing of a spec without an end word is unchanged.
+
+9.2 THE SYSTEM SHALL export a pure `endWhen(endWord, remainingDays)`. WHEN `endWord` is absent or blank it SHALL return exactly today's words: `ends today`, `ends tomorrow`, `ends in N days`, `ended yesterday`, `ended N days ago`. WHEN it is set, it SHALL return the word trimmed and in lower case, then `today`, `tomorrow`, `in N days`, `yesterday` or `N days ago` ("due today", "due in 2 days", "due 3 days ago"). It SHALL use "day" for 1.
+
+9.3 THE SYSTEM SHALL word the body of `crossingMessage` as `<stage label>. <lifespan label> <endWhen>.`, using `endWord` from the crossing, so Library Lich reads "Due soon. Loan due in 2 days.". The title, the summary message and every other string stay as they are.
+
+9.4 THE SYSTEM SHALL export a pure `showsLabel({ label, lifespanCount, endWord, title, appName })`. It SHALL return `false` only when the spec has exactly one lifespan and either (a) the label repeats the item title or the app name, meaning that, compared case-insensitively and trimmed, one contains the other and neither is empty, or (b) the spec sets an `endWord`, because the end word already says what ends ("Dracula: due today"). It SHALL return `true` in every other case, so apps that set no end word and whose label does not repeat a name (Pantry Reaper's "Best by", Warranty Wraith's two lifespans) keep their words.
+
+9.5 WHEN `showsLabel` is `false`, `crossingMessage` SHALL leave the label out and start the clause with a capital letter: "Soon. Ends in 3 days." and "Due soon. Due today.". `stageCrossings` SHALL set `hideLabel` from `showsLabel`, using the item's title, the spec's name and the number of lifespans.
+
+9.6 THE SYSTEM SHALL export a pure `endLine(context, remainingDays)` returning `<title>: <label> <endWhen>` or, when `showsLabel` is `false`, `<title>: <endWhen>`, for the home line of an app.
+
+9.7 THE SYSTEM SHALL keep these functions free of domain words and of `Date`. The default words stay in the core; any other word is data from the spec.
+
+9.8 THE SYSTEM SHALL keep `apps/library-lich/src/app.ts` a byte-for-byte copy of the template's `app.ts`. Pantry Reaper and Warranty Wraith keep their own wording and their tests unchanged.

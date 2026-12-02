@@ -449,3 +449,82 @@ A second juror raised "Smoke alarm battery" and read "4 core files mention smoke
 26.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e` and `apps/library-lich/e2e` that assert the old behaviour, and the run summary SHALL list each one. Playwright is not run by the builder.
 
 26.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 18 to 24, and keep `bun run hook:boundary` and `bun run hook:spec` green. A failure only in the files of the parallel `stage-alerts` work (`packages/ossuary-core/src/alerts/`, the apps' `app.ts` alerts control) is noted and does not block, and none of those files is edited by this spec.
+
+## Requirement 27: A fourth app is born from the launcher
+
+**User story:** As a judge who opens the launcher, I want to type a name, press one pill and watch a fourth app being raised, without first finding the summon page.
+
+A third juror asked for this. It amends 1.1, 12.4 and 13.3: the launcher's one primary pill is now "Raise it", the submit of a name box, and no longer a link called "Raise a new app". The quiet remix link of 1.2 stays.
+
+### Acceptance criteria
+
+27.1 THE SYSTEM SHALL show in the launcher hero a form with a text field and the one primary pill "Raise it" beside it. The field SHALL have a visible label, "Name a thing that expires", tied to it with `for` and `id`. The pill SHALL be a submit button, SHALL keep `shimmer`, and SHALL be the only primary pill on the launcher. "How remixing works" SHALL stay a quiet link in a new tab.
+
+27.2 WHEN the form is submitted with a name that is not blank after trimming, THE SYSTEM SHALL go to `summon.html?name=<name>&raise=1` in the same tab, with the name URL-encoded and cut to 60 characters. Pressing Enter in the field SHALL submit.
+
+27.3 WHEN the form is submitted with a blank name, THE SYSTEM SHALL go to `summon.html` with no parameters, as the old link did.
+
+27.4 WHEN `summon.html` loads with a `name` parameter that is not blank, THE SYSTEM SHALL put it in the name field as if the visitor had typed it, so 15.1, 15.2 and 20.1 apply: no preset chip is pressed, lifespan 1 is named after it and takes the neutral length of 1 year. THE SYSTEM SHALL read the parameters once, and then remove the query from the address bar (`history.replaceState`), so a reload or a copied address shows the plain form.
+
+27.5 WHEN `raise=1` is also present and the built spec is valid, THE SYSTEM SHALL start the ritual by itself after the page has loaded, exactly as if "Raise it" had been pressed (so the frame scrolls into view, 17.1). IF the spec is not valid (for example the name is the id of a built-in app), THEN THE SYSTEM SHALL not start the ritual and SHALL show the reason next to the name field (2.6). WHEN `raise` is absent or not `1`, THE SYSTEM SHALL only fill the name.
+
+27.6 THE SYSTEM SHALL treat both parameters as untrusted input: the name is set as a field value only (never as markup), control characters are removed, it is trimmed and cut to 60 characters, a name that is blank after that counts as absent, and any other parameter is ignored. The launcher field SHALL carry `maxlength="60"`.
+
+27.7 THE SYSTEM SHALL keep the headline, the stakes line, the `bone.json` chip, the three cards, the name box and its pill inside the first screen at 1440x900 and at 390x844, with no scrolling and no horizontal scroll. Every target SHALL be at least 44x44 px and the field SHALL have a visible focus ring. The field and the pill SHALL sit in one row at both sizes. The look SHALL use tokens only, and reduced motion SHALL behave as before.
+
+27.8 THE SYSTEM SHALL make no network request for this: the only effect of the form is navigation to a page of the same site.
+
+27.9 THE SYSTEM SHALL have unit tests, written first, for the address builder and reader (27.2, 27.3, 27.6), the launcher form (27.1, 27.2, 27.3, 27.7 as far as jsdom can say) and the summon page (27.4, 27.5), and Playwright cases in `apps/launcher/e2e` for the first screen (27.7) and for the whole path: type a name on the launcher, press "Raise it" and land on the running app. Playwright is not run by the builder, so the run summary SHALL list every e2e expectation changed or added.
+
+
+## Requirement 27: The add pill never covers a tab
+
+**User story:** As a visitor on a phone who raised "Smoke alarm battery", I want to reach Import, and I want to read what the pill does.
+
+A third juror found that at 390 px the pill "Add Smoke alarm battery" grew past 160 px and covered the Import tab of the bottom bar. This amends the primary pill rule of `design/DESIGN.md` section 6 for the phone bar. The change is in the core shell and button, so every app has it.
+
+### Acceptance criteria
+
+27.1 WHILE the viewport is narrower than 900 px, THE SYSTEM SHALL fix the width of the shell's primary pill to 160 px (never wider), so it cannot reach the tabs on either side at 390 px.
+
+27.2 WHEN the label does not fit, THE SYSTEM SHALL cut it with an ellipsis. The full label SHALL stay the text of the button, so its accessible name is unchanged ("Add Smoke alarm battery"). THE SYSTEM SHALL NOT change the label or use `aria-label` for this.
+
+27.3 THE SYSTEM SHALL keep the pill's height (56 px on a phone), its 160 px minimum for short labels, its colours and its desktop look as they are, and SHALL leave every other button variant free to grow.
+
+27.4 THE SYSTEM SHALL leave `.bottom` tabs at 44 px or more and not covered, checked with the stylesheet text in a unit test. The reviewer checks the 390 px layout with a long name in e2e.
+
+## Requirement 28: The sample strip follows the samples
+
+**User story:** As a visitor who opens my raised app in its own tab, I want the same "sample items" strip I saw in the frame, while samples are still there.
+
+### Acceptance criteria
+
+28.1 WHEN `seedFirstVisit` adds samples, THE SYSTEM SHALL remember their ids in `localStorage["ossuary:<spec id>:samples"]` as a JSON list of strings. An unreadable value, a wrong shape or throwing storage SHALL read as "none" and SHALL NOT throw.
+
+28.2 THE SYSTEM SHALL export `readSampleIds(specId, storage?)` and `forgetSampleIds(specId, storage?)` from the core UI, next to `seedFirstVisit`.
+
+28.3 WHEN the template app opens, it SHALL use the ids just added or, on a later visit, the remembered ids, and SHALL show the sample note above the list while any of them is still in the store, in the frame and in its own tab alike.
+
+28.4 WHEN the last remembered sample is gone (removed, or cleared with "Clear samples"), THE SYSTEM SHALL remove the note and forget the ids. "Clear samples" SHALL remove every remembered sample that is still present.
+
+28.5 THE SYSTEM SHALL NOT re-add samples on a later visit (the existing rule of the first visit stays), and SHALL NOT show the note for items the visitor added.
+
+## Requirement 29: The template app words the end like the alerts do
+
+**User story:** As a Library Lich user, I want the home line to say "Dracula: due today".
+
+### Acceptance criteria
+
+29.1 THE SYSTEM SHALL build the home line of the bone-forge template app with `endLine` (stage-alerts 9.6), for the first two items ending within 7 days, so a spec with `"endWord": "Due"` reads "Dracula: due today, Frankenstein: due in 2 days." and a spec without one reads as before ("Late one: Window ends in 3 days.").
+
+29.2 THE SYSTEM SHALL word the home headline with the end word when every item ending this week has the same one: "2 due this week", "1 due this week", "Nothing due this week". Otherwise it keeps "N end this week", "1 ends this week" and "Nothing ends this week".
+
+29.3 THE SYSTEM SHALL leave the labels out of that line by the rule of stage-alerts 9.4, so "Spare smoke alarm battery: ends in 3 days." has no repeated name.
+
+29.4 THE SYSTEM SHALL keep `apps/library-lich/src/app.ts` byte-for-byte equal to the template's `app.ts`, and keep Pantry Reaper's and Warranty Wraith's home lines as they are.
+
+## Requirement 30: The gate stays green
+
+30.1 THE SYSTEM SHALL update the e2e expectations that read the old words (`apps/library-lich/e2e/library-lich.spec.ts` line of the home text) and add one for the pill at 390 px, and the run summary SHALL list them. Playwright is not run by the builder.
+
+30.2 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 26 to 29, and keep `bun run hook:boundary` and `bun run hook:spec` green. A failure only in `apps/launcher` (the parallel hero and summon-page work) is noted and does not block.
