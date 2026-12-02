@@ -1,37 +1,37 @@
 # Ossuary demo video: the narration, in order (spoken by scripts/demo-video.ts)
 
 [title]
-Your passport expired last spring, and nothing warned you. The milk went off on Tuesday. Everything you own has a clock on it. Ossuary is one skeleton for all of it. Describe a lifespan in one JSON file, and it raises a working countdown app.
+The swing you bought your kid was recalled, and nothing told you. The return window on your new headphones closes tomorrow. Ossuary is one skeleton for everything that expires, and you can raise your own app in seconds.
 
 [launcher]
-This is the live site. Three apps on one skeleton: food, warranties and library loans. Each one is built from its own bone spec.
+This is the live site. The candle, the ghost and the hourglass decay as you watch. Warranty Wraith checks two hundred sixty-four recalls, and writes your claim.
 
-[pantry]
-Pantry Reaper counts down food, with shelf lives from U S D A FoodKeeper. The chicken dies today. Its candle has burned down to a stub, and the card glows.
+[wraith]
+Here is the swing, with its recall chip. It matches C P S C recall two seven zero six zero: the ceiling hook can separate, and the swing can fall.
 
-[trace]
-I open it. Why this date? The fridge rule from FoodKeeper: one day. I move it to the freezer, and the date jumps. The trace names the rule that did it. No model guesses the number.
+[claim]
+Claim reminder writes the message for me. It cites the recall, links the notice, and asks for the remedy it states: a repair. I can copy it, email it, or put it in my calendar.
+
+[returnit]
+The headphones are still inside their return window, so the same button says Return it, and asks the shop how to send them back.
+
+[warn]
+Warn me asks for permission once, then sends the most urgent warning straight away: the headphones, in their last days. Then it warns at each stage change while the app is open.
 
 [spec]
-Under every app is one file, a bone spec: fields, lifespans, warning stages and colors. The core never learns what food is. A test fails if it ever does.
+Every app here is one file, a bone spec. The core never says food or warranty, and a test fails if it does. So anything that expires can be an app.
 
-[open]
-So any lifespan can be an app. Back on the launcher, I click Raise a new app.
+[hero]
+On the launcher, I type smoke alarm, and press Raise it.
 
-[type]
-I name the thing that expires: passport. The bone spec builds itself on the right, and it is valid.
+[finale]
+The spec builds itself, its keys fly into the app, and the real app grows to fill the screen, samples and all. Three checks run. The spec is valid. No core file mentions smoke. And the engine counted a first item.
 
-[raise]
-I press Raise it. The bones fly into a frame, and three real checks run in the browser. The spec is valid. The core boundary holds: not one core file mentions passport. And the engine counted a first item.
-
-[app]
-Now it is a real app, saved on this device. I add my passport, issued in March twenty seventeen. Three months left, and it is already in its last days.
-
-[how]
-A zod schema checks the spec. A pure engine turns it into dates, and every date has a trace. Shared web components draw the app, and your items stay on your device, offline, with no account.
+[share]
+Copy share link puts the whole spec in the address, so a friend can raise it too. Open full screen, and it runs on its own page, offline after the first visit.
 
 [kiro]
-Kiro wrote everything in the dot kiro folder: twelve specs, three steering files, three hooks, and a custom agent called bone builder. Bone builder built the raise feature from its spec, task by task, failing test first. Every run is saved in the repo, unedited. The agent may run five commands and nothing else. When it tried echo, Kiro refused. The hooks run the boundary and spec checks on save, and the agent ran the same checks as gates before it ticked a task.
+Kiro built most of this. Its agent, bone builder, built the raise feature from a spec, then seven rounds of juror fixes, like Warn me, the claim sheet, the finale and the share link, test first, every run logged. In one run, Kiro called its own MCP server to validate, scaffold and preview an app. The agent's hooks logged every prompt, tool call and stop. It may run five commands; everything else was refused. By git blame, Kiro wrote forty-three percent of the repo.
 
 [outro]
-Ossuary. One skeleton for everything that expires. Three apps on the live site, and your own in a few seconds. It is open source, and it needs no account.
+Ossuary is one skeleton for everything that expires: open source, no account, and your own app in seconds.
