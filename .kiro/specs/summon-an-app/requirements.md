@@ -331,3 +331,121 @@ The launcher is the first page a judge opens. This feature lets a visitor raise 
 18.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e/summon.spec.ts` that assert the old labels, and the run summary SHALL list each one changed. Playwright is not run by the builder, so these edits are checked by the reviewer.
 
 18.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 13 to 17, and keep `bun run hook:boundary` and `bun run hook:spec` green.
+
+## Requirement 19: The mention count ignores motif art, and a tick means 0
+
+**User story:** As a judge who typed "Smoke alarm battery", I want "core files mention" to point at real domain code, not at the candle's smoke, and I do not want a green tick next to a count that is not 0.
+
+A second juror raised "Smoke alarm battery" and read "4 core files mention smoke, battery" beside a green tick on the boundary row. "Fire extinguisher" gave 2. The files were the motif art (the candle draws smoke and a flame, `oss-decay` styles them) and two test files with a helper named `fire`. This requirement amends 6.5 and 14.3.
+
+### Acceptance criteria
+
+19.1 WHEN THE SYSTEM counts the core files that mention the new app's words (6.5), it SHALL leave out the motif registry and the art that draws the motifs: every file under `src/ui/motifs/` and the decay element `src/ui/elements/oss-decay.ts`. It SHALL also leave out test files (`*.test.ts`), which name their own helpers and fixtures. Every other core file is still scanned.
+
+19.2 THE SYSTEM SHALL write the reason in `checks.ts` and in `design.md`: motif art names its own shapes (a flame, smoke, sand), so a word in it is the art's vocabulary and not domain logic. The exclusion applies to the mention count only. `checkBoundaryFiles` still reads every file, so a domain word in motif art still fails "The core boundary holds".
+
+19.3 THE SYSTEM SHALL keep the exclusion in one exported list in `checks.ts`, so a test can read it, and SHALL NOT exclude any other path (a doctored `src/ui/a.ts` that contains the word still counts).
+
+19.4 THE SYSTEM SHALL count 0 for "Smoke alarm battery" and "Fire extinguisher" over the real core sources, and SHALL still count a doctored non-art source that contains "smoke" as nonzero.
+
+19.5 THE SYSTEM SHALL show a tick on the boundary row only when the count is 0. WHEN the count is above 0, the row SHALL show the neutral glyph (the open ring of the `steady` tone, not a tick, not the alert glyph), carry `data-state="notice"`, and say so in words next to the count: "N core files mention <words>. Reported, not a failure." The check still passes and the ritual goes on.
+
+19.6 THE SYSTEM SHALL keep the sub line of 14.3 as it is when the count is 0 (tick, "0 core files mention <words>" or "No distinctive words to look for").
+
+## Requirement 20: Typed names start from a neutral length
+
+**User story:** As a visitor who types my own thing, I do not want to inherit Passport's 10 years or see my typed name as the field label.
+
+### Acceptance criteria
+
+20.1 WHEN the visitor types in the name field, THE SYSTEM SHALL set lifespan 1's length to 1 and its unit to years (the neutral default), unless the visitor has changed that length or unit themselves since the last preset was activated. Only lifespan 1 is reset. The inputs are updated in place, so focus is not lost.
+
+20.2 WHEN a preset chip is activated, THE SYSTEM SHALL use the preset's own length and unit, and SHALL treat the length as not changed by the visitor again. Editing lifespan 1's amount or unit SHALL mark it as changed, and a later keystroke in the name field SHALL then leave it alone.
+
+20.3 THE SYSTEM SHALL label the title field of the built spec "Name", for every input, instead of the name as typed. The add sheet of the summoned app therefore shows "Name". This amends 3.4.
+
+20.4 THE SYSTEM SHALL keep the empty-state copy and the add label built from the typed name as before.
+
+## Requirement 21: Samples are named for the app
+
+**User story:** As a visitor who raised "Passport", I want the three samples to read like passports, not like stages.
+
+### Acceptance criteria
+
+21.1 THE SYSTEM SHALL name the three samples of a summoned app from the app's name: "My <name>", "Spare <name>" and "Old <name>" in the order plenty, ending soon and dead, where `<name>` is the trimmed app name with its first letter in lower case, unless its second letter is also upper case (an acronym such as "TV" stays as typed). "Passport" gives "My passport", "Spare passport" and "Old passport". This amends 16.2, which required generic names.
+
+21.2 THE SYSTEM SHALL keep a sample name within the schema's text limit (80 characters), cutting the app name part when needed, and SHALL keep `buildSamples` pure and deterministic.
+
+21.3 THE SYSTEM SHALL keep every other property of 16.2 and 16.3 (stages reached, every required field filled, the days shifting with `today`).
+
+## Requirement 22: Stage words that fit the time left
+
+**User story:** As a visitor with a 10-year passport, I do not want to be told "Last days" with 4 months left.
+
+### Acceptance criteria
+
+22.1 THE SYSTEM SHALL cap the stage thresholds of 3.6 so the words fit: `urgent` ("Last days") enters at most 7 days before the end, and `soon` ("Ending soon") at most 90 days before the end. Each stays at least 1. A 10-year lifespan therefore has `soon` at 90 days and `urgent` at 7 days.
+
+22.2 THE SYSTEM SHALL still compute them as before below the caps: `soon` at the larger of 1 and 25% of the duration rounded up, `urgent` at the larger of 1 and 7% rounded up, then take the smaller of each and its cap.
+
+22.3 THE SYSTEM SHALL keep the thresholds strictly falling and drop a middle stage whose threshold is not strictly below the one before it (3.6), so every lifespan has at least two stages.
+
+22.4 THE SYSTEM SHALL check 22.1 to 22.3 with a fast-check property over every amount (1 to 999) and unit: `soon <= 90`, `urgent <= 7`, both `>= 1`, the thresholds fall, and the last stage is `dead`.
+
+22.5 THE SYSTEM SHALL keep the samples of Requirement 21 and the checks valid with the new thresholds: the ending-soon sample is still in the last stage before `dead`, for every preset and every unit.
+
+## Requirement 23: The bones stay inside the frame
+
+**User story:** As a judge watching the ritual, I want the bones to land in the app frame and never drift over the buttons below it.
+
+### Acceptance criteria
+
+23.1 THE SYSTEM SHALL clip the layer of flying bones to the box of the frame, so no bone is drawn outside it at any moment, including the scale-up as it lands. In particular no bone is drawn over "Download bone.json" or the checks list below the frame. A bone that starts in the JSON panel is seen when it enters the frame.
+
+23.2 THE SYSTEM SHALL compute the clip from the measured boxes of the page and the frame (a pure function, `clipToFrame(page, frame)`, that returns a CSS `inset()` string), set it when the flight starts and clear it when the bones are removed.
+
+23.3 THE SYSTEM SHALL keep the bones `aria-hidden`, the 4 second limit (5.4) and the reduced-motion behaviour (no bones, no clip).
+
+## Requirement 24: The raise bar hides no choice
+
+**User story:** As a judge on a laptop at 1440x900, I want to see every motif and palette choice, with "Raise it" in reach.
+
+### Acceptance criteria
+
+24.1 THE SYSTEM SHALL NOT make the "Raise it" bar sticky at 900 px and wider. There it sits at the end of the form, in the flow, with no fade and no overlap, so no choice is ever covered. This amends the sticky rule of the form panel.
+
+24.2 THE SYSTEM SHALL keep the bar sticky below 900 px (the phone), where the primary pill sits at the bottom, with the fade. The bar is the last thing in the form, so when the page is scrolled to the end the last choice sits above it.
+
+24.3 THE SYSTEM SHALL show every motif and palette choice, uncovered, at 1440x900 (checked in e2e for each choice, by hit-testing its centre after scrolling it into view).
+
+## Requirement 25: The word for the end is generic and set by the spec
+
+**User story:** As a Library Lich user, I want to read "Due in 20 days", not "Expires in 20 days".
+
+### Acceptance criteria
+
+25.1 THE SYSTEM SHALL accept an optional `endWord` on a lifespan in the bone spec: a text of 1 to 24 characters. It SHALL default to "Expires" when absent. The JSON schema export (`bone-spec.schema.json`) SHALL list it as an optional property.
+
+25.2 THE SYSTEM SHALL copy `endWord` onto each lifespan evaluation when the spec sets it, and leave the key out when it does not. The engine stays pure.
+
+25.3 THE SYSTEM SHALL use the word in the core's trace total ("Due Wed 18 Nov") and in the countdown text: the accessible name and the lifespan card ("Loan: due in 20 days, Monday 16 November."), and the sheet preview ("Due in 4 days · Fri 20 Nov"). With the default word every string stays exactly as it is today, including "expired 3 days ago".
+
+25.4 WHEN the word is not the default, THE SYSTEM SHALL build the clause as "<word> in N days", "<word> today" and "<word> N days ago" ("Due 3 days ago"), with the word in lower case inside a sentence and with its first letter in capitals at the start of a sentence or a trace line.
+
+25.5 THE SYSTEM SHALL keep domain words out of the core: the word is data from the spec, and the core holds only the default "Expires".
+
+25.6 THE SYSTEM SHALL set `"endWord": "Due"` on the loan lifespan of `apps/library-lich/bone.json`, and leave Pantry Reaper, Warranty Wraith, the template and every summoned app as they are.
+
+25.7 THE SYSTEM SHALL update the Library Lich e2e expectations that read the old word, and list them in the summary.
+
+## Requirement 26: The gate stays green
+
+**User story:** As the reviewer, I want the seven fixes to break nothing and to know which e2e expectations changed.
+
+### Acceptance criteria
+
+26.1 THE SYSTEM SHALL keep every existing unit test green. A test that asserts an old behaviour (the thresholds of 3.6, the generic sample names of 16.2, the label of the title field, the boundary row state) SHALL be updated in the same task that changes it and keep checking what it checked before.
+
+26.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e` and `apps/library-lich/e2e` that assert the old behaviour, and the run summary SHALL list each one. Playwright is not run by the builder.
+
+26.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 18 to 24, and keep `bun run hook:boundary` and `bun run hook:spec` green. A failure only in the files of the parallel `stage-alerts` work (`packages/ossuary-core/src/alerts/`, the apps' `app.ts` alerts control) is noted and does not block, and none of those files is edited by this spec.

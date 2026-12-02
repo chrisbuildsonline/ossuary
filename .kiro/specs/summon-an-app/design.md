@@ -252,3 +252,41 @@ The width check around `scrollIntoView` goes: the frame scrolls to `block: 'cent
 ### 18. Gate
 
 Each task updates the unit tests that assert an old label in the same step. `apps/launcher/e2e/summon.spec.ts` is edited for the labels that change and the summary lists each edit. Playwright is not run by the builder.
+
+## Second juror fixes (Requirements 19 to 26)
+
+A second juror raised apps from the launcher and found seven faults. Each note says where the change goes and why.
+
+### 19. The mention count and the tick (`checks.ts`, `ritual.ts`, `summon.css`)
+
+`checks.ts` exports `MOTIF_ART: readonly string[]`, the paths the mention scan skips: the folder `src/ui/motifs/`, the file `src/ui/elements/oss-decay.ts` and any `*.test.ts`. `coreMentions` filters `Object.entries(sources)` with it before it tests a file. The comment above the list gives the reason: the motif registry and the art that draws the motifs name their own shapes (a candle's flame and smoke, the ghost's spirit, the hourglass's sand), so a word there is the art's vocabulary and not a domain word. The same holds for tests, which name their own helpers (a `fire` function in a test is not a fire extinguisher). The list is for the mention count only: `checkBoundary` still passes every file to `checkBoundaryFiles`, so a real domain word in motif art fails the boundary check as before. Only this list is excluded, which keeps the count honest for every other file (a word in `src/ui/elements/oss-item.ts` or `tokens.css` still counts).
+
+In `ritual.ts` the boundary row settles with `data-state="ok"` when the count is 0 and `data-state="notice"` otherwise. For `notice` the row mark is `toneGlyph('steady')` (the open ring, the same neutral glyph as the sub line), and the sub line text gains " Reported, not a failure." The row text stays "The core boundary holds (N files checked)", because the rules did hold. `summon.css` gives `.check[data-state="notice"] svg` the muted `--text-3`, never the tick colour. The unit tests that expected `data-state="ok"` for a nonzero count change to `notice`. The e2e rows that wait for `data-state="ok"` on the boundary check only run for presets, which count 0.
+
+### 20. Typed names (`summon.ts`, `build-spec.ts`)
+
+`summon.ts` keeps `lengthTouched: boolean`, false at start and after a chip, true after an `input` on lifespan 1's amount or a `change` on its unit. A name `input` that sees `lengthTouched === false` writes `'1'` and `'year'` into row 1 and into its two controls in place (`rowControls[0]` now also holds the unit select). Only row 1 is reset, as the juror asked. `NEUTRAL_LENGTH = { amount: '1', unit: 'year' }` is one constant. In `buildSpec` the title field label is the literal "Name"; the typed name stays in `spec.name`, the wordmark and the copy.
+
+### 21. Samples (`samples.ts`)
+
+`sampleNames(name)` returns `["My x", "Spare x", "Old x"]`, where `x` is the trimmed name with its first letter lowered unless the second letter is also upper case. The names are cut to 80 characters. `buildSamples` calls it for the three `fillItem` texts. The old constant `NAMES` goes. Because the names come from the spec, the earlier test that asserted the domain is absent from the items is replaced by one that asserts the opposite.
+
+### 22. Stage caps (`build-spec.ts`)
+
+`stagesFor(days)` takes `Math.min(MAX_SOON, ...)` and `Math.min(MAX_URGENT, ...)` with `MAX_SOON = 90` and `MAX_URGENT = 7`, applied after the percentage and the floor of 1, then the existing "strictly below the previous kept stage" rule. A 7-day lifespan is unchanged (soon 2, urgent 1). A year gives 90 and 7 (it was 92 and 26). `samples.ts` already reads the threshold of the last stage before `dead`, so the ending-soon sample follows the cap (half of 7 is 3 days) with no change.
+
+### 23. Bones in the frame (`ritual.ts`, `summon.css`)
+
+The bones layer covers the whole grid, so a bone that grows to 1.35 near the bottom of the frame, or flies from the JSON panel below the frame on a phone, was drawn over the checks and the download button. `clipToFrame(page: Box, frame: Box): string` returns `inset(<top>px <right>px <bottom>px <left>px)` for the frame's box inside the page's box. `runRitual` sets it as `parts.bones.style.clipPath` just before the flight and `reset()` clears it. The beam from the JSON panel to the frame still shows the way the bones come from, and a bone appears as it enters the frame. Inside the frame the slots are inset by the frame's padding, so landing bones are never cut.
+
+### 24. The raise bar (`summon.css`)
+
+The sticky `.raise` rule moves into `@media (max-width: 899px)`. At 900 px and wider `.raise` is a plain block at the end of the form with a margin above it and no background. The form is a column of panels that scroll with the page, so the pill is reached by scrolling, and no choice is ever under it. The phone keeps the sticky bar with its fade. `summon.test.ts` reads `summon.css` and checks that no `position: sticky` applies outside the phone query. The e2e test hit-tests every motif and palette choice at 1440x900.
+
+### 25. The word for the end (`schema/lifespans.ts`, `engine/evaluate.ts`, `ui/countdown.ts`, `ui/elements/preview.ts`, `ui/elements/oss-trace.ts`)
+
+`lifespanSchema` gains `endWord: z.string().min(1).max(24).optional()`. `bone-spec.schema.json` gets the same property by hand, with the shape the generator writes (the builder may not run the generator). `LifespanEvaluation` gains `endWord?: string`, set with a conditional spread so specs without it produce byte-identical evaluations. `countdown.ts` exports `DEFAULT_END_WORD = 'Expires'` and `endClause(word, spoken, when)`, which returns the lower-case clause: with the default word "expires in N", "expires today" and "expired N ago" exactly as before; with another word "<word> in N", "<word> today" and "<word> N ago" ("due 3 days ago"). `expirySentence` and `expiresLine` call it, and `oss-trace` writes `${endWord ?? 'Expires'}` in its total line, so the trace total reads "Due Wed 18 Nov". A past-tense form of an arbitrary word cannot be built generically, so the word is kept as a noun phrase with "ago". `apps/library-lich/bone.json` sets `"endWord": "Due"` on its one lifespan. The template's `bone.json` and `app.ts` do not change, so `apps/library-lich/src/app.ts` stays identical to the template's. No domain word enters the core: the only literal is the default "Expires".
+
+### 26. Gate
+
+Each task updates the unit tests that assert the old behaviour in the same step. Playwright is not run by the builder, so the e2e edits (`apps/launcher/e2e/summon.spec.ts`, `apps/library-lich/e2e/library-lich.spec.ts`) are listed in the summary for the reviewer. The parallel `stage-alerts` work owns `packages/ossuary-core/src/alerts/` and the alerts control in the apps' `app.ts` files, and this spec edits none of them.
