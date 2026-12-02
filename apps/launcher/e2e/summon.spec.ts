@@ -51,12 +51,12 @@ const frameOf = (page: Page, name: string): FrameLocator => page.frameLocator(`i
 /** Where the raised app is: the frame on the summon page, or a page of its own. */
 type Scope = Pick<Page, 'getByRole' | 'locator'>;
 
-/** Adds one item in the raised app, through its own sheet. */
-async function addItem(app: Scope, label: string, title: string): Promise<void> {
-  await app.getByRole('button', { name: `Add ${label}` }).filter({ visible: true }).first().click();
+/** Adds one item in the raised app, through its own sheet. The title field is always called "Name"; the button carries the app's name. */
+async function addItem(app: Scope, appName: string, title: string): Promise<void> {
+  await app.getByRole('button', { name: `Add ${appName}` }).filter({ visible: true }).first().click();
   const sheet = app.locator('oss-sheet dialog');
   await expect(sheet).toBeVisible();
-  await sheet.getByLabel(label, { exact: true }).fill(title);
+  await sheet.getByLabel('Name', { exact: true }).fill(title);
   await sheet.getByRole('button', { name: 'Save item' }).click();
   await expect(sheet).toBeHidden();
   await expect(app.locator('oss-toast .toast')).toContainText(`Added ${title}`);
@@ -121,6 +121,9 @@ for (const size of sizes) {
       await expect(passport).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#spec-status')).toContainText('Valid bone spec');
       await expect(page.getByRole('region', { name: 'Bone spec JSON' })).toContainText('"id": "passport"');
+      // The words fit the time left: a 10-year passport is "Ending soon" 90 days out and in its "Last days" in the last week.
+      await expect(page.getByRole('region', { name: 'Bone spec JSON' })).toContainText('"enterAtDays": 90');
+      await expect(page.getByRole('region', { name: 'Bone spec JSON' })).toContainText('"enterAtDays": 7');
 
       await raise(page);
       const app = frameOf(page, 'Passport');
@@ -130,7 +133,7 @@ for (const size of sizes) {
       await expect(page.locator('.check[data-check="boundary"] .check-sub[data-mention="clear"]')).toHaveText('0 core files mention passport');
       // The first visit of a raised app shows three samples (fine, ending soon, dead) and the note with "Clear samples".
       await expect(app.locator('oss-note.bone-sample')).toBeVisible(slow);
-      for (const name of ['Plenty of time', 'Ending soon', 'Already ended']) await expect(app.locator('oss-item', { hasText: name })).toBeVisible(slow);
+      for (const name of ['My passport', 'Spare passport', 'Old passport']) await expect(app.locator('oss-item', { hasText: name })).toBeVisible(slow);
       await expect(page.getByRole('link', { name: 'Open in its own tab' })).toBeVisible();
       await expect(page.getByText('bun run bone-forge')).toBeVisible();
       // The framed app registers its worker, scoped to summoned.html only, so nothing controls the summon page itself.
@@ -202,6 +205,78 @@ for (const size of sizes) {
       await expect(mention).toHaveAttribute('data-mention', 'clear');
       await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
       expect(errors).toEqual([]);
+    });
+
+    test('a typed name starts from 1 year, labels the title field "Name" and counts no mention in the motif art', async ({ page, baseURL }) => {
+      await openSummon(page, baseURL);
+      await page.getByLabel('What expires?').fill('Smoke alarm battery');
+      await expect(page.locator('.lifespan input[name="amount"]').first()).toHaveValue('1');
+      await expect(page.locator('.lifespan select').first()).toHaveValue('year');
+      const json = page.getByRole('region', { name: 'Bone spec JSON' });
+      await expect(json).toContainText('"label": "Name"');
+      await raise(page);
+      // "smoke" and "battery" are in no core file outside the motif art, so the row is ticked, with the count in words.
+      const row = page.locator('.check[data-check="boundary"]');
+      await expect(row.locator('.check-sub')).toHaveText('0 core files mention smoke, battery');
+      await expect(row).toHaveAttribute('data-state', 'ok');
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      const app = frameOf(page, 'Smoke alarm battery');
+      await app.getByRole('button', { name: 'Add Smoke alarm battery' }).filter({ visible: true }).first().click();
+      await expect(app.locator('oss-sheet dialog').getByLabel('Name', { exact: true })).toBeVisible();
+      for (const name of ['My smoke alarm battery', 'Spare smoke alarm battery', 'Old smoke alarm battery']) {
+        await expect(app.locator('oss-item', { hasText: name })).toHaveCount(1);
+      }
+    });
+
+    test('the flying bones are clipped to the frame, so none is drawn over "Download bone.json" or the checks', async ({ page, baseURL }) => {
+      test.skip(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), 'reduced motion draws no bones');
+      await openSummon(page, baseURL);
+      await page.getByRole('button', { name: 'Raise it' }).click();
+      // While the bones fly, the layer shows only the frame's box.
+      await expect(page.locator('.bones .bone').first()).toBeAttached();
+      const seen = await page.evaluate(() => {
+        const layer = document.querySelector('.bones') as HTMLElement;
+        const box = layer.getBoundingClientRect();
+        // The computed inset() is written in its shortest form, like margin: 1 to 4 lengths.
+        const m = /inset\(([^)]*)\)/.exec(getComputedStyle(layer).clipPath);
+        const frame = (document.querySelector('.frame') as HTMLElement).getBoundingClientRect();
+        const download = (document.querySelector('button.download') as HTMLElement).getBoundingClientRect();
+        if (!m) return undefined;
+        const v = (m[1] ?? '').split(/\s+/).map((x) => Number.parseFloat(x));
+        const [top = 0, right = top, bottom = top, left = right] = v;
+        const clip = { left: box.left + left, top: box.top + top, right: box.right - right, bottom: box.bottom - bottom };
+        return {
+          clip,
+          frame: { left: frame.left, top: frame.top, right: frame.right, bottom: frame.bottom },
+          overlapsDownload: clip.left < download.right && clip.right > download.left && clip.top < download.bottom && clip.bottom > download.top,
+        };
+      });
+      expect(seen).toBeDefined();
+      for (const side of ['left', 'top', 'right', 'bottom'] as const) expect(Math.abs((seen?.clip[side] ?? 0) - (seen?.frame[side] ?? 1e9))).toBeLessThanOrEqual(1.5);
+      expect(seen?.overlapsDownload).toBe(false);
+      await expect(page.locator('.frame')).toHaveAttribute('data-state', 'running', slow);
+      await expect(page.locator('.bones .bone')).toHaveCount(0);
+    });
+
+    test(phone ? 'the "Raise it" bar is sticky on a phone' : 'the "Raise it" bar covers no motif or palette choice at 1440x900', async ({ page, baseURL }) => {
+      await openSummon(page, baseURL);
+      const position = await page.locator('.raise').evaluate((el) => getComputedStyle(el).position);
+      if (phone) {
+        expect(position).toBe('sticky');
+        return;
+      }
+      expect(position).not.toBe('sticky');
+      const choices = page.locator('.choices .choice');
+      expect(await choices.count()).toBe(7);
+      for (const choice of await choices.all()) {
+        await choice.scrollIntoViewIfNeeded();
+        const hit = await choice.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { onChoice: el.contains(at), inRaise: at?.closest('.raise') !== null };
+        });
+        expect(hit, (await choice.textContent())?.trim()).toEqual({ onChoice: true, inRaise: false });
+      }
     });
 
     test('the summoned page of an unknown app shows its error note and a way back', async ({ page, baseURL }) => {

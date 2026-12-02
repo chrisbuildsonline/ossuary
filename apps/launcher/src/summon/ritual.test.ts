@@ -10,7 +10,7 @@ import { buildSpec } from './build-spec';
 import { checkEngine } from './checks';
 import { coreSources } from './core-sources';
 import { palettes, presets } from './presets';
-import { RITUAL_TIMINGS, type RitualDeps, planBones, runRitual } from './ritual';
+import { RITUAL_TIMINGS, type RitualDeps, clipToFrame, planBones, runRitual } from './ritual';
 import { type SummonPage, renderSummon } from './summon';
 
 let root: HTMLElement;
@@ -97,6 +97,75 @@ describe('planBones', () => {
   });
 });
 
+describe('clipToFrame', () => {
+  it('is the inset of the frame inside the page box, as a CSS inset() string', () => {
+    const page = { x: 0, y: 0, width: 1000, height: 800 };
+    expect(clipToFrame(page, { x: 380, y: 120, width: 400, height: 300 })).toBe('inset(120px 220px 380px 380px)');
+    // The same frame when the page box itself starts somewhere else: both are in the page's coordinates, so only the sizes matter.
+    expect(clipToFrame(page, { x: 0, y: 0, width: 1000, height: 800 })).toBe('inset(0px 0px 0px 0px)');
+  });
+
+  it('never gives a negative inset, even for a frame that sticks out of the page', () => {
+    const clip = clipToFrame({ x: 0, y: 0, width: 300, height: 300 }, { x: -10, y: 280, width: 400, height: 100 });
+    expect(clip).toBe('inset(280px 0px 0px 0px)');
+    expect(clip).not.toMatch(/-\d/);
+  });
+
+  it('lands every planned bone inside the frame it is clipped to', () => {
+    const frame = { x: 100, y: 100, width: 300, height: 400 };
+    // The slots sit inside the frame with its padding (16px) around them.
+    const slots = [
+      { x: 116, y: 116, width: 268, height: 56 },
+      { x: 116, y: 188, width: 268, height: 72 },
+      { x: 116, y: 276, width: 128, height: 100 },
+      { x: 256, y: 276, width: 128, height: 100 },
+      { x: 116, y: 440, width: 268, height: 52 },
+    ];
+    for (const b of planBones({ x: 500, y: 100, width: 200, height: 400 }, slots)) {
+      expect(b.to.x).toBeGreaterThanOrEqual(frame.x);
+      expect(b.to.x).toBeLessThanOrEqual(frame.x + frame.width);
+      expect(b.to.y).toBeGreaterThanOrEqual(frame.y);
+      expect(b.to.y).toBeLessThanOrEqual(frame.y + frame.height);
+    }
+  });
+});
+
+describe('the ritual: the bones stay inside the frame', () => {
+  const clip = () => page.parts.bones.style.getPropertyValue('clip-path');
+
+  it('clips the layer of bones to the frame while they fly, and clears it when they are gone', async () => {
+    const at: Record<string, string> = {};
+    const d = deps({ onStep: (s) => void (steps.push(s), (at[s] = clip())) });
+    await runRitual(specFor(), page.parts, d);
+    expect(at.flying).toMatch(/^inset\(/);
+    expect(clip()).toBe('');
+  });
+
+  it('clears the clip again on a second raise before the new flight sets its own', async () => {
+    await runRitual(specFor(), page.parts, deps());
+    expect(clip()).toBe('');
+    const at: string[] = [];
+    await runRitual(specFor(1), page.parts, deps({ onStep: (s) => void (s === 'flying' && at.push(clip())) }));
+    expect(at).toHaveLength(1);
+    expect(at[0]).toMatch(/^inset\(/);
+    expect(clip()).toBe('');
+  });
+
+  it('sets no clip under reduced motion, where no bone is drawn', async () => {
+    const at: string[] = [];
+    await runRitual(specFor(), page.parts, deps({ reduced: () => true, onStep: (s) => void (s === 'flying' && at.push(clip())) }));
+    expect(at).toEqual(['']);
+    expect(page.parts.bones.querySelectorAll('.bone')).toHaveLength(0);
+  });
+
+  it('keeps the bones hidden from assistive technology and the ritual inside 4 seconds', async () => {
+    await runRitual(specFor(), page.parts, deps());
+    expect(page.parts.bones.getAttribute('aria-hidden')).toBe('true');
+    const { fly, frame, tick } = RITUAL_TIMINGS;
+    expect(fly + frame + 3 * tick).toBeLessThanOrEqual(4000);
+  });
+});
+
 describe('the ritual: the order of the steps', () => {
   it('flies, frames, ticks the three checks in order, saves, then starts the app', async () => {
     const d = deps();
@@ -143,17 +212,26 @@ describe('the ritual: the order of the steps', () => {
     let sub = rows()[1]?.querySelector('.check-sub');
     expect(sub?.getAttribute('data-mention')).toBe('clear');
     expect(mark(rows()[1])).toBe(tick);
+    // With a count of 0 the row itself is ticked too.
+    expect(rows()[1]?.dataset.state).toBe('ok');
+    expect(rows()[1]?.querySelector('.mark svg')?.outerHTML).toBe(tick);
 
-    // A core file that does use the word: reported, not a failure, and not a tick.
+    // A core file that does use the word: reported, not a failure, and not a tick anywhere on the row.
     const doctored = { ...coreSources, 'src/ui/a.ts': 'const x = "passport";' };
     const result = await runRitual(specFor(), page.parts, deps({ sources: doctored, words }));
     expect(result.ok).toBe(true);
     sub = rows()[1]?.querySelector('.check-sub');
     expect(sub?.getAttribute('data-mention')).toBe('some');
-    expect(sub?.textContent?.trim()).toBe('1 core file mentions passport');
+    expect(sub?.textContent?.trim()).toBe('1 core file mentions passport. Reported, not a failure.');
     expect(mark(rows()[1])).toBe(neutral);
     expect(mark(rows()[1])).not.toBe(svg(glyph('alert')).outerHTML);
-    expect(rows()[1]?.dataset.state).toBe('ok');
+    expect(rows()[1]?.dataset.state).toBe('notice');
+    expect(rows()[1]?.querySelector('.mark svg')?.outerHTML).toBe(neutral);
+    expect(rows()[1]?.querySelector('.mark svg')?.outerHTML).not.toBe(tick);
+    expect(sentence(rows()[1] as HTMLElement)).toContain('The core boundary holds');
+    // The other two rows are still ticked, and the ritual went on to start the app.
+    expect([rows()[0]?.dataset.state, rows()[2]?.dataset.state]).toEqual(['ok', 'ok']);
+    expect(page.parts.frame.dataset.state).toBe('running');
   });
 
   it('says there is nothing to look for when every word of the name is one the skeleton uses', async () => {

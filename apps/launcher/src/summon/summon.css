@@ -34,7 +34,7 @@ body::before {
 }
 @media (min-width: 1200px) {
   .summon-grid { grid-template-columns: minmax(320px, 360px) minmax(0, 1fr) minmax(300px, 360px); grid-template-areas: "form ritual json"; align-items: start; }
-  /* The frame and its three checks fit the first screen at 1440x900; the form scrolls under its sticky pill. */
+  /* The frame and its three checks fit the first screen at 1440x900; the form scrolls with the page, and its pill ends it. */
   .ritual .frame { flex: none; height: 404px; min-height: 0; }
   .check-sub { margin: var(--s-1) 0 0; }
   .json-panel { align-self: stretch; }
@@ -97,11 +97,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .motifs .choice { flex-direction: column; justify-content: center; gap: var(--s-1); min-height: 84px; }
 .dot { width: 24px; height: 24px; border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 2px var(--surface); }
 
-/* The pill stays in reach while the form scrolls, on a fade of the panel colour so it never sits on top of a label. */
-.raise {
-  position: sticky; bottom: 0; z-index: 3; display: grid; margin: 0 calc(-1 * var(--s-6)) calc(-1 * var(--s-6)); padding: var(--s-6);
-  border-radius: 0 0 var(--r-lg) var(--r-lg); background: linear-gradient(to bottom, transparent, var(--surface) 34%);
-}
+/* The pill ends the form. From 900px up it is plain content in the flow (no fade, no overlap), so it never covers a choice.
+   The phone keeps it sticky at the bottom of the screen, inside the media query below. */
+.raise { display: grid; margin-top: var(--s-2); }
 .raise .pill { width: 100%; min-height: 56px; border: 0; font-size: 16px; cursor: pointer; box-shadow: var(--shadow-3), 0 0 24px var(--glow-ink); }
 .raise .pill:disabled { background: var(--disabled); color: var(--text-2); cursor: not-allowed; box-shadow: none; }
 
@@ -148,6 +146,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .check[data-state="pending"] .words { color: var(--text-2); }
 .check[data-state="pending"] svg { color: var(--text-3); }
 .check[data-state="ok"] svg { color: var(--tone-fresh-fg); }
+.check[data-state="notice"] svg { color: var(--text-3); }
 .check[data-state="failed"] svg { color: var(--error); }
 .check-sub { display: flex; align-items: center; gap: 6px; margin-top: var(--s-1); font: var(--t-caption); color: var(--text-2); }
 .check-sub svg { flex: none; width: 14px; height: 14px; margin: 0; }
@@ -199,7 +198,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .panel { padding: var(--s-4); }
   .json-panel > .panel-body { padding: var(--s-4); }
   .frame { flex: none; height: 520px; min-height: 0; }
-  .raise { margin: 0 calc(-1 * var(--s-4)) calc(-1 * var(--s-4)); padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); }
+  .raise {
+    position: sticky; bottom: 0; z-index: 3; margin: 0 calc(-1 * var(--s-4)) calc(-1 * var(--s-4));
+    padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom));
+    border-radius: 0 0 var(--r-lg) var(--r-lg); background: linear-gradient(to bottom, transparent, var(--surface) 34%);
+  }
   .row-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
 }
 

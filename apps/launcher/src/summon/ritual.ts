@@ -78,6 +78,15 @@ export function planBones(origin: Box, slots: readonly Box[]): BonePlan[] {
   });
 }
 
+/**
+ * The CSS `inset()` that shows only the frame's box, for a layer that covers `page`. Both boxes are in the same coordinates.
+ * The bones are drawn through it, so none is ever seen outside the frame (over the checks or "Download bone.json" below it).
+ */
+export function clipToFrame(page: Box, frame: Box): string {
+  const px = (n: number): string => `${Math.max(0, Math.round(n * 100) / 100)}px`;
+  return `inset(${px(frame.y)} ${px(page.width - frame.x - frame.width)} ${px(page.height - frame.y - frame.height)} ${px(frame.x)})`;
+}
+
 const reducedNow = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const realSleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
@@ -91,7 +100,7 @@ function defaultLoadFrame(parts: SummonParts, url: string): Promise<void> {
   });
 }
 
-const MARKS = { pending: () => toneGlyph('steady'), ok: () => toneGlyph('fresh'), failed: () => glyph('alert') } as const;
+const MARKS = { pending: () => toneGlyph('steady'), ok: () => toneGlyph('fresh'), notice: () => toneGlyph('steady'), failed: () => glyph('alert') } as const;
 type RowState = keyof typeof MARKS;
 const TITLES: Record<CheckKey, string> = {
   valid: 'The spec is valid',
@@ -131,7 +140,8 @@ function settle(li: HTMLElement, state: RowState, content: (Node | string)[], su
 
 /** The line under the boundary check. A tick only when no core file uses the app's own words, otherwise a neutral ring: it is reported, never a failure. */
 function mentionLine(text: string, count: number): HTMLElement {
-  return h('span', { class: 'check-sub', 'data-mention': count === 0 ? 'clear' : 'some' }, svg(toneGlyph(count === 0 ? 'fresh' : 'steady')), text);
+  const words = count === 0 ? text : `${text}. Reported, not a failure.`;
+  return h('span', { class: 'check-sub', 'data-mention': count === 0 ? 'clear' : 'some' }, svg(toneGlyph(count === 0 ? 'fresh' : 'steady')), words);
 }
 
 const finished = (animation: Animation): Promise<unknown> => animation.finished.catch(() => undefined);
@@ -141,6 +151,7 @@ function reset(parts: SummonParts, spec: BoneSpec): void {
   parts.checks.replaceChildren();
   parts.notes.replaceChildren();
   parts.bones.replaceChildren();
+  parts.bones.style.removeProperty('clip-path');
   parts.iframe.remove();
   parts.iframe.removeAttribute('src');
   parts.iframe.title = `${spec.name}, running on this device`;
@@ -183,6 +194,8 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
         return { x: r.left - page.left, y: r.top - page.top, width: r.width, height: r.height };
       };
       const ease = getComputedStyle(doc.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out';
+      // Nothing is drawn outside the frame: a bone from the JSON panel shows as it enters, and none lands over the buttons below.
+      parts.bones.style.setProperty('clip-path', clipToFrame({ x: 0, y: 0, width: page.width, height: page.height }, rel(parts.frame)));
       const flights: Promise<unknown>[] = [];
       planBones(rel(parts.json), parts.slots.map(rel)).forEach((b, i) => {
         const bone = h('span', { class: 'bone', 'aria-hidden': 'true' }, svg(glyph('bone', BONE_SIZE)));
@@ -213,6 +226,7 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
     }
     stopEffects();
     parts.bones.replaceChildren();
+    parts.bones.style.removeProperty('clip-path');
     for (const slot of parts.slots) slot.setAttribute('data-lit', '');
 
     // 2. The frame is built: it carries the app's palette, and a light runs round it until the app starts.
@@ -253,7 +267,8 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
       }
       // The words of the app's own name, counted in the core: reported, never a failure.
       const mentions = key === 'boundary' ? coreMentions(sources, spec) : undefined;
-      settle(li, 'ok', sentenceOf(result), mentions ? mentionLine(mentions.text, mentions.count) : undefined);
+      // A tick only for a count of 0. A count above 0 settles the row on the neutral mark, and its words say so.
+      settle(li, mentions && mentions.count > 0 ? 'notice' : 'ok', sentenceOf(result), mentions ? mentionLine(mentions.text, mentions.count) : undefined);
     }
 
     // 4. The spec is saved where summoned.html reads it, and the real app starts in the frame.
