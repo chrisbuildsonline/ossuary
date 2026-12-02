@@ -229,7 +229,7 @@ const LINES = {
     step: '04 Raise an app',
   },
   kiro: {
-    say: 'Kiro built most of this. Its agent, bone builder, built the raise feature from a spec, then seven rounds of juror fixes, like Warn me, the claim sheet, the finale and the share link, test first, every run logged. In one run, Kiro called its own MCP server to validate, scaffold and preview an app. The agent\'s hooks logged every prompt, tool call and stop. It may run five commands; everything else was refused. By git blame, Kiro wrote forty-three percent of the repo.',
+    say: 'Kiro\'s agent, bone builder, built the raise feature from a spec, then seven rounds of juror fixes, like Warn me, the claim sheet, the finale and the share link, test first, every run logged. In one run, Kiro called its own MCP server to validate, scaffold and preview an app. The agent\'s hooks logged every prompt, tool call and stop. It may run five commands; everything else was refused. By git blame, Kiro wrote forty-three percent of the repo.',
   },
   outro: {
     say: 'Ossuary is one skeleton for everything that expires: open source, no account, and your own app in seconds.',
