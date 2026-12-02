@@ -97,8 +97,8 @@ line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`. Sin
 commands run, and trusts no write or shell tool. Every other command it tried (`cat >>`, `echo`, `echo skip`) was
 refused and logged. It runs on the developer's machine, so these are guard rails, not a sandbox.
 
-**Share.** By `git blame` at HEAD (`scripts/kiro-share.ts`), Kiro wrote 40% of the repo's lines: nearly all of
-`.kiro/` and 34% of the code and tests. Claude Code (the reviewer) wrote the code of the earlier features from
+**Share.** By `git blame` at HEAD (`scripts/kiro-share.ts`), Kiro wrote 42% of the repo's lines: nearly all of
+`.kiro/` and 36% of the code and tests. Claude Code (the reviewer) wrote the code of the earlier features from
 Kiro's specs, ran the Playwright suite the agent may not run and fixed what broke; the README has the step-by-step
 who-built-what table.
 

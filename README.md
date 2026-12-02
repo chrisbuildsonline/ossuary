@@ -255,7 +255,7 @@ What Kiro did, with the evidence:
   `docs/kiro-runs/hook-log.txt`: 12, 1,371 and 12 times over twelve runs (most ran two or three at a time, so their lines interleave).
 - **Walls.** Five exact commands, no write or shell trust, no access to the scripts and configs those commands run.
   Every other command it tried (`cat >>`, `echo`, `echo skip`) was refused and logged.
-- **Share.** 40% of the repo's lines by `git blame`, 34% of the code and tests (details below).
+- **Share.** 42% of the repo's lines by `git blame`, 36% of the code and tests (details below).
 
 Claude Code, the reviewer, wrote the earlier features' code from Kiro's specs, ran the e2e suite the agent may not run
 and fixed what broke; [the full who-built-what table](#who-built-what-in-the-summon-feature) has every step.
@@ -320,8 +320,8 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | Sixth juror's asks: Warranty Wraith's claim sheet (Copy, Email, Add to calendar; no "receipt attached"); each app names its done button in its bone spec; the launcher motifs decay live with a recall teaser; the finale grows the real app with its samples, rows read "Checking..." until final, and "Open full screen" | Kiro | `d2dcd58` to `6c48e71` | `claim-sheet.txt`, `launcher-motion.txt`, `finale-real.txt` |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
-19,939 of 49,912 lines (40%): 5,715 of the 5,909 lines of `.kiro/` (the rest are task ticks committed with code)
-and 14,172 of 41,609 lines of code and tests (34%). By
+21,640 of 51,605 lines (42%): 6,032 of the 6,226 lines of `.kiro/` (the rest are task ticks committed with code)
+and 15,553 of 42,976 lines of code and tests (36%). By
 feature: Kiro wrote every spec, the steering, the hooks and the agent (logged in `docs/kiro-runs/`: the
 `summon-an-app` spec and its amendments, `stage-alerts`, the steering update, the agent and its hooks; the ten earlier
 specs, the first steering and the IDE hooks were written in kiro-cli sessions before the logs); built the summon feature and its juror fixes
