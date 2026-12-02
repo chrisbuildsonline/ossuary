@@ -103,8 +103,8 @@ All three apps give you:
 - CSV import
 - JSON backup and restore
 - undo on removal
-- opt-in warnings: "Warn me" in the top bar announces each stage change through the browser's Notification API,
-  after you allow it. It works while the app is open in a tab or as an installed app window; when it is closed
+- opt-in warnings: "Warn me" in the top bar sends one notification at once for the most urgent item, then announces
+  each stage change through the browser's Notification API, after you allow it. It works while the app is open in a tab or as an installed app window; when it is closed
   nothing is sent (there is no push server), and the next open sends one catch-up summary. For a warning while it
   is closed, use Add to calendar.
 
@@ -233,19 +233,20 @@ To make your own app in about 10 minutes, see [docs/REMIX.md](docs/REMIX.md).
 
 What Kiro did, with the evidence:
 
-- **Called its own MCP tool to make an app.** Library Lich was scaffolded by a kiro-cli call to bone-forge's
-  `validate_spec` and `scaffold_app` (that session predates the run logs); `docs/kiro-runs/mcp-library-lich.txt` shows
-  Kiro calling the same MCP server on that spec today.
+- **Called its own MCP tool to make an app.** In a logged run Kiro called bone-forge's `validate_spec`, then
+  `scaffold_app`, which wrote the 11 files of a new app, then `preview_countdown`
+  (`docs/kiro-runs/scaffold-passport-keeper.txt`; the scratch folder was removed). Library Lich was scaffolded the
+  same way earlier, in a session that predates the run logs.
 - **Built features spec first, test first.** The custom agent `bone-builder` amends a spec, writes the failing test,
   sees it fail, writes the code, runs the whole suite and ticks the task. That is how Kiro built the summon feature
-  (`summon-build-1.txt` to `summon-build-5.txt`), all three rounds of juror fixes (`summon-fix-1.txt`,
-  `summon-fix-2.txt`, `hero-raise.txt`, `app-wording.txt`) and the "Warn me" alerts (`stage-alerts.txt`), all in
+  (`summon-build-1.txt` to `summon-build-5.txt`), all four rounds of juror fixes (`summon-fix-1.txt`,
+  `summon-fix-2.txt`, `hero-raise.txt`, `app-wording.txt`, `warn-now.txt`, `app-look.txt`) and the "Warn me" alerts (`stage-alerts.txt`), all in
   `docs/kiro-runs/`.
 - **Agent hooks that fire.** `userPromptSubmit`, `postToolUse` and `stop` hooks log each firing to
-  `docs/kiro-runs/hook-log.txt`: 5, 592 and 5 times over five runs (two pairs ran at the same time, so their lines interleave).
+  `docs/kiro-runs/hook-log.txt`: 7, 734 and 7 times over seven runs (three pairs ran at the same time, so their lines interleave).
 - **Walls.** Five exact commands, no write or shell trust, no access to the scripts and configs those commands run.
   Every other command it tried (`cat >>`, `echo`, `echo skip`) was refused and logged.
-- **Share.** 36% of the repo's lines by `git blame`, 29% of the code and tests (details below).
+- **Share.** 37% of the repo's lines by `git blame`, 31% of the code and tests (details below).
 
 Claude Code, the reviewer, wrote the earlier features' code from Kiro's specs, ran the e2e suite the agent may not run
 and fixed what broke; [the full who-built-what table](#who-built-what-in-the-summon-feature) has every step.
@@ -264,8 +265,8 @@ the CLI as the only commands the agent may run. Kiro powers were not used; bone-
 | Steering | 3 always-included files in `.kiro/steering/`: product (the no-domain-words rule), tech (pure engine, tests first, local-first) and structure (dependency direction) |
 | IDE hooks | 3 in `.kiro/hooks/`, written for the Kiro IDE's on-save trigger: the core boundary check, the engine tests and bone spec validation. We built with the CLI, so they were never run in the IDE; in the CLI the same three scripts are the agent's allowed commands |
 | MCP | bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`): `validate_spec`, `preview_countdown`, `scaffold_app`. Kiro used it to scaffold Library Lich |
-| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature, two rounds of juror fixes and stage alerts |
-| Agent hooks | `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks. They only append a line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`, using git and coreutils. Over the five runs since they were added (two pairs ran at the same time) they fired 5, 592 and 5 times |
+| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature, four rounds of juror fixes and stage alerts |
+| Agent hooks | `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks. They only append a line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`, using git and coreutils. Over the seven runs since they were added (three pairs ran at the same time) they fired 7, 734 and 7 times |
 | Property-based tests | fast-check in 22 test files: the engine, the schema, the store, the spec builder's stage thresholds, bone-forge |
 | Run logs | every kiro-cli call of this round, unedited, in `docs/kiro-runs/` (header, prompt, stdout, stderr with each tool call) |
 
@@ -302,10 +303,13 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | Third juror's fixes: a name box and "Raise it" in the launcher hero that raises the app on the summon page; the end word in headlines and alerts ("Dracula: due today"); no repeated name in a headline; the "Add" pill never covers a tab; the sample strip in every tab | Kiro | `026e80b` to `8943785` | `hero-raise.txt`, `app-wording.txt` |
 | A new build takes over at once (reload once on a worker change); the hero's name row and first screen fit a 390 px phone; one tab-stop count | Claude | `764af4b`, inside `b4fe9f3` | |
 | After a security review: an address can only prefill the name; the raise intent goes through session storage; a saved app is offered with "Open it", never replaced by itself | Claude | `2e01020` | |
+| A logged, real `scaffold_app` call through the bone-forge MCP server (the scratch app folder was removed afterwards) | Kiro | `9701a24` | `scaffold-passport-keeper.txt` |
+| Fourth juror's fixes: "Warn me" sends the most urgent item at once; a typed name gets its own motif and palette; clearer ghost cards; a short "Add" label that fits, with the full accessible name | Kiro | `5eed696` to `4cb851b` | `warn-now.txt`, `app-look.txt` |
+| No focus ring on the frame heading that takes focus after a raise (a landing point, not a control); two e2e expectations | Claude | `22c324d`, inside `2bc7ce5` and `4cb851b` | |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
-16,644 of 46,572 lines (36%): 5,293 of the 5,487 lines of `.kiro/` (the rest are task ticks committed with code)
-and 11,299 of 38,714 lines of code and tests (29%). By
+17,601 of 47,527 lines (37%): 5,469 of the 5,663 lines of `.kiro/` (the rest are task ticks committed with code)
+and 12,080 of 39,493 lines of code and tests (31%). By
 feature: Kiro wrote every spec, the steering, the hooks and the agent (logged in `docs/kiro-runs/`: the
 `summon-an-app` spec and its amendments, `stage-alerts`, the steering update, the agent and its hooks; the ten earlier
 specs, the first steering and the IDE hooks were written in kiro-cli sessions before the logs); built the summon feature and its juror fixes

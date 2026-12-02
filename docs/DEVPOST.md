@@ -44,7 +44,8 @@ click away:
 
 **Warn me.** Every app, and every app you raise, has an opt-in "Warn me" control
 (`packages/ossuary-core/src/ui/elements/oss-alerts.ts`, spec `.kiro/specs/stage-alerts/requirements.md`). After you
-allow notifications it announces each stage change through the browser's Notification API. It works while the app
+allow notifications it sends one at once for the most urgent item (for example "Chicken thighs: eat today"), then
+announces each stage change through the browser's Notification API. It works while the app
 is open in a tab or as an installed app window. When it is closed nothing is sent, because there is no push server,
 and the next open sends one catch-up summary; for a warning while it is closed, Add to calendar is the way.
 
@@ -55,18 +56,20 @@ at run time.
 ## How we built it
 
 **Kiro called its own MCP tool to make an app.** bone-forge (`tools/bone-forge`, registered in
-`.kiro/settings/mcp.json`) is our MCP server: `validate_spec`, `preview_countdown`, `scaffold_app`. Library Lich was
-scaffolded by one kiro-cli call to `validate_spec` and `scaffold_app` (15.4 s; that session predates our run logs).
-A logged run shows Kiro calling the same server on Library Lich's spec today (`docs/kiro-runs/mcp-library-lich.txt`:
-`[tool] Running: @bone-forge/validate_spec`, then `@bone-forge/preview_countdown`).
+`.kiro/settings/mcp.json`) is our MCP server: `validate_spec`, `preview_countdown`, `scaffold_app`. In a logged run,
+Kiro called `validate_spec`, then `scaffold_app`, which wrote the 11 files of a new app folder, then
+`preview_countdown` (`docs/kiro-runs/scaffold-passport-keeper.txt`: `[tool] Running: @bone-forge/scaffold_app`); we
+kept the transcript and removed the scratch folder. Library Lich was scaffolded the same way earlier (15.4 s; that
+session predates our run logs), and `docs/kiro-runs/mcp-library-lich.txt` shows Kiro checking its spec with the
+same server.
 
 **Spec, failing test, code: Kiro's loop, in the transcripts.** A custom agent, `bone-builder`
 (`.kiro/agents/bone-builder.json`, written by kiro-cli), takes a spec's `.kiro/specs/stage-alerts/tasks.md` (or another) and does each task in order: amend
 the spec when the ask is new, write the failing test, see it fail, write the code, run the whole suite, tick the
 task. That is how Kiro built the summon feature (`docs/kiro-runs/summon-build-1.txt` to
-`docs/kiro-runs/summon-build-5.txt`), all three rounds of fixes our own jurors asked for
+`docs/kiro-runs/summon-build-5.txt`), all four rounds of fixes our own jurors asked for
 (`docs/kiro-runs/summon-fix-1.txt`, `docs/kiro-runs/summon-fix-2.txt`, `docs/kiro-runs/hero-raise.txt`,
-`docs/kiro-runs/app-wording.txt`) and the "Warn me" alerts from a new spec (`docs/kiro-runs/stage-alerts.txt`). The
+`docs/kiro-runs/app-wording.txt`, `docs/kiro-runs/warn-now.txt`, `docs/kiro-runs/app-look.txt`) and the "Warn me" alerts from a new spec (`docs/kiro-runs/stage-alerts.txt`). The
 jurors' finds were real: a green tick next to "76 core files mention name", then "4 core files mention smoke,
 battery" (words from the candle motif's art), a typed name that kept Passport's 10 years, a 4-month item reading "Last
 days", small bones and an empty app at the end. It also
@@ -75,15 +78,15 @@ CSS, and the launcher hero (`docs/kiro-runs/summon-spec-effects.txt`).
 
 **Agent hooks that fire.** `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks that only append a
 line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`. Since they were added they fired
-5, 592 and 5 times (userPromptSubmit, postToolUse, stop), one prompt and one stop per run over five bone-builder runs; two pairs of those runs ran at the same time, so their lines interleave.
+7, 734 and 7 times (userPromptSubmit, postToolUse, stop), one prompt and one stop per run over seven bone-builder runs; three pairs of those runs ran at the same time, so their lines interleave.
 
 **Walls around the agent.** It may run five exact commands (`bun run test`, `bun run test:one`,
 `bun run typecheck`, `bun run hook:boundary`, `bun run hook:spec`), may not write the scripts or test configs those
 commands run, and trusts no write or shell tool. Every other command it tried (`cat >>`, `echo`, `echo skip`) was
 refused and logged. It runs on the developer's machine, so these are guard rails, not a sandbox.
 
-**Share.** By `git blame` at HEAD (`scripts/kiro-share.ts`), Kiro wrote 36% of the repo's lines: nearly all of
-`.kiro/` and 29% of the code and tests. Claude Code (the reviewer) wrote the code of the earlier features from
+**Share.** By `git blame` at HEAD (`scripts/kiro-share.ts`), Kiro wrote 37% of the repo's lines: nearly all of
+`.kiro/` and 31% of the code and tests. Claude Code (the reviewer) wrote the code of the earlier features from
 Kiro's specs, ran the Playwright suite the agent may not run and fixed what broke; the README has the step-by-step
 who-built-what table.
 
@@ -111,13 +114,13 @@ and the agent's allowlist is exact commands only. Three times the agent tried so
 
 ## Accomplishments
 
-Measured test counts from one full `bun run test` run: 1,743 unit and property tests in 145 files, all
-passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 1,048 tests
-each). `bun run e2e` adds 220 Playwright tests that drive the three apps, the summon flow, the launcher and the
+Measured test counts from one full `bun run test` run: 1,795 unit and property tests in 147 files, all
+passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 1,084 tests
+each). `bun run e2e` adds 222 Playwright tests that drive the three apps, the summon flow, the launcher and the
 component gallery in a real browser, with axe at desktop and phone sizes.
 
 Library Lich took one Kiro call: kiro-cli read the spec, called bone-forge's `validate_spec` and then `scaffold_app`,
-which wrote the 11 files of `apps/library-lich`. A fifth app is one press of "Raise it" on the summon page.
+which wrote the 11 files of `apps/library-lich`. A fourth app is one press of "Raise it" on the launcher.
 
 ## What we learned
 
@@ -128,8 +131,8 @@ An agent builds well from a numbered spec, and its run logs make the claim check
 ## What's next
 
 Publish the skeleton as a template repository, a gallery of shared bone specs (pet vaccinations, certificate
-renewals), encrypted backups (today's backup file is plain JSON), and opt-in reminders through the browser's
-notification APIs.
+renewals), encrypted backups (today's backup file is plain JSON), and warnings that reach you while the app is
+closed (today's "Warn me" needs the app open; that needs a push server, which a local-first app does not have yet).
 
 ## Data sources
 
