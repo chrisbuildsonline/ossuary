@@ -41,3 +41,21 @@ Amendment tasks (claim sheet, receipt wording, done label). Each task: failing t
 - [x] 10. e2e and gate for the amendment
   - [x] 10.1 Update the e2e expectations (`warranty-wraith.spec.ts`, `demo.spec.ts`, `apps/library-lich/e2e`) and add the claim sheet e2e case. Not run by the agent. _Requirements: 7.3_
   - [x] 10.2 Run `bun run test`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`. _Requirements: 4.5_
+
+
+Amendment tasks (recall remedy request, return wording). Each task: failing test, code, `bun run test`, `bun run typecheck`, then tick. The reviewer rebuilds `src/data/recalls.json` with `bun run data:wraith` and runs `bun run e2e`; no test here may depend on the rebuilt file.
+
+- [x] 11. Recall data
+  - [x] 11.1 Write the failing `cpsc.test.ts` cases first (fixtures only): `remedies` from `RemedyOptions[].Option` in order, blank and repeated options dropped, `[]` and `null` and a missing field map to `remedies: []` without skipping the row, and `id` is the `RecallNumber`. Update the `maps a full row` expectation. See them fail. Then add `remedies?: string[]` to `Recall` and the mapper. _Requirements: 8.1, 8.2, 8.3, 12.1_
+
+- [x] 12. Claim message
+  - [x] 12.1 Write the failing `claim.test.ts` cases first: `claimMessage` returns `return`, `recall` or `warranty` with the titles, subjects and texts of requirements 9 and 10, remedy joins for one, two and three options, only unknown options, an empty list and a recall with no `remedies`, return over recall, and `claimNote` unchanged. Then add `claimMessage` to `claim.ts`. _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 10.1, 10.2, 10.3, 12.2_
+
+- [x] 13. Sheet wiring
+  - [x] 13.1 Write the failing `app.test.ts` cases first: a purchase that matches a fixture recall opens `Recall remedy request` with the recall number, title, link and remedy; `Not my model` brings back the warranty claim; an open return window opens `Return it` with the return text; the `Email` subject follows the kind; nothing is downloaded until `Add to calendar`, which saves the same file as before. Then use `claimMessage` in the `Claim reminder` handler. _Requirements: 9.2, 9.5, 9.6, 10.2, 10.4, 11.1, 11.2, 12.3_
+
+- [x] 14. e2e
+  - [x] 14.1 Update the e2e expectations the new wording changes in `apps/warranty-wraith/e2e` and add the Harkla recall message case. Not run by the agent. _Requirements: 12.4_
+
+- [x] 15. Gate for the amendment
+  - [x] 15.1 Run `bun run test`, `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`. _Requirements: 4.5_
