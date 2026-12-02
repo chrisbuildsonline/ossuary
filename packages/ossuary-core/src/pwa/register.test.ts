@@ -2,9 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerSw } from './register.ts';
 
-const fakeWorkers = (register: () => Promise<unknown>) => {
+const fakeWorkers = (register: () => Promise<unknown>, controller: object | null = null) => {
   const fn = vi.fn(register);
-  Object.defineProperty(navigator, 'serviceWorker', { value: { register: fn }, configurable: true });
+  const events = new EventTarget();
+  Object.defineProperty(navigator, 'serviceWorker', {
+    value: { register: fn, controller, addEventListener: events.addEventListener.bind(events), dispatchEvent: events.dispatchEvent.bind(events) },
+    configurable: true,
+  });
   return fn;
 };
 
@@ -25,6 +29,25 @@ describe('registerSw', () => {
     expect(register).not.toHaveBeenCalled();
     window.dispatchEvent(new Event('load'));
     expect(register).toHaveBeenCalledWith('./sw.js');
+  });
+
+  it('reloads once when a new build takes over a page an older build was serving, so nobody stays on an old build', () => {
+    vi.stubEnv('PROD', true);
+    fakeWorkers(async () => ({}), {});
+    const reload = vi.fn();
+    registerSw(reload);
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload on the first visit, when the first worker takes control', () => {
+    vi.stubEnv('PROD', true);
+    fakeWorkers(async () => ({}), null);
+    const reload = vi.fn();
+    registerSw(reload);
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('does nothing outside a production build', () => {
