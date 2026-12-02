@@ -20,7 +20,9 @@ the hooks and the custom agent, and built the summon feature task by task (see [
 On the launcher, type a name in the hero and press "Raise it": the summon page opens with that name and raises it
 by itself. (With no name it opens the summon page.) Only that button can ask for the raise, through this tab's
 session storage; a link with `?name=` only fills in the form, and an app already raised under the name is offered
-with "Open it" instead of being replaced. Name a thing that expires (or pick Passport, Gym pass,
+with "Open it" instead of being replaced. After a raise, "Copy share link" copies `summon.html#spec=...`, the spec
+compressed into the address; opening it fills the form and says who it came from, and nothing is raised or saved until
+the visitor presses "Raise it". Name a thing that expires (or pick Passport, Gym pass,
 Sourdough starter or Car inspection), give it one to four lifespans, a motif and a palette, and watch the bone spec
 build itself as JSON. Press "Raise it": bones fly out of the JSON and snap into an app frame, and three real checks
 tick in order:
@@ -39,13 +41,13 @@ an item, reload, open it in its own tab, go offline: it keeps working. "Download
 the same spec to `bun run bone-forge` to scaffold it as a fourth app folder. With reduced motion the finished frame
 and the three ticked checks appear at once.
 
-![The summon page: the form, the ritual frame running the new app and the bone spec JSON](docs/gallery/01-summon.png)
+![The summon page: the form, the ritual frame running the new app and the bone spec JSON](docs/gallery/02-summon.png)
 
 ## The three apps
 
 | | | |
 |---|---|---|
-| ![Pantry Reaper: candles burnt down to different heights](docs/gallery/02-pantry-reaper.png) | ![Warranty Wraith: ghosts fading with the time left and a recall match](docs/gallery/04-warranty-wraith.png) | ![Library Lich: hourglasses draining as loans come due](docs/gallery/05-library-lich.png) |
+| ![Pantry Reaper: candles burnt down to different heights](docs/gallery/04-pantry-reaper.png) | ![Warranty Wraith: ghosts fading with the time left and a recall match](docs/gallery/01-warranty-wraith.png) | ![Library Lich: hourglasses draining as loans come due](docs/gallery/06-library-lich.png) |
 
 All three open in a dark theme we call the crypt: a near-black stone background tinted with the app's own colour
 and bone-white text. You can see decay from across the room. A candle burns down to a stub, a ghost fades, an
@@ -243,11 +245,11 @@ What Kiro did, with the evidence:
   same way earlier, in a session that predates the run logs.
 - **Built features spec first, test first.** The custom agent `bone-builder` amends a spec, writes the failing test,
   sees it fail, writes the code, runs the whole suite and ticks the task. That is how Kiro built the summon feature
-  (`summon-build-1.txt` to `summon-build-5.txt`), all four rounds of juror fixes (`summon-fix-1.txt`,
-  `summon-fix-2.txt`, `hero-raise.txt`, `app-wording.txt`, `warn-now.txt`, `app-look.txt`) and the "Warn me" alerts (`stage-alerts.txt`), all in
+  (`summon-build-1.txt` to `summon-build-5.txt`), all five rounds of juror fixes (`summon-fix-1.txt`,
+  `summon-fix-2.txt`, `hero-raise.txt`, `app-wording.txt`, `warn-now.txt`, `app-look.txt`, `finale.txt`, `share-link.txt`) and the "Warn me" alerts (`stage-alerts.txt`), all in
   `docs/kiro-runs/`.
 - **Agent hooks that fire.** `userPromptSubmit`, `postToolUse` and `stop` hooks log each firing to
-  `docs/kiro-runs/hook-log.txt`: 7, 734 and 7 times over seven runs (three pairs ran at the same time, so their lines interleave).
+  `docs/kiro-runs/hook-log.txt`: 9, 1,048 and 9 times over nine runs (four pairs ran at the same time, so their lines interleave).
 - **Walls.** Five exact commands, no write or shell trust, no access to the scripts and configs those commands run.
   Every other command it tried (`cat >>`, `echo`, `echo skip`) was refused and logged.
 - **Share.** 37% of the repo's lines by `git blame`, 31% of the code and tests (details below).
@@ -269,8 +271,8 @@ the CLI as the only commands the agent may run. Kiro powers were not used; bone-
 | Steering | 3 always-included files in `.kiro/steering/`: product (the no-domain-words rule), tech (pure engine, tests first, local-first) and structure (dependency direction) |
 | IDE hooks | 3 in `.kiro/hooks/`, written for the Kiro IDE's on-save trigger: the core boundary check, the engine tests and bone spec validation. We built with the CLI, so they were never run in the IDE; in the CLI the same three scripts are the agent's allowed commands |
 | MCP | bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`): `validate_spec`, `preview_countdown`, `scaffold_app`. Kiro used it to scaffold Library Lich |
-| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature, four rounds of juror fixes and stage alerts |
-| Agent hooks | `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks. They only append a line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`, using git and coreutils. Over the seven runs since they were added (three pairs ran at the same time) they fired 7, 734 and 7 times |
+| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature, five rounds of juror fixes and stage alerts |
+| Agent hooks | `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks. They only append a line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`, using git and coreutils. Over the nine runs since they were added (four pairs ran at the same time) they fired 9, 1,048 and 9 times |
 | Property-based tests | fast-check in 22 test files: the engine, the schema, the store, the spec builder's stage thresholds, bone-forge |
 | Run logs | every kiro-cli call of this round, unedited, in `docs/kiro-runs/` (header, prompt, stdout, stderr with each tool call) |
 
@@ -310,6 +312,8 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | A logged, real `scaffold_app` call through the bone-forge MCP server (the scratch app folder was removed afterwards) | Kiro | `9701a24` | `scaffold-passport-keeper.txt` |
 | Fourth juror's fixes: "Warn me" sends the most urgent item at once; a typed name gets its own motif and palette; clearer ghost cards; a short "Add" label that fits, with the full accessible name | Kiro | `5eed696` to `4cb851b` | `warn-now.txt`, `app-look.txt` |
 | No focus ring on the frame heading that takes focus after a raise (a landing point, not a control); two e2e expectations | Claude | `22c324d`, inside `2bc7ce5` and `4cb851b` | |
+| Fifth juror's asks: the raise as a full-screen finale (JSON keys fly into the parts they build, the app grows to fill the screen and settles back, the checks stay visible); the summon page opens at the top; check numbers as real text; a share link that carries the spec in the URL hash and raises only on a click | Kiro | `f9b4757` to `9481386` | `finale.txt`, `share-link.txt` |
+| Launcher, docs and thumbnails lead with the recall check and the claim; "Each app is one bone.json"; exact Library Lich wording; the check number kept inline for innerText | Claude (steering lines by Kiro, `steering-lich.txt`) | `f82f7bb`, `f9380e2`, `e3a94bc` | |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
 17,601 of 47,534 lines (37%): 5,469 of the 5,663 lines of `.kiro/` (the rest are task ticks committed with code)

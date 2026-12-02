@@ -28,13 +28,14 @@ click away:
 
 - **Raise a new app** (`apps/launcher/summon.html`). Name a thing that expires (Passport, Gym pass, Sourdough
   starter, Car inspection, or your own), give it one to four lifespans, a motif and a palette, and watch the bone spec
-  build itself as JSON. Press "Raise it": bones fly out of the JSON and snap into an app frame, and three real checks
-  tick. The spec is validated with the same `parseBoneSpec` that bone-forge uses; the core boundary rules of the Kiro
+  build itself as JSON. Press "Raise it": the JSON keys fly into the parts of the app they build, the app grows to fill
+  the screen and settles back, and three real checks tick. The spec is validated with the same `parseBoneSpec` that bone-forge uses; the core boundary rules of the Kiro
   hook run in the browser over the core's own source (`scripts/boundary-rules.ts`); the engine counts a first item.
   Then the frame runs the real bone-forge template app on that spec, with its items in IndexedDB on the device
   (`tools/bone-forge/template/src/app.ts`), starting with three sample items, one already a ghost
   (`apps/launcher/src/summon/samples.ts`). It survives a reload, opens in its own tab and works offline
-  (`apps/launcher/e2e/summon.spec.ts`). "Download bone.json" hands the same spec to bone-forge.
+  (`apps/launcher/e2e/summon.spec.ts`). "Download bone.json" hands the same spec to bone-forge, and "Copy share link" puts it, compressed, in the address
+  (`apps/launcher/src/summon/share.ts`); a shared link only fills the form, and nothing is saved until "Raise it" is pressed.
 - **Pantry Reaper** (`apps/pantry-reaper`) tracks food. It maps 640 foods from the public USDA FoodKeeper data
   (`apps/pantry-reaper/SOURCE.md`, CC0) to a shelf life per storage method, counts down to spoilage, and explains each
   date with a trace of the rule that set it. Move buttermilk from the fridge to the freezer and the date jumps 83 days
@@ -73,9 +74,10 @@ same server.
 (`.kiro/agents/bone-builder.json`, written by kiro-cli), takes a spec's `.kiro/specs/stage-alerts/tasks.md` (or another) and does each task in order: amend
 the spec when the ask is new, write the failing test, see it fail, write the code, run the whole suite, tick the
 task. That is how Kiro built the summon feature (`docs/kiro-runs/summon-build-1.txt` to
-`docs/kiro-runs/summon-build-5.txt`), all four rounds of fixes our own jurors asked for
+`docs/kiro-runs/summon-build-5.txt`), all five rounds of fixes our own jurors asked for
 (`docs/kiro-runs/summon-fix-1.txt`, `docs/kiro-runs/summon-fix-2.txt`, `docs/kiro-runs/hero-raise.txt`,
-`docs/kiro-runs/app-wording.txt`, `docs/kiro-runs/warn-now.txt`, `docs/kiro-runs/app-look.txt`) and the "Warn me" alerts from a new spec (`docs/kiro-runs/stage-alerts.txt`). The
+`docs/kiro-runs/app-wording.txt`, `docs/kiro-runs/warn-now.txt`, `docs/kiro-runs/app-look.txt`, `docs/kiro-runs/finale.txt`,
+`docs/kiro-runs/share-link.txt`) and the "Warn me" alerts from a new spec (`docs/kiro-runs/stage-alerts.txt`). The
 jurors' finds were real: a green tick next to "76 core files mention name", then "4 core files mention smoke,
 battery" (words from the candle motif's art), a typed name that kept Passport's 10 years, a 4-month item reading "Last
 days", small bones and an empty app at the end. It also
@@ -84,7 +86,7 @@ CSS, and the launcher hero (`docs/kiro-runs/summon-spec-effects.txt`).
 
 **Agent hooks that fire.** `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks that only append a
 line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`. Since they were added they fired
-7, 734 and 7 times (userPromptSubmit, postToolUse, stop), one prompt and one stop per run over seven bone-builder runs; three pairs of those runs ran at the same time, so their lines interleave.
+9, 1,048 and 9 times (userPromptSubmit, postToolUse, stop), one prompt and one stop per run over nine bone-builder runs; four pairs of those runs ran at the same time, so their lines interleave.
 
 **Walls around the agent.** It may run five exact commands (`bun run test`, `bun run test:one`,
 `bun run typecheck`, `bun run hook:boundary`, `bun run hook:spec`), may not write the scripts or test configs those
