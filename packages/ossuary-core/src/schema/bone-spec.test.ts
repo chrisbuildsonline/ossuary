@@ -254,11 +254,22 @@ describe('parseBoneSpec: theme, copy and root keys', () => {
     expect(edit(widgetSpec, (s) => (s.theme.radius = 4))).toEqual([{ path: 'theme.radius', message: 'Unknown key "radius".' }]);
   });
 
-  it('accepts only the three copy keys, each up to 80 characters', () => {
+  it('accepts only the four copy keys, each up to 80 characters', () => {
     expect(edit(widgetSpec, (s) => (s.copy.footer = 'x'))).toEqual([{ path: 'copy.footer', message: 'Unknown key "footer".' }]);
     expect(edit(widgetSpec, (s) => (s.copy.addLabel = 'x'.repeat(81)))).toEqual([
       { path: 'copy.addLabel', message: 'Must be at most 80 characters.' },
     ]);
+  });
+
+  it('accepts an optional copy.doneLabel for the primary action of the detail screen, up to 80 characters', () => {
+    expect(edit(widgetSpec, (s) => (s.copy.doneLabel = 'Finished with it'))).toEqual([]);
+    expect(edit(widgetSpec, (s) => (s.copy.doneLabel = 'x'.repeat(81)))).toEqual([
+      { path: 'copy.doneLabel', message: 'Must be at most 80 characters.' },
+    ]);
+    const spec: Loose = copyOf(widgetSpec);
+    spec.copy = { ...spec.copy, doneLabel: 'Finished with it' };
+    const r = parseBoneSpec(spec);
+    expect(r.ok && r.value.copy?.doneLabel).toBe('Finished with it');
   });
 
   it('rejects unknown keys at any depth except inside a table', () => {

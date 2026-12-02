@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 // Runs against the placeholder bone.json. Not copied into generated apps.
 import 'fake-indexeddb/auto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { openStore } from '@ossuary/core/store';
 import { parseBoneSpec } from '@ossuary/core/schema';
 import type { AlertEnv, OssField } from '@ossuary/core/ui';
@@ -222,6 +224,39 @@ describe('template app: detail', () => {
     expect(detail()?.querySelectorAll('oss-lifespan')).toHaveLength(boneSpec.lifespans.length);
     expect(detail()?.querySelector('oss-trace')).not.toBeNull();
     expect(primaryPill().map((b) => b.textContent)).toEqual(['Done']);
+  });
+
+  it('is the same file, byte for byte, as Library Lich\'s app.ts, which keeps it as scaffolded', () => {
+    // Vitest runs from the repo root; under happy-dom import.meta.url is not a file URL.
+    const template = readFileSync(join(process.cwd(), 'tools/bone-forge/template/src/app.ts'), 'utf8');
+    const lich = readFileSync(join(process.cwd(), 'apps/library-lich/src/app.ts'), 'utf8');
+    expect(lich === template).toBe(true);
+  });
+
+  it('gives Library Lich, which runs this same app.ts, the "Returned" label from its own bone.json', async () => {
+    const lich = parseBoneSpec(JSON.parse(readFileSync(join(process.cwd(), 'apps/library-lich/bone.json'), 'utf8')));
+    if (!lich.ok) throw new Error(JSON.stringify(lich.error));
+    expect(lich.value.copy?.doneLabel).toBe('Returned');
+    const title = lich.value.entity.titleField;
+    const start = lich.value.lifespans[0]?.startField ?? '';
+    const indexedDB = new IDBFactory();
+    const opened = await openStore(lich.value, { newId: () => 'b1', nowIso: () => '2026-11-18T08:00:00.000Z', indexedDB });
+    if (!opened.ok) throw new Error('store did not open');
+    const created = await opened.value.create({ [title]: 'Dracula', [start]: '2026-11-10' });
+    if (!created.ok) throw new Error(JSON.stringify(created.error));
+    opened.value.close();
+    app = await mountApp(document.body, deps(indexedDB, { spec: lich.value }));
+    await openItem('Dracula');
+    expect(primaryPill().map((b) => b.textContent)).toEqual(['Returned']);
+  });
+
+  it('labels the primary action with copy.doneLabel from the spec, and keeps "Done" when the spec has none', async () => {
+    expect(boneSpec.copy?.doneLabel).toBeUndefined();
+    const parsed = parseBoneSpec({ ...boneSpec, copy: { ...boneSpec.copy, doneLabel: 'Finished with it' } });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    app = await mountApp(document.body, deps(await seeded(sample), { spec: parsed.value }));
+    await openItem('Blue box');
+    expect(primaryPill().map((b) => b.textContent)).toEqual(['Finished with it']);
   });
 
   it('exports the item to a calendar file', async () => {

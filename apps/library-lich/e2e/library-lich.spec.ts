@@ -1,5 +1,5 @@
 // The dev-server flow (library-lich project) on a returning visit, so the store starts empty: the empty state, adding
-// books, the stage each one lands in, the detail with its trace, the calendar file, Done with Undo and the phone tab
+// books, the stage each one lands in, the detail with its trace, the calendar file, Returned with Undo and the phone tab
 // bar. Every test fails on a console error or a request that leaves the machine.
 import { readFileSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
@@ -76,11 +76,11 @@ test('the detail shows the due day, the trace, and saves it to the calendar', as
   expect(events.map((e) => new ICAL.Event(e).summary)).toEqual([expect.stringContaining('Moby-Dick')]);
 });
 
-test('Done takes a returned book off the list, and Undo brings it back', async ({ page }) => {
+test('Returned takes a returned book off the list, and Undo brings it back', async ({ page }) => {
   await page.goto('/');
   await addBook(page, { title: 'Jane Eyre', borrowedDaysAgo: 2 });
   await item(page, 'Jane Eyre').click();
-  await page.getByRole('button', { name: 'Done' }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Returned', exact: true }).filter({ visible: true }).first().click();
   await expect(page.locator('oss-toast .toast')).toContainText('Done with Jane Eyre');
   await expect(item(page, 'Jane Eyre')).toHaveCount(0);
   await page.locator('oss-toast .toast').getByRole('button', { name: 'Undo' }).click();

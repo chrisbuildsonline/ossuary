@@ -86,6 +86,7 @@
   "copy": {
     "emptyTitle": "No books haunting you yet.",
     "emptyBody": "Add a book you borrowed to see the day it is due back.",
-    "addLabel": "Add book"
+    "addLabel": "Add book",
+    "doneLabel": "Returned"
   }
 }

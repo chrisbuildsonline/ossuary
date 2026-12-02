@@ -780,6 +780,11 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 80
+        },
+        "doneLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
         }
       },
       "additionalProperties": false

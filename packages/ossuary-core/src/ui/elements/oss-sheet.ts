@@ -1,7 +1,9 @@
 // <oss-sheet>: add/edit sheet generated from spec fields (hidden ones skipped), with a live preview. Emits oss-save { id?, values } and oss-cancel.
+// showText() opens the same sheet around a block of text with action buttons; it emits oss-sheet-action { id } and oss-cancel.
 import { type Now, evaluate } from '../../engine/evaluate';
 import type { BoneSpec } from '../../schema/bone-spec';
 import type { Item } from '../../schema/item';
+import type { GlyphName } from '../glyphs';
 import { OssElement, define, h } from './base';
 import { dialogCss, openModal } from './dialog';
 import './oss-button';
@@ -11,6 +13,21 @@ import type { OssField } from './oss-field';
 import './oss-pill';
 import { toneCss } from './oss-pill';
 import { expiresLine, otherCss, otherLine } from './preview';
+
+/** One foot control of a text sheet: a button that emits its id, or, with `href`, a real link. */
+export interface SheetAction {
+  id: string;
+  label: string;
+  icon?: GlyphName;
+  href?: string;
+  primary?: boolean;
+}
+
+export interface SheetText {
+  title: string;
+  text: string;
+  actions: readonly SheetAction[];
+}
 
 export class OssSheet extends OssElement {
   static override styles = `
@@ -27,6 +44,22 @@ ${otherCss}
 .source { margin: 0; font: var(--t-caption); color: var(--text-3); }
 .preview .others { grid-column: 1 / -1; margin-top: var(--s-2); }
 form { display: grid; gap: var(--s-5); }
+.text {
+  margin: 0; padding: var(--s-4); border-radius: var(--r-lg); background: var(--surface-sunken); color: var(--text);
+  font: var(--t-body); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.text:focus-visible { outline: var(--focus); outline-offset: 2px; }
+.status { min-height: 18px; margin: var(--s-3) 0 0; font: var(--t-caption); color: var(--text-2); }
+.foot.actions { flex-wrap: wrap; }
+.link-button {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px;
+  padding: 0 var(--s-4); border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--shadow-1); color: var(--text);
+  font: var(--t-label); font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.link-button:hover { box-shadow: var(--shadow-2); }
+.link-button:active { transform: scale(.98); }
+.link-button:focus-visible { outline: var(--focus); outline-offset: 2px; }
 `;
 
   #spec?: BoneSpec;
@@ -97,6 +130,48 @@ form { display: grid; gap: var(--s-5); }
     this.root.replaceChildren(dialog);
     this.#preview();
     this.#release = openModal(dialog, () => this.cancel(), fields[0]);
+  }
+
+  /**
+   * Opens the sheet around a block of text (line breaks kept) with one foot control per action. An action without `href`
+   * is a button that emits oss-sheet-action { id } and leaves the sheet open; one with `href` is a real link. Focus starts
+   * on the first control; Escape and Close emit oss-cancel and give focus back to whatever had it before.
+   */
+  showText({ title, text, actions }: SheetText): void {
+    this.#release?.();
+    const titleId = 'sheet-title';
+    const close = h('oss-button', { variant: 'icon', icon: 'close', label: 'Close' });
+    close.addEventListener('click', () => this.cancel());
+    const controls = actions.map((a) => {
+      if (a.href !== undefined) return h('a', { class: 'link-button', href: a.href }, a.label);
+      const button = h('oss-button', { variant: a.primary ? 'primary' : 'ghost', icon: a.icon }, a.label);
+      button.addEventListener('click', () => this.emit('oss-sheet-action', { id: a.id }));
+      return button;
+    });
+    const dialog = h(
+      'dialog',
+      { class: 'side', 'aria-labelledby': titleId },
+      h('div', { class: 'grabber', 'aria-hidden': 'true' }),
+      h('div', { class: 'head' }, h('h2', { id: titleId }, title), close),
+      h('div', { class: 'scroll' }, h('p', { class: 'text', tabindex: '-1' }, text), h('p', { class: 'status', role: 'status' })),
+      h('div', { class: 'foot actions' }, controls),
+    );
+    this.root.replaceChildren(dialog);
+    this.#release = openModal(dialog, () => this.cancel(), controls[0]);
+  }
+
+  /** Shows `message` in the status line of an open text sheet (for example "Copied"). */
+  say(message: string): void {
+    const status = this.open ? this.root.querySelector('.status') : null;
+    if (status) status.textContent = message;
+  }
+
+  /** Selects the whole text of an open text sheet, so it can be copied by hand. */
+  selectText(): void {
+    const body = this.open ? this.root.querySelector<HTMLElement>('.text') : null;
+    if (!body) return;
+    body.focus();
+    this.ownerDocument.getSelection()?.selectAllChildren(body);
   }
 
   /** Validates through the engine. Invalid: errors beside fields and focus on the first. Valid: emits oss-save and closes. */

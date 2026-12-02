@@ -14,7 +14,7 @@ describe('bone.json', () => {
   it('parses with the pantry-reaper id and copy', () => {
     expect(parsed.ok).toBe(true);
     expect(spec.id).toBe('pantry-reaper');
-    expect(spec.copy).toEqual({ emptyTitle: "Nothing's dying yet.", addLabel: 'Add food' });
+    expect(spec.copy).toEqual({ emptyTitle: "Nothing's dying yet.", addLabel: 'Add food', doneLabel: 'Used it' });
   });
 
   it('declares name, a hidden food_id, storage and bought', () => {

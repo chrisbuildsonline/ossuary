@@ -131,7 +131,7 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
   shell.spec = boneSpec;
 
   const addButton = el('oss-button', { variant: 'primary', slot: 'primary', hidden: '' }, boneSpec.copy?.addLabel ?? 'Add item');
-  const doneButton = el('oss-button', { variant: 'primary', slot: 'primary', hidden: '' }, 'Done');
+  const doneButton = el('oss-button', { variant: 'primary', slot: 'primary', hidden: '' }, boneSpec.copy?.doneLabel ?? 'Done');
 
   const headline = el('h1', { tabindex: '-1' });
   const support = el('p');

@@ -34,7 +34,7 @@ export { OssLifespan } from './elements/oss-lifespan';
 export { type ListEntry, OssList, groupEntries } from './elements/oss-list';
 export { OssNote } from './elements/oss-note';
 export { OssPill } from './elements/oss-pill';
-export { OssSheet } from './elements/oss-sheet';
+export { OssSheet, type SheetAction, type SheetText } from './elements/oss-sheet';
 export { OssShell } from './elements/oss-shell';
 export { OssToast } from './elements/oss-toast';
 export { OssTrace } from './elements/oss-trace';

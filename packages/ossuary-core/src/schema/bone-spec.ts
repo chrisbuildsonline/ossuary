@@ -29,7 +29,10 @@ const entitySchema = z
   .object({ titleField: ref, summaryFields: z.array(ref).max(3).optional(), fields: fieldsSchema })
   .strict();
 
-const copySchema = z.object({ emptyTitle: text.optional(), emptyBody: text.optional(), addLabel: text.optional() }).strict();
+/** Words the app shows. `doneLabel` is the primary action of the detail screen; each app keeps its own default. */
+const copySchema = z
+  .object({ emptyTitle: text.optional(), emptyBody: text.optional(), addLabel: text.optional(), doneLabel: text.optional() })
+  .strict();
 
 const kindNeeds = { date: 'a date field', number: 'a number field', lookup: 'an enum or text field' } as const;
 

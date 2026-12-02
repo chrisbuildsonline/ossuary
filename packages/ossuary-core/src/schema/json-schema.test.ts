@@ -33,6 +33,12 @@ describe('boneSpecJsonSchema', () => {
     expect(lifespan.required).not.toContain('endWord');
   });
 
+  it('lets copy carry an optional doneLabel of 1 to 80 characters', () => {
+    const copy = (boneSpecJsonSchema as { properties: { copy: { properties: Record<string, unknown>; required?: string[] } } }).properties.copy;
+    expect(copy.properties.doneLabel).toEqual({ type: 'string', minLength: 1, maxLength: 80 });
+    expect(copy.required ?? []).not.toContain('doneLabel');
+  });
+
   it('describes the structure and says the cross-field checks are not in it', () => {
     const schema = boneSpecJsonSchema as {
       title: string;

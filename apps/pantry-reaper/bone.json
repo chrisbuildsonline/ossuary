@@ -61,7 +61,7 @@
     "emptyArt": "candle-jar-moon",
     "wordmark": "Pantry Reaper"
   },
-  "copy": { "emptyTitle": "Nothing's dying yet.", "addLabel": "Add food" },
+  "copy": { "emptyTitle": "Nothing's dying yet.", "addLabel": "Add food", "doneLabel": "Used it" },
   "sources": [
     {
       "id": "usda_foodkeeper",
