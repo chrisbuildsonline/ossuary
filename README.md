@@ -278,7 +278,7 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | The clip-path parsing in one of those e2e tests | Claude | inside `4fce17c` | |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
-15,537 of 45,227 lines (34%): 5,097 of the 5,291 lines of `.kiro/` (the rest are task ticks committed with code)
+15,537 of 45,250 lines (34%): 5,097 of the 5,291 lines of `.kiro/` (the rest are task ticks committed with code)
 and 10,388 of 37,614 lines of code and tests (28%). By
 feature: Kiro wrote every spec, the steering, the hooks and the agent (logged in `docs/kiro-runs/`: the
 `summon-an-app` spec and its amendments, `stage-alerts`, the steering update, the agent and its hooks; the ten earlier

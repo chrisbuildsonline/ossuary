@@ -111,9 +111,9 @@ and the agent's allowlist is exact commands only. Three times the agent tried so
 
 ## Accomplishments
 
-Measured test counts from one full `bun run test` run: 1,526 unit and property tests in 136 files, all
-passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 914 tests
-each). `bun run e2e` adds 207 Playwright tests that drive the three apps, the summon flow, the launcher and the
+Measured test counts from one full `bun run test` run: 1,671 unit and property tests in 142 files, all
+passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 1,020 tests
+each). `bun run e2e` adds 213 Playwright tests that drive the three apps, the summon flow, the launcher and the
 component gallery in a real browser, with axe at desktop and phone sizes.
 
 Library Lich took one Kiro call: kiro-cli read the spec, called bone-forge's `validate_spec` and then `scaffold_app`,
