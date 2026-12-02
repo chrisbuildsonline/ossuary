@@ -6,6 +6,7 @@ import { ensureDocumentTokens } from '../../../../packages/ossuary-core/src/ui/s
 import '../../../../packages/ossuary-core/src/ui/elements/oss-note.ts';
 import { type App, type AppDeps, mountApp } from '../../../../tools/bone-forge/template/src/app';
 import { type SpecStorage, loadSpec } from './saved';
+import { buildSamples } from './samples';
 
 export interface SummonedDeps {
   /** The page's query string. Defaults to the location's. */
@@ -63,5 +64,7 @@ export async function startSummoned(root: HTMLElement, deps: SummonedDeps = {}):
     clock: deps.clock ?? (() => new Date()),
     newId: deps.newId ?? (() => crypto.randomUUID()),
     indexedDB: deps.indexedDB,
+    // The first visit shows one item that is fine, one that is ending and one that is dead, so the decay is seen at once.
+    samples: (today) => buildSamples(spec, today),
   });
 }

@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../packages/ossuary-core/node_modules/fake-indexeddb/auto';
 import { IDBFactory } from '../../../../packages/ossuary-core/node_modules/fake-indexeddb';
 import type { BoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
+import { validateItem } from '../../../../packages/ossuary-core/src/schema/index.ts';
 import type { AppDeps } from '../../../../tools/bone-forge/template/src/app';
 import { buildSpec } from './build-spec';
 import { palettes, presets } from './presets';
+import { buildSamples } from './samples';
 import { type SpecStorage, saveSpec, savedKey } from './saved';
 import { appIdFrom, startSummoned } from './summoned';
 
@@ -126,9 +128,38 @@ describe('summoned page: an app to run', () => {
     expect(mount.mock.calls[0]?.[1].spec?.name).toBe('Held in memory');
   });
 
+  it('passes three samples built from the spec, dated from the day it is given', async () => {
+    const storage = memory();
+    const spec = specFor('Passport');
+    saveSpec(spec, storage);
+    const mount = fakeMount();
+    await startSummoned(root, { search: '?app=passport', storage, mount, clock });
+    const samples = mount.mock.calls[0]?.[1].samples;
+    expect(samples).toBeTypeOf('function');
+    const items = samples?.('2026-12-01') ?? [];
+    expect(items).toEqual(buildSamples(spec, '2026-12-01'));
+    expect(items).toHaveLength(3);
+  });
+
+  it('gives the template samples it can store for the very spec it mounts, for every preset', async () => {
+    for (const [i, p] of presets.entries()) {
+      const storage = memory();
+      const spec = specFor(p.name, i);
+      saveSpec(spec, storage);
+      const mount = fakeMount();
+      await startSummoned(root, { search: `?app=${spec.id}`, storage, mount, clock });
+      const deps = mount.mock.calls[0]?.[1];
+      const items = deps?.samples?.('2026-12-01') ?? [];
+      expect(items, p.name).toHaveLength(3);
+      for (const item of items) expect(validateItem(deps?.spec as BoneSpec, item).ok, p.name).toBe(true);
+    }
+  });
+
   it('mounts the real template app with it: its name, its labels and its add button', async () => {
     const storage = memory();
     saveSpec(specFor('Passport'), storage);
+    // This test looks at the empty state, so this app counts as visited and gets no samples.
+    localStorage.setItem('ossuary:passport:visited', '1');
     const app = await startSummoned(root, { search: '?app=passport', storage, clock, newId: () => 'id-1', indexedDB: new IDBFactory() });
     try {
       expect(root.querySelector('oss-shell')).not.toBeNull();
