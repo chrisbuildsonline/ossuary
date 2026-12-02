@@ -1,0 +1,28 @@
+# kiro-cli run: mcp-library-lich
+# date: 2026-12-02T04:59:34.500Z
+# command: kiro-cli chat --no-interactive --trust-tools=fs_read,@bone-forge/validate_spec,@bone-forge/preview_countdown "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: 764af4b
+# exit code: 0  duration: 14.1 s
+
+## prompt
+Read apps/library-lich/bone.json. Call the bone-forge MCP tool validate_spec with its contents, then the bone-forge MCP tool preview_countdown with that spec for one example loan borrowed on 2026-11-20, as of 2026-12-02. Do not create or edit any file and do not call scaffold_app (the app already exists). Report what the two tools returned: whether the spec is valid, and the loan's due day, days left and stage.
+
+## stdout
+**validate_spec:** The spec is valid. The tool returned `ok: library-lich`.
+
+**preview_countdown:** I used an example loan borrowed on 2026-11-20, evaluated as of 2026-12-02, with no `loan_days` set. The tool returned "Loan ends 2026-12-11, 9 days left, On loan (primary)".
+
+- **Due day:** 2026-12-11. That is 21 days after the borrow date, the spec's default loan period.
+- **Days left:** 9.
+- **Stage:** "On loan". It becomes "Due soon" when 3 days are left.
+
+I didn't create or edit any files, and I didn't call `scaffold_app`.
+
+## stderr
+[tool] Reading bone.json:1
+[tool] status: Completed
+[tool] Running: @bone-forge/validate_spec
+[tool] Running: @bone-forge/preview_countdown
+[tool] status: Completed
+[tool] status: Completed
