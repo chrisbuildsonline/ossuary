@@ -13,7 +13,26 @@ describe('claimNote', () => {
         'Its warranty runs until 5 November 2027.',
         '',
         'Please let me know how to get it repaired or replaced.',
-        'My receipt is attached.',
+        'I can provide my receipt.',
+      ].join('\n'),
+    );
+  });
+
+  it('never says a receipt is attached, because nothing is', () => {
+    expect(claimNote(full, '2027-11-05')).not.toMatch(/attached/i);
+  });
+
+  it('leaves out the model line when the item has no model and keeps every other line', () => {
+    const { model: _, ...noModel } = full;
+    expect(claimNote(noModel, '2027-11-05')).toBe(
+      [
+        'Hello,',
+        '',
+        'I would like to make a warranty claim for my DREO space heater, bought at Corner shop on 5 November 2026 for $49.90.',
+        'Its warranty runs until 5 November 2027.',
+        '',
+        'Please let me know how to get it repaired or replaced.',
+        'I can provide my receipt.',
       ].join('\n'),
     );
   });

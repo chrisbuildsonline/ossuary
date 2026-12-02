@@ -111,7 +111,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
   return node;
 }
 
-const DONE_LABEL = 'Done with it';
+const DONE_LABEL = boneSpec.copy?.doneLabel ?? 'Done with it';
 const idsOf = (v: Item) => String(v.recalls_dismissed ?? '').split(/\s+/).filter(Boolean);
 
 /** The item's values with the dismissed recall ids set to `ids`; the field is left out when there are none. */
@@ -293,19 +293,23 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     calendar.addEventListener('click', () => {
       saveCalendar(boneSpec, [{ id: entry.id, values: v }], now(), { show: (m) => say(m) }, deps.download ?? downloadText);
     });
-    // Claim reminder: the warranty alone, with the claim note as the event text, while the warranty is still live.
+    // Claim reminder: the written claim in a sheet, to copy, email or put in the calendar, while the warranty is still live.
     const warranty = entry.evaluation.lifespans.find((l) => l.lifespanId === 'warranty');
     const claim = el('oss-button', { variant: 'ghost', icon: 'calendar', 'data-action': 'claim' }, 'Claim reminder');
     claim.addEventListener('click', () => {
-      // The alarms say what they are for: "Warranty claim: Acme kettle: 30 days left to claim".
-      const lifespans = boneSpec.lifespans
-        .filter((l) => l.id === 'warranty')
-        .map((l) => ({ ...l, stages: l.stages.map((s) => (s.enterAtDays === undefined ? s : { ...s, label: `${s.enterAtDays} days left to claim` })) }));
-      const spec = { ...boneSpec, lifespans };
-      const values = { ...v, [boneSpec.entity.titleField]: `Warranty claim: ${titleOf(boneSpec, v)}` };
-      const { ics } = exportIcs(spec, [{ id: entry.id, values }], { now: now(), describe: (_, l) => claimNote(v, l.expiresAt) });
-      (deps.download ?? downloadText)(`${boneSpec.id}-claim.ics`, ics, 'text/calendar');
-      say('Claim reminder saved');
+      if (!warranty) return;
+      const note = claimNote(v, warranty.expiresAt);
+      const subject = `Warranty claim: ${titleOf(boneSpec, v)}`;
+      claimOpen = { entry, note };
+      sheet.showText({
+        title: 'Claim reminder',
+        text: note,
+        actions: [
+          { id: 'copy', label: 'Copy', primary: true },
+          { id: 'email', label: 'Email', href: `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(note)}` },
+          { id: 'calendar', label: 'Add to calendar', icon: 'calendar' },
+        ],
+      });
     });
     const actions = [calendar, ...(warranty && warranty.stage.tone !== 'dead' ? [claim] : []), edit];
     const title = el('h1', { tabindex: '-1' }, titleOf(boneSpec, v));
@@ -361,6 +365,53 @@ export async function mountApp(root: HTMLElement, deps: AppDeps): Promise<App> {
     const run = undo;
     undo = undefined;
     void run?.();
+  });
+
+  /** The purchase and message of the open claim sheet; undefined while the sheet is closed or holds a form. */
+  let claimOpen: { entry: ListEntry; note: string } | undefined;
+
+  /** The claim reminder file: the warranty alone, with the claim note as the event text. */
+  function saveClaim({ entry, note }: { entry: ListEntry; note: string }): void {
+    const v = entry.values;
+    // The alarms say what they are for: "Warranty claim: Acme kettle: 30 days left to claim".
+    const lifespans = boneSpec.lifespans
+      .filter((l) => l.id === 'warranty')
+      .map((l) => ({ ...l, stages: l.stages.map((s) => (s.enterAtDays === undefined ? s : { ...s, label: `${s.enterAtDays} days left to claim` })) }));
+    const spec = { ...boneSpec, lifespans };
+    const values = { ...v, [boneSpec.entity.titleField]: `Warranty claim: ${titleOf(boneSpec, v)}` };
+    const { ics } = exportIcs(spec, [{ id: entry.id, values }], { now: now(), describe: () => note });
+    (deps.download ?? downloadText)(`${boneSpec.id}-claim.ics`, ics, 'text/calendar');
+    say('Claim reminder saved');
+  }
+
+  /** Copy: the clipboard when the browser allows it, else the text is selected so it can be copied by hand. */
+  async function copyClaim(note: string): Promise<void> {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(note);
+      sheet.say('Copied');
+    } catch {
+      sheet.selectText();
+      sheet.say('Select the text and copy it');
+    }
+  }
+
+  sheet.addEventListener('oss-sheet-action', (e) => {
+    const open = claimOpen;
+    if (!open) return;
+    const { id } = (e as CustomEvent<{ id: string }>).detail;
+    if (id === 'copy') void copyClaim(open.note);
+    if (id === 'calendar') saveClaim(open);
+  });
+  sheet.addEventListener('oss-cancel', () => {
+    if (!claimOpen) return;
+    claimOpen = undefined;
+    // The detail may have been drawn again while the sheet was open; focus goes to the button on screen.
+    const live = detail.querySelector<HTMLElement>('[data-action="claim"]');
+    if (live && !live.contains(document.activeElement)) live.focus();
+  });
+  sheet.addEventListener('oss-save', () => {
+    claimOpen = undefined;
   });
 
   function go(id: string | undefined): void {

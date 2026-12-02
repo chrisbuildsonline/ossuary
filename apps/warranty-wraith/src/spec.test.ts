@@ -22,7 +22,7 @@ describe('bone.json', () => {
     expect(r.ok).toBe(true);
     expect(boneSpec.id).toBe('warranty-wraith');
     expect(boneSpec.name).toBe('Warranty Wraith');
-    expect(boneSpec.copy).toEqual({ emptyTitle: 'No ghosts in the drawer yet.', addLabel: 'Add purchase' });
+    expect(boneSpec.copy).toEqual({ emptyTitle: 'No ghosts in the drawer yet.', addLabel: 'Add purchase', doneLabel: 'Returned or replaced' });
     expect(boneSpec.lifespans.map((l) => [l.id, l.label, l.startField, l.rules ?? []])).toEqual([
       ['return_window', 'Return window', 'bought', []],
       ['warranty', 'Warranty', 'bought', []],

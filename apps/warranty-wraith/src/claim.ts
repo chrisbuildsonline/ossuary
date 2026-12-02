@@ -19,6 +19,6 @@ export function claimNote(values: Item, warrantyEnds: string): string {
     `Its warranty runs until ${longDay(warrantyEnds)}.`,
     '',
     'Please let me know how to get it repaired or replaced.',
-    'My receipt is attached.',
+    'I can provide my receipt.',
   ].join('\n');
 }

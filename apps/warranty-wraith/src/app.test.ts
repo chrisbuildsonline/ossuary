@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
 import { openStore } from '@ossuary/core/store';
-import type { AlertEnv, OssBanner, OssField, OssLifespan, OssTrace } from '@ossuary/core/ui';
+import { type AlertEnv, type OssBanner, type OssField, type OssLifespan, type OssTrace, deepActiveElement } from '@ossuary/core/ui';
 import { IDBFactory } from 'fake-indexeddb';
 import ICAL from 'ical.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +52,23 @@ const toastUndo = () => shadow(document.querySelector('oss-toast'), '.toast butt
 const primaryPill = () =>
   Array.from(document.querySelectorAll('oss-shell > oss-button[slot="primary"]')).filter((b) => !(b as HTMLElement).hidden) as HTMLElement[];
 const sheetFields = () => shadowAll(sheet(), 'oss-field') as OssField[];
+/** The foot controls of the open text sheet (the claim sheet), in order. */
+const sheetActions = () => shadowAll(sheet(), '.foot > *') as HTMLElement[];
+const action = (label: string) => {
+  const found = sheetActions().find((a) => a.textContent?.trim() === label);
+  if (!found) throw new Error(`no sheet action ${label}`);
+  return found;
+};
+
+/** Puts a fake clipboard on navigator (or takes it away with `undefined`); restored after each test. */
+const realClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+function clipboard(value: Partial<Clipboard> | undefined): void {
+  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+}
+afterEach(() => {
+  if (realClipboard) Object.defineProperty(navigator, 'clipboard', realClipboard);
+  else delete (navigator as { clipboard?: unknown }).clipboard;
+});
 
 async function waitFor<T>(find: () => T | null | undefined, what = 'element'): Promise<T> {
   return vi.waitFor(() => {
@@ -137,6 +154,7 @@ describe('warranty wraith app: home, add, edit and done', () => {
     await openItem('Desk fan');
     expect(document.querySelector('.ww-meta')?.textContent).toBe('bought Tue 17 Nov');
     (document.querySelector('[data-action="claim"]') as HTMLElement).click();
+    action('Add to calendar').click();
     const ics = String(vi.mocked(d.download as NonNullable<AppDeps['download']>).mock.calls[0]?.[1]);
     const note = String(new ICAL.Component(ICAL.parse(ics)).getFirstSubcomponent('vevent')?.getFirstPropertyValue('description'));
     expect(note).toContain('for my Desk fan, bought on 17 November 2026.');
@@ -201,10 +219,10 @@ describe('warranty wraith app: home, add, edit and done', () => {
     await vi.waitFor(() => expect(document.querySelector('h1')?.textContent).toBe('Nothing closes this week'));
   });
 
-  it('removes a purchase with "Done with it" and brings it back with Undo', async () => {
+  it('removes a purchase with "Returned or replaced" and brings it back with Undo', async () => {
     app = await mountApp(document.body, deps(await seeded(kettle)));
     await openItem('Acme kettle');
-    expect(primaryPill().map((b) => b.textContent)).toEqual(['Done with it']);
+    expect(primaryPill().map((b) => b.textContent)).toEqual(['Returned or replaced']);
     primaryPill()[0]?.click();
     await waitFor(() => shadow(list(), 'oss-empty'));
     expect(document.querySelector('.ww-detail')?.hasAttribute('hidden')).toBe(true);
@@ -295,17 +313,80 @@ describe('warranty wraith app: detail view and calendar', () => {
     ]);
   });
 
-  it('saves a claim reminder: the warranty only, its alarms and the ready-to-send claim note', async () => {
+  it('opens the claim sheet from "Claim reminder", with the written claim as readable text, and downloads nothing yet', async () => {
     const d = deps(await seeded({ ...kettle, price: 69.99, model: 'AK-2' }));
     app = await mountApp(document.body, d);
     await openItem('Acme kettle');
     const claim = document.querySelector<HTMLElement>('.ww-detail .ww-actions [data-action="claim"]');
     expect(claim?.textContent).toBe('Claim reminder');
     claim?.click();
+    expect(d.download).not.toHaveBeenCalled();
+    expect((shadow(sheet(), 'dialog') as HTMLDialogElement | null)?.open).toBe(true);
+    expect(shadow(sheet(), 'h2')?.textContent).toBe('Claim reminder');
+    const note = shadow(sheet(), '.text')?.textContent ?? '';
+    expect(note).toContain('warranty claim for my Acme kettle (model AK-2), bought at Corner Shop on 8 October 2026 for $69.99.');
+    expect(note).toContain('Its warranty runs until 8 October 2027.');
+    expect(note).toContain('I can provide my receipt.');
+    expect(sheetActions().map((a) => a.textContent?.trim())).toEqual(['Copy', 'Email', 'Add to calendar']);
+    // Copy is the sheet's one primary pill.
+    expect(shadowAll(sheet(), '.foot oss-button[variant="primary"]').map((b) => b.textContent)).toEqual(['Copy']);
+  });
+
+  it('copies the claim with "Copy" and says "Copied" in words', async () => {
+    const writeText = vi.fn(async () => {});
+    clipboard({ writeText });
+    app = await mountApp(document.body, deps(await seeded(kettle)));
+    await openItem('Acme kettle');
+    document.querySelector<HTMLElement>('.ww-detail [data-action="claim"]')?.click();
+    action('Copy').click();
+    await vi.waitFor(() => expect(shadow(sheet(), '.status')?.textContent).toBe('Copied'));
+    expect(shadow(sheet(), '.status')?.getAttribute('role')).toBe('status');
+    expect(writeText).toHaveBeenCalledWith(shadow(sheet(), '.text')?.textContent);
+    expect((shadow(sheet(), 'dialog') as HTMLDialogElement).open).toBe(true);
+  });
+
+  it('selects the claim text for a copy by hand when the clipboard is blocked or missing', async () => {
+    clipboard({ writeText: vi.fn(async () => Promise.reject(new Error('NotAllowedError'))) });
+    app = await mountApp(document.body, deps(await seeded(kettle)));
+    await openItem('Acme kettle');
+    document.querySelector<HTMLElement>('.ww-detail [data-action="claim"]')?.click();
+    const selectText = vi.spyOn(sheet() as NonNullable<ReturnType<typeof sheet>>, 'selectText');
+    action('Copy').click();
+    await vi.waitFor(() => expect(shadow(sheet(), '.status')?.textContent).toBe('Select the text and copy it'));
+    expect(selectText).toHaveBeenCalledTimes(1);
+
+    clipboard(undefined);
+    shadow(sheet(), '.status')!.textContent = '';
+    action('Copy').click();
+    await vi.waitFor(() => expect(shadow(sheet(), '.status')?.textContent).toBe('Select the text and copy it'));
+    expect(selectText).toHaveBeenCalledTimes(2);
+  });
+
+  it('makes "Email" a mailto: link with the claim subject and the message as the body, both encoded', async () => {
+    app = await mountApp(document.body, deps(await seeded({ ...kettle, name: 'Acme kettle & lid?' })));
+    await openItem('Acme kettle & lid?');
+    document.querySelector<HTMLElement>('.ww-detail [data-action="claim"]')?.click();
+    const email = action('Email');
+    expect(email.tagName).toBe('A');
+    const href = email.getAttribute('href') ?? '';
+    const m = /^mailto:\?subject=([^&]*)&body=([^&]*)$/.exec(href);
+    expect(m).not.toBeNull();
+    expect(decodeURIComponent(m?.[1] ?? '')).toBe('Warranty claim: Acme kettle & lid?');
+    expect(decodeURIComponent(m?.[2] ?? '')).toBe(shadow(sheet(), '.text')?.textContent);
+    expect(href).not.toMatch(/[\s\n]/);
+  });
+
+  it('saves the claim reminder from the sheet: the warranty only, its alarms and the claim note, and stays open', async () => {
+    const d = deps(await seeded({ ...kettle, price: 69.99, model: 'AK-2' }));
+    app = await mountApp(document.body, d);
+    await openItem('Acme kettle');
+    document.querySelector<HTMLElement>('.ww-detail [data-action="claim"]')?.click();
+    action('Add to calendar').click();
     expect(d.download).toHaveBeenCalledTimes(1);
     const [filename, text, mime] = vi.mocked(d.download as NonNullable<AppDeps['download']>).mock.calls[0] ?? [];
     expect([filename, mime]).toEqual(['warranty-wraith-claim.ics', 'text/calendar']);
     expect(toastText()).toBe('Claim reminder saved');
+    expect((shadow(sheet(), 'dialog') as HTMLDialogElement).open).toBe(true);
     const events = new ICAL.Component(ICAL.parse(String(text))).getAllSubcomponents('vevent');
     expect(events).toHaveLength(1);
     const [event] = events;
@@ -319,8 +400,24 @@ describe('warranty wraith app: detail view and calendar', () => {
     ]);
     const note = String(event?.getFirstPropertyValue('description'));
     expect(note).not.toContain('The fault');
-    expect(note).toContain('warranty claim for my Acme kettle (model AK-2), bought at Corner Shop on 8 October 2026 for $69.99.');
-    expect(note).toContain('Its warranty runs until 8 October 2027.');
+    expect(note).toBe(shadow(sheet(), '.text')?.textContent);
+  });
+
+  it('closes the claim sheet with Escape or Close and gives focus back to "Claim reminder"', async () => {
+    app = await mountApp(document.body, deps(await seeded(kettle)));
+    await openItem('Acme kettle');
+    const claim = () => document.querySelector<HTMLElement>('.ww-detail [data-action="claim"]') as HTMLElement;
+    const onClaim = () => claim().contains(document.activeElement) || deepActiveElement() === claim().shadowRoot?.querySelector('button');
+    for (const how of ['escape', 'close'] as const) {
+      claim().focus();
+      claim().click();
+      const dialog = shadow(sheet(), 'dialog') as HTMLDialogElement;
+      expect(dialog.open).toBe(true);
+      if (how === 'escape') dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+      else (shadow(sheet(), '.head oss-button') as HTMLElement).click();
+      expect(dialog.open).toBe(false);
+      expect(onClaim(), how).toBe(true);
+    }
   });
 
   it('shows no claim reminder once the warranty has lapsed', async () => {

@@ -38,10 +38,14 @@ test('demo: a DREO space heater, its recall banner and the calendar file', async
   const events = new ICAL.Component(ICAL.parse(ics)).getAllSubcomponents('vevent').map((e) => new ICAL.Event(e));
   expect(events.map((e) => e.summary).sort()).toEqual([`${name} - Return window`, `${name} - Warranty`]);
 
-  // The claim reminder: one event on the warranty's last day, carrying the ready-to-send claim note.
+  // The claim reminder: a sheet with the written claim, whose "Add to calendar" saves one event on the warranty's last
+  // day, carrying the same claim note.
   expect(script).toContain('Claim reminder');
   const warrantyDay = events.find((e) => e.summary === `${name} - Warranty`)?.startDate.toString();
-  const [claimFile] = await Promise.all([page.waitForEvent('download'), detail.getByRole('button', { name: 'Claim reminder' }).click()]);
+  await detail.getByRole('button', { name: 'Claim reminder' }).click();
+  const claimSheet = page.getByRole('dialog', { name: 'Claim reminder' });
+  await expect(claimSheet).toBeVisible();
+  const [claimFile] = await Promise.all([page.waitForEvent('download'), claimSheet.getByRole('button', { name: 'Add to calendar' }).click()]);
   expect(claimFile.suggestedFilename()).toBe('warranty-wraith-claim.ics');
   const claims = new ICAL.Component(ICAL.parse(readFileSync((await claimFile.path()) ?? '', 'utf8'))).getAllSubcomponents('vevent');
   expect(claims).toHaveLength(1);
@@ -49,8 +53,11 @@ test('demo: a DREO space heater, its recall banner and the calendar file', async
   expect(claim.summary).toBe(`Warranty claim: ${name}`);
   expect(claim.startDate.toString()).toBe(warrantyDay);
   expect(claim.description).toContain(`I would like to make a warranty claim for my ${name}, bought at Corner shop on `);
-  expect(claim.description).toContain('My receipt is attached.');
+  expect(claim.description).toContain('I can provide my receipt.');
+  expect(claim.description).not.toContain('attached');
   await expect(page.locator('oss-toast .toast')).toContainText('Claim reminder saved');
+  await page.keyboard.press('Escape');
+  await expect(claimSheet).toBeHidden();
 
   g.check();
 });
