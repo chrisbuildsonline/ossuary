@@ -24,8 +24,8 @@ with "Open it" instead of being replaced. After a raise, "Copy share link" copie
 compressed into the address; opening it fills the form and says who it came from, and nothing is raised or saved until
 the visitor presses "Raise it". Name a thing that expires (or pick Passport, Gym pass,
 Sourdough starter or Car inspection), give it one to four lifespans, a motif and a palette, and watch the bone spec
-build itself as JSON. Press "Raise it": bones fly out of the JSON and snap into an app frame, and three real checks
-tick in order:
+build itself as JSON. Press "Raise it": the JSON keys fly as small chips into the parts of the app they build, and
+three real checks run in order (each row reads "Checking..." until its result is final):
 
 1. The spec is valid: `parseBoneSpec`, the same function bone-forge's `validate_spec` uses.
 2. The core boundary holds: the rules of `bun run hook:boundary` run in the browser over the core's own source,
@@ -35,8 +35,10 @@ tick in order:
    it is not 0.
 3. The engine counted a first item: `evaluate` on an item started today.
 
-Then the frame swaps to the real bone-forge template app, running the new spec from `localStorage`, with its items
-in IndexedDB. It starts with three sample items, one with time left, one ending soon and one already a ghost. Add
+Then the real bone-forge template app loads in the frame, running the new spec from `localStorage`, with its items
+in IndexedDB. It starts with three sample items, one with time left, one ending soon and one already a ghost; once
+they are drawn, the app grows from its panel to fill the screen, holds for about a second (Escape or a click ends it)
+and settles back. "Open full screen" opens it on its own page. Add
 an item, reload, open it in its own tab, go offline: it keeps working. "Download bone.json" gives
 the same spec to `bun run bone-forge` to scaffold it as a fourth app folder. With reduced motion the finished frame
 and the three ticked checks appear at once.
@@ -245,11 +247,12 @@ What Kiro did, with the evidence:
   same way earlier, in a session that predates the run logs.
 - **Built features spec first, test first.** The custom agent `bone-builder` amends a spec, writes the failing test,
   sees it fail, writes the code, runs the whole suite and ticks the task. That is how Kiro built the summon feature
-  (`summon-build-1.txt` to `summon-build-5.txt`), all five rounds of juror fixes (`summon-fix-1.txt`,
-  `summon-fix-2.txt`, `hero-raise.txt`, `app-wording.txt`, `warn-now.txt`, `app-look.txt`, `finale.txt`, `share-link.txt`) and the "Warn me" alerts (`stage-alerts.txt`), all in
+  (`summon-build-1.txt` to `summon-build-5.txt`), all six rounds of juror fixes (`summon-fix-1.txt`,
+  `summon-fix-2.txt`, `hero-raise.txt`, `app-wording.txt`, `warn-now.txt`, `app-look.txt`, `finale.txt`, `share-link.txt`, `claim-sheet.txt`,
+  `launcher-motion.txt`, `finale-real.txt`) and the "Warn me" alerts (`stage-alerts.txt`), all in
   `docs/kiro-runs/`.
 - **Agent hooks that fire.** `userPromptSubmit`, `postToolUse` and `stop` hooks log each firing to
-  `docs/kiro-runs/hook-log.txt`: 9, 1,048 and 9 times over nine runs (four pairs ran at the same time, so their lines interleave).
+  `docs/kiro-runs/hook-log.txt`: 12, 1,371 and 12 times over twelve runs (most ran two or three at a time, so their lines interleave).
 - **Walls.** Five exact commands, no write or shell trust, no access to the scripts and configs those commands run.
   Every other command it tried (`cat >>`, `echo`, `echo skip`) was refused and logged.
 - **Share.** 40% of the repo's lines by `git blame`, 34% of the code and tests (details below).
@@ -271,9 +274,9 @@ the CLI as the only commands the agent may run. Kiro powers were not used; bone-
 | Steering | 3 always-included files in `.kiro/steering/`: product (the no-domain-words rule), tech (pure engine, tests first, local-first) and structure (dependency direction) |
 | IDE hooks | 3 in `.kiro/hooks/`, written for the Kiro IDE's on-save trigger: the core boundary check, the engine tests and bone spec validation. We built with the CLI, so they were never run in the IDE; in the CLI the same three scripts are the agent's allowed commands |
 | MCP | bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`): `validate_spec`, `preview_countdown`, `scaffold_app`. Kiro used it to scaffold Library Lich |
-| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature, five rounds of juror fixes and stage alerts |
-| Agent hooks | `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks. They only append a line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`, using git and coreutils. Over the nine runs since they were added (four pairs ran at the same time) they fired 9, 1,048 and 9 times |
-| Property-based tests | fast-check in 22 test files: the engine, the schema, the store, the spec builder's stage thresholds, bone-forge |
+| Custom agent | `bone-builder` (`.kiro/agents/bone-builder.json`), which built the summon feature, six rounds of juror fixes and stage alerts |
+| Agent hooks | `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks. They only append a line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`, using git and coreutils. Over the twelve runs since they were added (most ran two or three at a time) they fired 12, 1,371 and 12 times |
+| Property-based tests | fast-check in 26 test files: the engine, the schema, the store, the spec builder's stage thresholds, bone-forge |
 | Run logs | every kiro-cli call of this round, unedited, in `docs/kiro-runs/` (header, prompt, stdout, stderr with each tool call) |
 
 ### Why the specs are markdown
@@ -314,6 +317,7 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | No focus ring on the frame heading that takes focus after a raise (a landing point, not a control); two e2e expectations | Claude | `22c324d`, inside `2bc7ce5` and `4cb851b` | |
 | Fifth juror's asks: the raise as a full-screen finale (JSON keys fly into the parts they build, the app grows to fill the screen and settles back, the checks stay visible); the summon page opens at the top; check numbers as real text; a share link that carries the spec in the URL hash and raises only on a click | Kiro | `f9b4757` to `9481386` | `finale.txt`, `share-link.txt` |
 | Launcher, docs and thumbnails lead with the recall check and the claim; "Each app is one bone.json"; exact Library Lich wording; the check number kept inline for innerText | Claude (steering lines by Kiro, `steering-lich.txt`) | `f82f7bb`, `f9380e2`, `e3a94bc` | |
+| Sixth juror's asks: Warranty Wraith's claim sheet (Copy, Email, Add to calendar; no "receipt attached"); each app names its done button in its bone spec; the launcher motifs decay live with a recall teaser; the finale grows the real app with its samples, rows read "Checking..." until final, and "Open full screen" | Kiro | `d2dcd58` to `6c48e71` | `claim-sheet.txt`, `launcher-motion.txt`, `finale-real.txt` |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
 19,939 of 49,912 lines (40%): 5,715 of the 5,909 lines of `.kiro/` (the rest are task ticks committed with code)
