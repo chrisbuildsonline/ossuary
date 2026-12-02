@@ -30,7 +30,7 @@ test('demo: a DREO space heater, its recall banner and the calendar file', async
 
   const status = detail.locator('oss-banner').getByRole('status');
   await expect(status).toContainText('Possible recall match');
-  await expect(status).toContainText(`CPSC 27054: ${recall?.names[0]}, ${recall?.hazard}`);
+  await expect(status).toContainText(`CPSC 27054: ${recall?.names[0]}. ${recall?.hazard}`);
   expect(recall?.hazard).toMatch(/[.…]$/);
 
   const [download] = await Promise.all([page.waitForEvent('download'), detail.getByRole('button', { name: 'Add to calendar' }).click()]);
