@@ -76,6 +76,8 @@ interface Errors {
 }
 
 const MAX_LIFESPANS = 4;
+/** The length lifespan 1 takes when a name is typed: neutral, not the length of whichever preset was shown. */
+const NEUTRAL_LENGTH: { amount: string; unit: Unit } = { amount: '1', unit: 'year' };
 /** Labels offered to "Add a lifespan", in order. Four names for at most three added rows, so one is always free. */
 const DEFAULT_LABELS = ['Renewal', 'Reminder', 'Grace period', 'Review'] as const;
 /** The first default label that no row uses (any case). */
@@ -164,6 +166,8 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   let pressed: string | undefined = first?.name;
   /** Whether the first lifespan's label follows the name: until the visitor edits that label. */
   let followName = first ? first.lifespans[0]?.label === first.name : true;
+  /** Whether the visitor has changed lifespan 1's length or unit since the last preset. A typed name resets it until then. */
+  let lengthTouched = false;
   let busy = false;
   let json = '';
   const fx: Effect[] = [];
@@ -345,7 +349,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
   };
 
   // ---- keeping the three in step -------------------------------------------------------------------------------------
-  const rowControls: { label: HTMLElement; labelError: HTMLElement; amount: HTMLElement; amountError: HTMLElement }[] = [];
+  const rowControls: { label: HTMLElement; labelError: HTMLElement; amount: HTMLElement; amountError: HTMLElement; unit: HTMLSelectElement }[] = [];
 
   function renderRows(): void {
     rowControls.length = 0;
@@ -390,15 +394,20 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
         });
         amount.addEventListener('input', () => {
           row.amount = amount.value;
+          if (i === 0) lengthTouched = true;
           refresh();
         });
         unit.addEventListener('change', () => {
           row.unit = unit.value as Unit;
+          if (i === 0) lengthTouched = true;
           refresh();
         });
         remove.addEventListener('click', () => {
           state.lifespans.splice(i, 1);
-          if (i === 0) followName = false;
+          if (i === 0) {
+            followName = false;
+            lengthTouched = true;
+          }
           renderRows();
           refresh();
           rowsBox.querySelector<HTMLInputElement>('input[name="label"]')?.focus();
@@ -417,7 +426,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
           ),
         );
         // Remembered, so refresh() can update the errors without rebuilding the row (and losing focus while typing).
-        rowControls[i] = { label, labelError, amount, amountError };
+        rowControls[i] = { label, labelError, amount, amountError, unit };
         const own = errors.rows[i];
         setError(label, labelError, own?.label);
         setError(amount, amountError, own?.amount);
@@ -491,6 +500,16 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
       const control = rowControls[0]?.label as HTMLInputElement | undefined;
       if (control) control.value = state.name;
     }
+    // A preset's length (Passport's 10 years) is not the length of your own thing: start from the neutral one, in place.
+    if (!lengthTouched && first) {
+      first.amount = NEUTRAL_LENGTH.amount;
+      first.unit = NEUTRAL_LENGTH.unit;
+      const controls = rowControls[0];
+      if (controls) {
+        (controls.amount as HTMLInputElement).value = NEUTRAL_LENGTH.amount;
+        controls.unit.value = NEUTRAL_LENGTH.unit;
+      }
+    }
     refresh();
   });
   chips.addEventListener('click', (e) => {
@@ -501,6 +520,7 @@ export function renderSummon(root: HTMLElement, deps: SummonDeps = {}): SummonPa
     state.name = preset.name;
     state.lifespans = toRows(preset.lifespans);
     pressed = preset.name;
+    lengthTouched = false;
     followName = preset.lifespans[0]?.label === preset.name;
     nameInput.value = state.name;
     renderRows();

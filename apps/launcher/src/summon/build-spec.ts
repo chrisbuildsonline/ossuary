@@ -63,12 +63,16 @@ function lifespanId(label: string, taken: Set<string>): string {
 }
 
 const ceilPercent = (days: number, percent: number) => Math.ceil((days * percent) / 100);
+/** The words have to fit the time left: "Last days" is at most a week before the end, "Ending soon" at most 90 days. */
+const MAX_SOON = 90;
+const MAX_URGENT = 7;
 
 /** `[first, soon, urgent, last]`, minus any middle stage whose threshold does not fall below the one before it. */
 function stagesFor(days: number) {
+  const threshold = (percent: number, cap: number) => Math.min(MAX_THRESHOLD, cap, Math.max(1, ceilPercent(days, percent)));
   const middle = [
-    { id: 'soon', label: 'Ending soon', tone: 'soon' as const, enterAtDays: Math.min(MAX_THRESHOLD, Math.max(1, ceilPercent(days, 25))) },
-    { id: 'urgent', label: 'Last days', tone: 'urgent' as const, enterAtDays: Math.min(MAX_THRESHOLD, Math.max(1, ceilPercent(days, 7))) },
+    { id: 'soon', label: 'Ending soon', tone: 'soon' as const, enterAtDays: threshold(25, MAX_SOON) },
+    { id: 'urgent', label: 'Last days', tone: 'urgent' as const, enterAtDays: threshold(7, MAX_URGENT) },
   ];
   const kept: typeof middle = [];
   for (const stage of middle) {
@@ -126,7 +130,8 @@ export function buildSpec(input: SummonInput): BuildResult {
     entity: {
       titleField: 'name',
       fields: [
-        { key: 'name', kind: 'text', label: name, required: true },
+        // The field is called "Name" on the add form. The app's own name is in `name`, the wordmark and the copy.
+        { key: 'name', kind: 'text', label: 'Name', required: true },
         ...input.lifespans.map((l, i) => ({
           key: `start_${i + 1}`,
           kind: 'date',

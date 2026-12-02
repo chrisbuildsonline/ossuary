@@ -6,9 +6,20 @@ import { fillItem } from './item-fill';
 
 /** How far past the end the dead sample is, so it reads "3 days ago". */
 const DAYS_PAST = 3;
-const NAMES = ['Plenty of time', 'Ending soon', 'Already ended'] as const;
+/** The schema's limit for a text. */
+const MAX_TEXT = 80;
 /** How many days either side of the first guess a start day is tried. A month or a year is not a fixed number of days. */
 const REACH = 40;
+
+/**
+ * The names of the three samples, from the app's name: "My passport", "Spare passport", "Old passport". The first letter is
+ * lowered so the name reads inside a phrase, unless the second letter is a capital too ("TV", "iPhone" stays as typed).
+ */
+export function sampleNames(name: string): [string, string, string] {
+  const trimmed = name.trim();
+  const noun = /^\p{Lu}\p{Lu}/u.test(trimmed) ? trimmed : trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+  return ['My', 'Spare', 'Old'].map((lead) => `${lead} ${noun}`.slice(0, MAX_TEXT).trimEnd()) as [string, string, string];
+}
 
 /** The days the first lifespan has left for an item started on `start`, or undefined when the engine cannot count it. */
 function daysLeft(spec: BoneSpec, start: IsoDay, today: IsoDay): number | undefined {
@@ -43,5 +54,6 @@ export function buildSamples(spec: BoneSpec, today: IsoDay): Item[] {
     startFor(spec, today, full, soon, (days) => days >= 0 && days <= nearEnd),
     startFor(spec, today, full, -DAYS_PAST, (days) => days < 0),
   ];
-  return starts.map((start, i) => fillItem(spec, start, NAMES[i]));
+  const names = sampleNames(spec.name);
+  return starts.map((start, i) => fillItem(spec, start, names[i]));
 }

@@ -5,7 +5,7 @@ import { evaluate } from '../../../../packages/ossuary-core/src/engine/index.ts'
 import type { BoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
 import { type SummonInput, type Unit, buildSpec } from './build-spec';
 import { palettes, presets } from './presets';
-import { buildSamples } from './samples';
+import { buildSamples, sampleNames } from './samples';
 
 const TODAY = '2026-12-01';
 
@@ -89,14 +89,39 @@ describe('buildSamples', () => {
     );
   });
 
-  it('fills every required field, names the samples generically and leaves the domain out', () => {
+  it('fills every required field and names the samples for the app', () => {
     const spec = specOf({ name: 'Sourdough starter', lifespans: presets[2]?.lifespans ?? [] });
     const items = buildSamples(spec, TODAY);
-    expect(items.map((i) => i.name)).toEqual(['Plenty of time', 'Ending soon', 'Already ended']);
+    expect(items.map((i) => i.name)).toEqual(['My sourdough starter', 'Spare sourdough starter', 'Old sourdough starter']);
     for (const item of items) {
       for (const f of spec.entity.fields) if (f.required) expect(item[f.key], f.key).toBeDefined();
-      expect(JSON.stringify(item).toLowerCase()).not.toContain('sourdough');
     }
+    // Not the words of the stages, which the pill already says.
+    const generic = ['Plenty of time', 'Ending soon', 'Already ended'];
+    expect(items.map((i) => i.name)).not.toEqual(expect.arrayContaining(generic));
+  });
+
+  it('names the samples "My", "Spare" and "Old" with the name, for "Passport" and the other presets', () => {
+    const passport = buildSamples(specOf(), TODAY).map((i) => i.name);
+    expect(passport).toEqual(['My passport', 'Spare passport', 'Old passport']);
+    const names = (name: string) => sampleNames(name);
+    expect(names('Gym pass')).toEqual(['My gym pass', 'Spare gym pass', 'Old gym pass']);
+    expect(names('Car inspection')[0]).toBe('My car inspection');
+    // An acronym or a name with its own capitals stays as typed.
+    expect(names('TV')).toEqual(['My TV', 'Spare TV', 'Old TV']);
+    expect(names('iPhone')).toEqual(['My iPhone', 'Spare iPhone', 'Old iPhone']);
+    expect(names('  Library card  ')[1]).toBe('Spare library card');
+  });
+
+  it('keeps every sample name within the 80 characters of the schema, for any name', () => {
+    expect(sampleNames('x'.repeat(64)).every((n) => n.length <= 80)).toBe(true);
+    fc.assert(
+      fc.property(fc.string({ minLength: 1, maxLength: 64 }), (name) => {
+        for (const n of sampleNames(name)) expect(n.length).toBeLessThanOrEqual(80);
+      }),
+    );
+    const long = specOf({ name: 'W'.repeat(64) });
+    for (const item of buildSamples(long, TODAY)) expect(String(item.name).length).toBeLessThanOrEqual(80);
   });
 
   it('is deterministic for the same day, and moves with the day it is given', () => {

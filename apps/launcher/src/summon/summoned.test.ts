@@ -139,6 +139,8 @@ describe('summoned page: an app to run', () => {
     const items = samples?.('2026-12-01') ?? [];
     expect(items).toEqual(buildSamples(spec, '2026-12-01'));
     expect(items).toHaveLength(3);
+    // They are named for the app the visitor raised.
+    expect(items.map((i) => i.name)).toEqual(['My passport', 'Spare passport', 'Old passport']);
   });
 
   it('gives the template samples it can store for the very spec it mounts, for every preset', async () => {

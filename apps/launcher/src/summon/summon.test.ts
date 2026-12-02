@@ -201,6 +201,47 @@ describe('summon page: your own name', () => {
     expect(rowInput(0, 'label').hasAttribute('aria-describedby')).toBe(false);
   });
 
+  const unitOf = (i: number) => rows()[i]?.querySelector('select') as HTMLSelectElement;
+  const length = (i: number) => [rowInput(i, 'amount').value, unitOf(i).value];
+
+  it('starts a typed name from 1 year, not the preset length, and only in lifespan 1', () => {
+    mount();
+    expect(length(0)).toEqual(['10', 'year']);
+    const amount = rowInput(0, 'amount');
+    nameInput().focus();
+    type(nameInput(), 'Smoke alarm battery');
+    expect(length(0)).toEqual(['1', 'year']);
+    expect(jsonSpec().lifespans[0]?.base).toMatchObject({ amount: 1, unit: 'year' });
+    // The control is updated in place, so typing is not interrupted.
+    expect(rowInput(0, 'amount')).toBe(amount);
+    expect(document.activeElement).toBe(nameInput());
+
+    click(all('button.chip')[2] as HTMLElement);
+    expect([length(0), length(1)]).toEqual([['7', 'day'], ['90', 'day']]);
+    type(nameInput(), 'Starter jar');
+    expect([length(0), length(1)]).toEqual([['1', 'year'], ['90', 'day']]);
+  });
+
+  it('keeps a length the visitor changed, and gives a chip its own length back', () => {
+    mount();
+    type(rowInput(0, 'amount'), '5');
+    type(nameInput(), 'Visa');
+    expect(length(0)).toEqual(['5', 'year']);
+
+    click(all('button.chip')[0] as HTMLElement);
+    expect(length(0)).toEqual(['10', 'year']);
+    type(unitOf(0), 'month');
+    type(nameInput(), 'Library card');
+    expect(length(0)).toEqual(['10', 'month']);
+
+    // The chip counts as the visitor's own choice no longer: typing a name resets again.
+    click(all('button.chip')[0] as HTMLElement);
+    type(nameInput(), 'Season ticket');
+    expect(length(0)).toEqual(['1', 'year']);
+    type(nameInput(), 'Season ticket 2');
+    expect(length(0)).toEqual(['1', 'year']);
+  });
+
   it('gives "Add a lifespan" real labels in order, skipping those in use, and never "Lifespan 2"', () => {
     mount();
     for (let n = 2; n <= 4; n++) click(q('button.add-lifespan'));
@@ -408,6 +449,52 @@ describe('summon page: effects', () => {
     summon.stop();
     expect(all('.fx-layer')).toHaveLength(0);
     expect(document.querySelector('canvas')).toBeNull();
+  });
+});
+
+/** The text of each `@media <query> { ... }` block of a stylesheet (braces matched), and the sheet without them. */
+function splitMedia(css: string): { blocks: { query: string; body: string }[]; rest: string } {
+  const blocks: { query: string; body: string }[] = [];
+  let rest = '';
+  let at = 0;
+  for (;;) {
+    const start = css.indexOf('@media', at);
+    if (start < 0) break;
+    const open = css.indexOf('{', start);
+    let depth = 1;
+    let end = open + 1;
+    while (depth > 0 && end < css.length) depth += css[end++] === '{' ? 1 : css[end - 1] === '}' ? -1 : 0;
+    blocks.push({ query: css.slice(start + 6, open).trim(), body: css.slice(open + 1, end - 1) });
+    rest += css.slice(at, start);
+    at = end;
+  }
+  return { blocks, rest: rest + css.slice(at) };
+}
+
+describe('summon page: the raise bar hides no choice', () => {
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'summon.css'), 'utf8');
+  const { blocks, rest } = splitMedia(css);
+  const rule = (text: string, selector: string): string => new RegExp(`(?:^|[}/])\\s*${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(text)?.[1] ?? '';
+
+  it('is a plain block at the end of the form from 900px up: not sticky, no fade, no negative margin', () => {
+    const base = rule(rest, '.raise');
+    expect(base).not.toBe('');
+    expect(base).not.toMatch(/position:\s*sticky|position:\s*fixed|linear-gradient|calc\(-1/);
+    // No wider query puts it back.
+    for (const b of blocks.filter((x) => /min-width/.test(x.query))) expect(rule(b.body, '.raise'), b.query).not.toMatch(/sticky|fixed/);
+  });
+
+  it('stays sticky on the phone, under the 899px query, with its fade', () => {
+    const phone = blocks.find((b) => b.query === '(max-width: 899px)');
+    expect(phone).toBeDefined();
+    const bar = rule(phone?.body ?? '', '.raise');
+    expect(bar).toMatch(/position:\s*sticky/);
+    expect(bar).toMatch(/linear-gradient/);
+  });
+
+  it('keeps the sticky bar at the bottom of the screen on the phone, ending the form so the last choice is above it', () => {
+    const phone = blocks.find((b) => b.query === '(max-width: 899px)');
+    expect(rule(phone?.body ?? '', '.raise')).toMatch(/bottom:\s*0/);
   });
 });
 

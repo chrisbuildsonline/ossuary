@@ -5,6 +5,7 @@ import { parseBoneSpec } from '../../../../packages/ossuary-core/src/schema';
 import lich from '../../../library-lich/bone.json';
 import pantry from '../../../pantry-reaper/bone.json';
 import wraith from '../../../warranty-wraith/bone.json';
+import template from '../../../../tools/bone-forge/template/bone.json';
 import { type SummonInput, type Unit, RESERVED_IDS, buildSpec, slugId } from './build-spec';
 import { palettes, presets } from './presets';
 
@@ -26,6 +27,15 @@ describe('presets and palettes', () => {
       expect(p.lifespans.length).toBeGreaterThanOrEqual(1);
       expect(p.lifespans.length).toBeLessThanOrEqual(4);
     }
+  });
+
+  it('sets the end word "Due" only on Library Lich: Pantry Reaper, Warranty Wraith and every summoned app keep "Expires"', () => {
+    const words = (spec: { lifespans: readonly object[] }) => spec.lifespans.map((l) => (l as { endWord?: string }).endWord);
+    expect(words(lich)).toEqual(['Due']);
+    expect(words(pantry).every((w) => w === undefined)).toBe(true);
+    expect(words(wraith).every((w) => w === undefined)).toBe(true);
+    expect(words(template).every((w) => w === undefined)).toBe(true);
+    for (const p of presets) expect(words(buildSpec(input({ name: p.name, lifespans: p.lifespans })).spec ?? { lifespans: [{ endWord: '?' }] })).not.toContain('Due');
   });
 
   it('takes the palettes from the apps and the launcher by reference', () => {
@@ -89,10 +99,16 @@ describe('the id', () => {
 });
 
 describe('the entity and lifespans', () => {
-  it('has a required name field, labelled as typed, as the title field', () => {
-    const spec = buildSpec(input({ name: ' Gym Pass ' })).spec;
-    expect(spec?.entity.titleField).toBe('name');
-    expect(spec?.entity.fields[0]).toEqual({ key: 'name', kind: 'text', label: 'Gym Pass', required: true });
+  it('has a required name field, labelled "Name" whatever was typed, as the title field', () => {
+    for (const typed of [' Gym Pass ', 'Passport', 'Smoke alarm battery']) {
+      const spec = buildSpec(input({ name: typed })).spec;
+      expect(spec?.entity.titleField).toBe('name');
+      expect(spec?.entity.fields[0]).toEqual({ key: 'name', kind: 'text', label: 'Name', required: true });
+      expect(spec?.name).toBe(typed.trim());
+    }
+    for (const p of presets) {
+      expect(buildSpec(input({ name: p.name, lifespans: p.lifespans })).spec?.entity.fields[0]?.label).toBe('Name');
+    }
   });
 
   it('adds one required date field per lifespan, labelled by count', () => {
@@ -156,18 +172,29 @@ describe('the entity and lifespans', () => {
 });
 
 describe('stage scaling', () => {
-  it('scales the thresholds to the duration', () => {
-    const labelled = (days: number, soon: number, urgent: number) => [
+  it('scales the thresholds to the duration, up to the caps of 90 days (soon) and 7 days (urgent)', () => {
+    const labelled = (soon: number, urgent: number) => [
       ['fresh', 'fresh', undefined],
       ['soon', 'soon', soon],
       ['urgent', 'urgent', urgent],
       ['ended', 'dead', undefined],
     ];
-    expect(stagesOf(1, 'week')).toEqual(labelled(7, 2, 1));
-    expect(stagesOf(100, 'day')).toEqual(labelled(100, 25, 7)); // 7% of 100 is exactly 7, not 8
-    expect(stagesOf(1, 'year')).toEqual(labelled(365, 92, 26));
-    expect(stagesOf(1, 'month')).toEqual(labelled(30, 8, 3));
-    expect(stagesOf(10, 'year')).toEqual(labelled(3650, 913, 256));
+    expect(stagesOf(1, 'week')).toEqual(labelled(2, 1));
+    expect(stagesOf(100, 'day')).toEqual(labelled(25, 7)); // 7% of 100 is exactly 7, not 8
+    expect(stagesOf(1, 'month')).toEqual(labelled(8, 3));
+    expect(stagesOf(6, 'month')).toEqual(labelled(45, 7)); // 7% of 180 is 13, capped at 7
+    expect(stagesOf(1, 'year')).toEqual(labelled(90, 7)); // 25% is 92 and 7% is 26: both capped
+    expect(stagesOf(10, 'year')).toEqual(labelled(90, 7)); // a 4-month-old passport is not in its last days
+  });
+
+  it('keeps a 10-year passport "Active" until 90 days before the end and "Last days" only in the last week', () => {
+    const stages = buildSpec(input()).spec?.lifespans[0]?.stages ?? [];
+    expect(stages.map((s) => [s.label, s.enterAtDays])).toEqual([
+      ['Active', undefined],
+      ['Ending soon', 90],
+      ['Last days', 7],
+      ['Ended', undefined],
+    ]);
   });
 
   it('drops the urgent stage when it would not fall below soon', () => {
@@ -198,6 +225,33 @@ describe('stage scaling', () => {
           if (i > 0) expect(t).toBeLessThan(thresholds[i - 1] as number);
         });
       }),
+    );
+  });
+
+  it('caps "Ending soon" at 90 days and "Last days" at 7 days, for any amount and unit', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 999 }), fc.constantFrom('day', 'week', 'month', 'year'), (amount, unit) => {
+        const r = buildSpec(input({ lifespans: [{ label: 'Span', amount, unit }] }));
+        expect(r.issues).toEqual([]);
+        const stages = r.spec?.lifespans[0]?.stages ?? [];
+        const at = (id: string) => stages.find((s) => s.id === id)?.enterAtDays;
+        const soon = at('soon');
+        const urgent = at('urgent');
+        expect(soon).toBeDefined();
+        expect(soon as number).toBeGreaterThanOrEqual(1);
+        expect(soon as number).toBeLessThanOrEqual(90);
+        if (urgent !== undefined) {
+          expect(urgent).toBeGreaterThanOrEqual(1);
+          expect(urgent).toBeLessThanOrEqual(7);
+          expect(urgent).toBeLessThan(soon as number);
+        }
+        // The thresholds fall in the order the stages come, and the last stage is dead with none.
+        const all = stages.slice(1, -1).map((s) => s.enterAtDays as number);
+        expect(all).toEqual([...all].sort((a, b) => b - a));
+        expect(new Set(all).size).toBe(all.length);
+        expect(stages.at(-1)).toMatchObject({ tone: 'dead' });
+      }),
+      { numRuns: 300 },
     );
   });
 
