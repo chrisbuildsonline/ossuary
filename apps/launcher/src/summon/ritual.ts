@@ -350,7 +350,10 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
     parts.frame.dataset.state = 'checking';
     // The frame (with the app in it, when the checks passed) grows to fill the screen while the checks tick (they are drawn over it),
     // holds, and settles back.
-    if (!reduced) finale = startFinale(parts, { sleep, onStep: step });
+    // On a phone the checks fill most of the screen, so they finish first and the app grows after them; on a desktop the
+    // app grows while they tick in a row under it.
+    const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches;
+    if (!reduced && !phone) finale = startFinale(parts, { sleep, onStep: step });
     for (const [i, key] of keys.entries()) {
       const li = parts.checks.querySelector<HTMLElement>(`[data-check="${key}"]`);
       if (!li) continue;
@@ -374,6 +377,7 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
     }
 
     // 4. The frame has settled and the app in it is already up: nothing is saved or loaded again.
+    if (!reduced && phone) finale = startFinale(parts, { sleep, onStep: step });
     await finale?.settled;
     if (saved?.replaced) parts.checks.append(h('li', { class: 'check', 'data-note': 'replaced', 'data-state': 'ok' }, h('span', { class: 'mark' }, svg(MARKS.ok())), h('span', { class: 'words' }, 'Replaced the app saved under this name')));
     stopEffects();
