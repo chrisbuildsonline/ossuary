@@ -528,3 +528,74 @@ A third juror found that at 390 px the pill "Add Smoke alarm battery" grew past 
 30.1 THE SYSTEM SHALL update the e2e expectations that read the old words (`apps/library-lich/e2e/library-lich.spec.ts` line of the home text) and add one for the pill at 390 px, and the run summary SHALL list them. Playwright is not run by the builder.
 
 30.2 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 26 to 29, and keep `bun run hook:boundary` and `bun run hook:spec` green. A failure only in `apps/launcher` (the parallel hero and summon-page work) is noted and does not block.
+
+
+## Requirement 31: A typed name gets its own look
+
+**User story:** As a judge who raised "Fire extinguisher" after "Passport", I want the new app to look like itself, not like Pantry Reaper renamed.
+
+A fourth juror raised apps from the launcher's name box and saw the same candle and the same ember palette every time, because the form starts on the first motif and the first palette. This amends 2.5 and 2.2 for a typed name only.
+
+### Acceptance criteria
+
+31.1 THE SYSTEM SHALL provide `deriveLook(name)` in the launcher (`apps/launcher/src/summon/look.ts`). It SHALL be pure and deterministic, use no `Date`, DOM, storage or random source, and return `{ motif, palette }`: one of the three motifs and one of the four palettes, chosen by a stable hash of the name. The name is trimmed and lower-cased before it is hashed, so "Fire Extinguisher " and "fire extinguisher" give the same look.
+
+31.2 THE SYSTEM SHALL pick the motif and the palette from independent parts of the hash, so the 12 combinations are all reachable. For a fixed list of at least 12 different sample names, `deriveLook` SHALL produce at least 3 different palettes and all 3 motifs, so different names look different.
+
+31.3 WHEN the visitor types in the name field (or the name arrives from the launcher, 27.4), THE SYSTEM SHALL set the motif and the palette to `deriveLook(name)`, update the two radio groups in place, and show the result in the JSON and in the frame skeleton. WHEN the typed name is blank after trimming, THE SYSTEM SHALL use the default look (the form's first motif and first palette).
+
+31.4 WHEN the visitor picks a motif, THE SYSTEM SHALL keep that motif for the rest of the visit, whatever is typed or pressed later. The same holds for the palette, independently: picking one does not stop the other from following the name.
+
+31.5 WHEN a preset chip is activated, THE SYSTEM SHALL give the form the default look for each axis the visitor has not picked, and SHALL leave a picked axis as picked. Presets keep the look they have today. Activating a chip SHALL NOT derive a look from the preset's name.
+
+31.6 THE SYSTEM SHALL keep every derived look valid: each of the four palettes is a theme of an existing app or of the launcher, so the contrast check passes in both modes for every name.
+
+31.7 THE SYSTEM SHALL keep the deterministic result across visits: raising "Fire extinguisher" twice gives the same motif, palette and spec.
+
+## Requirement 32: The ended card stands out
+
+**User story:** As a visitor with an expired item, I want the card to read as a ghost at a glance, in every app.
+
+### Acceptance criteria
+
+32.1 THE SYSTEM SHALL draw an ended (`dead`) item card with a clearer ghost treatment than today's: the dashed outline in `--text-3` (brighter than `--line-strong`, at least 4.5:1 on the canvas in both modes), keeping its 1.5px width so the card does not change size, the motif at 55% opacity and greyscale as before, and a stage pill that stays readable. THE SYSTEM SHALL keep the number and the name in `--text`, with no opacity or colour step on any text (design section 5, "Fade the decoration, never the words").
+
+32.2 THE SYSTEM SHALL keep the stage pill on a dead card (the card variant), with the `dead` tone's word and tombstone glyph at full strength and no opacity. A dead row (phone) keeps no pill, because its group header carries the stage (design section 6).
+
+32.3 THE SYSTEM SHALL give the dead card a faint inner wash from `--text-3` at 3% (a ghost's milky body), drawn behind the text, so the card is a ghost and not an empty hole. It SHALL be a token-based colour (`color-mix` of `--text-3`), never a colour literal. (6% was tried first and rejected: `--text-3` words fell to 4.39:1 on it in light.)
+
+32.4 THE SYSTEM SHALL keep every text pair of the dead card at 4.5:1 or more over the wash, and the outline at 4.5:1 on the canvas, in both modes, checked in a unit test with the same blending the existing ghost-card test uses.
+
+32.5 THE SYSTEM SHALL leave the gutter animation, its keyframes and its reduced-motion behaviour as they are: under `prefers-reduced-motion: reduce` the card is the still ghost card at once, with the new outline and wash, and no keyframe is added.
+
+32.6 THE SYSTEM SHALL use tokens only (no hex, `rgb(` or `hsl(` literal in the new rules) and no domain word, and SHALL change only `packages/ossuary-core/src/ui/elements/oss-item` and its styles.
+
+## Requirement 33: A short add label when the full one does not fit
+
+**User story:** As a visitor on a phone with an app called "Fire extinguisher", I want to read "Add" on the pill, not "Add Fire exti...".
+
+A fourth juror saw the 160px pill cut the label. This amends 27.2 of the pill requirement (the earlier Requirement 27, "The add pill never covers a tab"), which cut the label with an ellipsis and forbade an `aria-label`.
+
+### Acceptance criteria
+
+33.1 THE SYSTEM SHALL give `oss-button` an optional `short` attribute: a short visible label for when the full label does not fit. WHEN `short` is absent and the label has two or more words, THE SYSTEM SHALL use the label's first word ("Add Fire extinguisher" gives "Add"). A one-word label has no short form.
+
+33.2 WHEN the label's text is wider than the room it has (measured after layout, and again on every resize and font load), THE SYSTEM SHALL show the short label instead. WHEN the room grows enough for the full label, THE SYSTEM SHALL show the full label again. A label that fits is never shortened, so a desktop pill reads in full.
+
+33.3 WHILE the short label shows, THE SYSTEM SHALL keep the full words as the accessible name of the button, with `aria-label` set to the full text ("Add Fire extinguisher"). WHILE the full label shows, no `aria-label` is added for this, as before. The text content of the host stays the full label in both cases, so a test or a screen reader reading the host finds the full words.
+
+33.4 THE SYSTEM SHALL keep the 160px fixed width, the 56px height, the colours and the ellipsis rule as the fallback for a one-word label that still does not fit. Other variants are unchanged and free to grow.
+
+33.5 THE SYSTEM SHALL apply this to every `oss-button` (primary and others) through the one element, so every app has it, with no app code and no domain word in core. The shell's phone bar needs no change.
+
+33.6 THE SYSTEM SHALL measure through a seam a test can stub (the label's `scrollWidth` and `clientWidth`), because happy-dom has no layout, and SHALL stop observing when the element is removed.
+
+33.7 WHERE `prefers-reduced-motion: reduce` is set, nothing changes: the swap is instant and has no animation in any mode.
+
+## Requirement 34: The gate stays green
+
+34.1 THE SYSTEM SHALL keep every existing unit test green. A test that asserts an old behaviour (a typed name keeping the candle and ember look, `narrow-pill.test.ts` asserting no `aria-label` at all, the old dead outline colour) SHALL be updated in the same task that changes it and keep checking what it checked before.
+
+34.2 THE SYSTEM SHALL update the e2e expectations in `apps/launcher/e2e` and in the apps' `e2e` folders that assert the old behaviour, and the run summary SHALL list each one. Playwright is not run by the builder.
+
+34.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 30 to 32, and keep `bun run hook:boundary` and `bun run hook:spec` green. A failure only in the files of the parallel alerts work (`packages/ossuary-core/src/alerts/`, the `oss-alerts` control) is noted and does not block, and none of those files is edited by this spec.

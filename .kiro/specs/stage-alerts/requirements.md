@@ -156,3 +156,24 @@ A third juror found both in raised apps. This requirement amends 2.1 and 2.2. Th
 9.7 THE SYSTEM SHALL keep these functions free of domain words and of `Date`. The default words stay in the core; any other word is data from the spec.
 
 9.8 THE SYSTEM SHALL keep `apps/library-lich/src/app.ts` a byte-for-byte copy of the template's `app.ts`. Pantry Reaper and Warranty Wraith keep their own wording and their tests unchanged.
+
+
+## Requirement 10: Turning warnings on shows one notification at once
+
+**User story:** As someone who pressed "Warn me" and allowed notifications, I want to see one real notification straight away, so I know warnings work. A fourth juror pressed it, granted permission and saw nothing, because nothing had crossed a stage yet.
+
+This requirement amends 4.4. The opt-in baseline stays, so nothing from before the opt-in is announced as a crossing. The opt-in notification is a separate, one-off message.
+
+### Acceptance criteria
+
+10.1 WHEN `toggle()` turns warnings on and permission is granted (just now or already), THE SYSTEM SHALL show exactly one notification, once the choice is saved and checking has started. It SHALL NOT show it when permission is dismissed or denied, when the choice cannot be saved, or when `toggle()` turns warnings off. `start()`, `check()` and a reload do not show it.
+
+10.2 WHEN at least one item has a lifespan that is not in its dead stage, THE SYSTEM SHALL show the message of the most urgent live one: the item and lifespan with the fewest days remaining among all lifespans not yet dead (ties go to item order, then lifespan order). IF every lifespan is dead, THEN it SHALL use the most recently dead one (the highest days remaining, closest to zero). Items that do not evaluate are skipped.
+
+10.3 THE SYSTEM SHALL word that notification with `crossingMessage`, so it uses the item's title, the stage label and the lifespan's end word like every other alert (for Library Lich: "Dracula", "Due soon. Due today."). Its tag SHALL be `<spec id>:opt-in`, so a repeated opt-in replaces it.
+
+10.4 WHEN there are no items (or they are not loaded, or none evaluates), THE SYSTEM SHALL show one notification titled `Warnings on` (the words of `alertsToast('on')`) with the body `Nothing is due yet.`, tagged `<spec id>:opt-in`.
+
+10.5 THE SYSTEM SHALL NOT record the opt-in notification in `announced` and SHALL NOT change `checked`, so afterwards the behaviour is unchanged: one notification per later stage change, catch-up on the next open, nothing repeated. IF showing it fails, THEN the state is still `on` and nothing else changes.
+
+10.6 THE SYSTEM SHALL provide the choice of item as a pure function `mostUrgent(source, items, now)` in `crossings.ts`, returning a `StageCrossing` (with `from` equal to `stage`) or `undefined`. It SHALL stay free of domain words and of `Date`.

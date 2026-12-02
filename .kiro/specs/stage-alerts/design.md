@@ -145,3 +145,14 @@ endLine(c: same, remainingDays: number): string      // "Dracula: due today", "L
 **Why "repeats" is containment.** The juror's case was the item "Spare smoke alarm battery" with the label "Smoke alarm battery". Equality would miss it, so the rule is "one contains the other". It applies to single-lifespan specs only: with two lifespans the label tells them apart.
 
 **Why an end word also drops the label.** The juror asked for "Dracula: due today" for Library Lich, whose label "Loan" repeats neither the item nor the app name. A spec that names its end word ("Due") has said what ends, so the label adds nothing on a one-lifespan app. The trade-off: this rule is a little wider than "repeats a name". Pantry Reaper and Warranty Wraith set no end word and keep their words.
+
+
+## Addendum: the opt-in notification (Requirement 10)
+
+A juror pressed "Warn me", allowed notifications and saw nothing, because the baseline (`checked = now`) means no crossing exists until a stage changes, which can be days away. The control looked dead.
+
+- `crossings.ts` gains `mostUrgent(source, items, now): StageCrossing | undefined`. It evaluates each item at `now`, skips what does not evaluate, and picks the live lifespan (tone not `dead`) with the lowest `remaining.days`; with none live, the dead one with the highest `remaining.days`. It builds the same shape as `stageCrossings` (including `endWord` and `hideLabel`), with `from` set to the stage itself. Both functions share one small builder, so the wording cannot drift.
+- `runner.ts`: at the end of the off-to-on path of `toggle()`, after `save` and `await start()`, it calls `announceOptIn()`. That function takes `mostUrgent`, words it with `crossingMessage`, or with no result uses `{ title: alertsToast('on'), body: 'Nothing is due yet.' }`, and shows it through the existing `show()` (service worker route or `new Notification`) with the tag `<spec id>:opt-in`. It writes nothing to memory, so `checked` and `announced` are untouched and the later behaviour is the one already specified. A failed show is ignored.
+- Only `toggle()` calls it. `start()`, which every app calls after each reload, never does, so a reload or a second open sends nothing extra.
+- Existing runner tests that opened warnings and then asserted "nothing shown" now clear that one notification first; a new test pins it.
+- Alternative rejected: send it from the control. The runner owns `show()` and the service-worker route, and the apps then need no change.

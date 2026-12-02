@@ -340,3 +340,57 @@ The submit handler cancels the native submit and calls `navigate(summonUrl(input
 - **Pill (27).** In `oss-shell.ts` the phone rule becomes `.primary { width: 160px; max-width: 160px }`, with `::slotted([slot="primary"]) { width: 100% }`. In `oss-button.ts` the slot sits in `<span class="label">` with `min-width: 0; overflow: hidden; text-overflow: ellipsis`, and `.primary` on a phone takes `padding: 0 var(--s-4)`. The text stays in the button, so the accessible name is the full label. Alternative considered: shorten the label to "Add" on a narrow screen. Rejected because every app sets its own label, so the core cannot know which word to keep, and the name would change with the width.
 - **Samples (28).** `first-visit.ts` writes `ossuary:<spec id>:samples` after it adds samples, and exports `readSampleIds` and `forgetSampleIds`. In the template, `start()` sets `samples` to the ids just added, or else the remembered ones, puts the note above the list when there are any, and `reload()` removes the note and forgets the ids once none is in the list. The key sits beside `:visited`, `:alerts` and `:seen`.
 - **Words (29).** The template's `renderHome` calls `endLine` and a small headline rule. The functions live in `alerts/end-text.ts` (stage-alerts Requirement 9) so the home line and the notifications share one source.
+
+
+## Fourth juror fixes (Requirements 31 to 34)
+
+A fourth juror raised apps from the launcher and found three faults: a raised app looks like Pantry Reaper renamed, the ended card does not stand out, and the add pill is cut off.
+
+### 31. A typed name gets its own look (`look.ts` new, `summon.ts`)
+
+```ts
+export function deriveLook(name: string): { motif: Motif; palette: PaletteId };
+export const DEFAULT_LOOK: { motif: Motif; palette: PaletteId };
+```
+
+`deriveLook` trims and lower-cases the name, hashes it with 32-bit FNV-1a (`h ^= code; h = Math.imul(h, 16777619) >>> 0`, offset 2166136261, over UTF-16 code units), then applies a final integer mix (so short names spread) and takes `palette = palettes[mixed % 4]` and `motif = MOTIF_IDS[floor(mixed / 4) % 3]`. Dividing by the palette count before the modulo keeps the two choices apart, so all 12 pairs can occur. The hash is a pure function with no `Math.random`, so a name always gives the same look on every visit. A blank name returns `DEFAULT_LOOK` (the first motif and the first palette, today's default).
+
+`summon.ts` keeps `motifPicked` and `palettePicked`, both false at start. A `change` on a motif or palette radio sets that flag (the visitor's pick wins for the visit, per axis). A new `applyLook(look)` sets `state.motif` and `state.palette` for each axis not picked and sets the matching radio's `checked` in place, so the form shows the result and no focus is lost. The name `input` handler calls `applyLook(deriveLook(state.name))`, before `refresh()`. Because the launcher's name arrives by dispatching the same `input` event (27.4), a name from the launcher is derived the same way. The preset chip handler calls `applyLook(DEFAULT_LOOK)`, so a chip restores today's look for the axes that are not picked and never derives from the preset's name. `refresh()` already writes `state.motif` into the skeleton and `applyTheme(frame, spec.theme)`, so the JSON and the frame show the result with no further change.
+
+*Alternative considered:* derive the look in `buildSpec` from the name when the input has no motif. Rejected: the form needs the derived values to show them in the radios, and `buildSpec` takes the form's explicit choices.
+
+### 32. The ended card (`oss-item.ts`)
+
+The rule becomes:
+
+```css
+.card.ghost {
+  background: color-mix(in srgb, var(--text-3) 3%, transparent); box-shadow: none;
+  border-color: var(--text-3); border-style: dashed;
+}
+```
+
+The border stays 1.5px, so the card does not change size or move its text. `--text-3` is the brightest muted text token (5.9:1 on the crypt surface, 4.75:1 on the light canvas), so the dashed outline is clearly brighter than `--line-strong` and is itself a 4.5:1 pair. The 3% wash gives the ghost a milky body so it reads as a ghost, not a hole (6% was tried and failed the light-mode contrast test at 4.39:1). The pill is the existing `oss-pill` with the `dead` tone (the word and the tombstone), which every card variant already renders at full strength, and no opacity is applied to it. The motif keeps `opacity: .55; filter: grayscale(1)`. The first-load `to-ghost` keyframe and the `gutter-drain` keyframe animate only `background-color`, `border-color` and `box-shadow` from their slab values, so their end state is the new ghost and they stay as they are. Under reduced motion no keyframe runs and the card is the still ghost card.
+
+*Tests.* In `ghost-card.test.ts` (new): read `OssItem.styles`; the `.card.ghost` rule sets `border-color: var(--text-3)`, a dashed style, a `color-mix` wash from `--text-3`, no hex or `rgb(` literal; the `dead` card renders an `oss-pill` with the `dead` tone; no text rule under `.ghost` sets `opacity`. A contrast test in `contrast-tokens.test.ts` blends `--text-3` at 3% over the canvas and checks `--text`, `--text-2` and `--text-3` at 4.5:1 on it in every theme and mode, and `--text-3` (the outline) at 4.5:1 on the canvas.
+
+### 33. A short add label (`oss-button.ts`)
+
+The button measures its label and swaps to a short one when the full one is cut. Markup:
+
+```
+button.b  [svg]  span.label  (slot)            -- the full words, as slotted text
+                 span.short  "Add"  (hidden)    -- shown instead when the full label does not fit
+```
+
+`short` is an attribute, or else the first word of the slotted text when it has two or more words. A `#fit()` method runs after `render`, on `slotchange`, on a `ResizeObserver` of the button, and when fonts load (`document.fonts?.ready`). It clears `data-short` on the button, reads `measure(label)` (a method that returns `label.scrollWidth > label.clientWidth + 1`, the seam a test overrides), and sets `data-short` and the button's `aria-label` (the full text) when it overflows and a short form exists. The clear and the set happen in one callback, so the browser never paints the full label between them. While `data-short` is set, CSS hides the slot (`.b[data-short] .label slot { display: none }`) and shows `.short`. The host keeps its full text content. Without `data-short` no `aria-label` is set, as before. A one-word label has no short form, so the 160px ellipsis rule stays as the fallback.
+
+The shell's phone bar already fixes the primary pill at 160px, so a label that needs more than the pill's inner width (about 128px) is shortened. A desktop pill grows with its text, so it never overflows and always reads in full.
+
+*Alternatives considered.* (a) Always shorten on narrow screens: it would cut "Add Passport" that fits. (b) An app-supplied short label: every app would need code. The first word is a generic rule for "Add X" labels, and `short` stays available for an app that wants another word. The earlier design ("Pill", requirement 27) rejected shortening because the core cannot know which word to keep. That is still true for an arbitrary label, so the rule is measured, first-word only and overridable, and the full words stay the accessible name, so nothing is lost.
+
+*Tests.* `narrow-pill.test.ts` is updated: a label that fits has no `aria-label` and no `data-short`; with `measure` stubbed to overflow, "Add Fire extinguisher" shows "Add", the button's `aria-label` is the full text and the host text is the full text; when the stub stops overflowing after a resize the full label returns and the `aria-label` is gone; `short="Go"` wins over the first word; a one-word label is never shortened; `disconnectedCallback` disconnects the observer. The styles test checks `.short` is hidden by default and the slot is hidden under `data-short`.
+
+### 34. Gate
+
+The unit tests that assert the old behaviour change in the task that changes it. The e2e edits are listed in the run summary; Playwright is not run by the builder.
