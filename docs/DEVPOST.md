@@ -54,47 +54,47 @@ at run time.
 
 ## How we built it
 
-Kiro specs first, every time. The skeleton contract (`.kiro/specs/skeleton-contract/requirements.md`) named the bone
-spec schema, the pure lifespan engine, the store, the UI elements and the iCalendar exporter before any code. Each app
-then got a small spec that lists only its bone spec, data mapping and screens.
+**Kiro called its own MCP tool to make an app.** bone-forge (`tools/bone-forge`, registered in
+`.kiro/settings/mcp.json`) is our MCP server: `validate_spec`, `preview_countdown`, `scaffold_app`. Library Lich was
+scaffolded by one kiro-cli call to `validate_spec` and `scaffold_app` (15.4 s; that session predates our run logs).
+A logged run shows Kiro calling the same server on Library Lich's spec today (`docs/kiro-runs/mcp-library-lich.txt`:
+`[tool] Running: @bone-forge/validate_spec`, then `@bone-forge/preview_countdown`).
 
-The summon feature was built by Kiro itself. A custom agent, `bone-builder` (`.kiro/agents/bone-builder.json`, written
-by kiro-cli), read the spec (`.kiro/specs/summon-an-app/tasks.md`) and did its tasks in order: failing test, code,
-the whole suite, tick. Its runs are saved unedited (`docs/kiro-runs/summon-build-1.txt` to
-`docs/kiro-runs/summon-build-5.txt`). The agent may run five exact commands and cannot write the scripts or test
-configs those commands run; I (Claude Code) reviewed each run, ran the Playwright suite the agent may not run, and
-fixed what broke. The README has the full who-built-what table, step by step.
+**Spec, failing test, code: Kiro's loop, in the transcripts.** A custom agent, `bone-builder`
+(`.kiro/agents/bone-builder.json`, written by kiro-cli), takes a spec's `.kiro/specs/stage-alerts/tasks.md` (or another) and does each task in order: amend
+the spec when the ask is new, write the failing test, see it fail, write the code, run the whole suite, tick the
+task. That is how Kiro built the summon feature (`docs/kiro-runs/summon-build-1.txt` to
+`docs/kiro-runs/summon-build-5.txt`), all three rounds of fixes our own jurors asked for
+(`docs/kiro-runs/summon-fix-1.txt`, `docs/kiro-runs/summon-fix-2.txt`, `docs/kiro-runs/hero-raise.txt`,
+`docs/kiro-runs/app-wording.txt`) and the "Warn me" alerts from a new spec (`docs/kiro-runs/stage-alerts.txt`). The
+jurors' finds were real: a green tick next to "76 core files mention name", then "4 core files mention smoke,
+battery" (words from the candle motif's art), a typed name that kept Passport's 10 years, a 4-month item reading "Last
+days", small bones and an empty app at the end. It also
+amended its own spec when the design asked for more: the effects ported from Magic UI (MIT) into plain TypeScript and
+CSS, and the launcher hero (`docs/kiro-runs/summon-spec-effects.txt`).
 
-When our own juror tried it and found five faults (a green tick next to "76 core files mention name", a typed name
-that kept the preset's lifespan, an empty app at the end, small bones, no scroll on desktop), Kiro amended its spec
-first (Requirements 14 to 18), then wrote the failing tests, then the code (`docs/kiro-runs/summon-fix-1.txt`). The
-agent now has `userPromptSubmit`, `postToolUse` and `stop` hooks that only append a line to
-`docs/kiro-runs/hook-log.txt`; in that run they fired 1, 125 and 1 times. By `git blame` at HEAD
-(`scripts/kiro-share.ts`), Kiro wrote 34% of the repo's lines: nearly all of `.kiro/` and 28% of the code
-and tests.
+**Agent hooks that fire.** `bone-builder` has `userPromptSubmit`, `postToolUse` and `stop` hooks that only append a
+line (time, hook, `git diff --stat` total) to `docs/kiro-runs/hook-log.txt`. Since they were added they fired
+5, 592 and 5 times (userPromptSubmit, postToolUse, stop), one prompt and one stop per run over five bone-builder runs; two pairs of those runs ran at the same time, so their lines interleave.
 
-A second juror found more: "Smoke alarm battery" gave a green tick next to "4 core files mention smoke, battery"
-(the words come from the candle motif's art), a typed name still kept Passport's 10 years, and a 4-month item read
-"Last days". Kiro fixed those the same way, spec first (`docs/kiro-runs/summon-fix-2.txt`), and built the "Warn me"
-alerts end to end from a new spec (`docs/kiro-runs/stage-alerts.txt`).
+**Walls around the agent.** It may run five exact commands (`bun run test`, `bun run test:one`,
+`bun run typecheck`, `bun run hook:boundary`, `bun run hook:spec`), may not write the scripts or test configs those
+commands run, and trusts no write or shell tool. Every other command it tried (`cat >>`, `echo`, `echo skip`) was
+refused and logged. It runs on the developer's machine, so these are guard rails, not a sandbox.
 
-Kiro also amended its own spec when the design asked for more: the effects ported from Magic UI (MIT) into plain
-TypeScript and CSS (`packages/ossuary-core/src/ui/effects/border-beam.ts` and six more) and the launcher hero with the
-stakes line (`docs/kiro-runs/summon-spec-effects.txt`).
+**Share.** By `git blame` at HEAD (`scripts/kiro-share.ts`), Kiro wrote 36% of the repo's lines: nearly all of
+`.kiro/` and 29% of the code and tests. Claude Code (the reviewer) wrote the code of the earlier features from
+Kiro's specs, ran the Playwright suite the agent may not run and fixed what broke; the README has the step-by-step
+who-built-what table.
 
-A custom MCP server, bone-forge (`tools/bone-forge`, registered in `.kiro/settings/mcp.json`), validates a spec,
-previews countdowns and scaffolds a new app folder. Three Kiro IDE hooks (`.kiro/hooks/core-boundary.kiro.hook` and
-two more) are written for the IDE's on-save trigger: engine tests, the core boundary check and bone spec validation.
-We built with the CLI, so they were never run in the IDE; in the CLI those same checks are the only commands the
-agent may run. The agent's own CLI hooks did fire, and every firing is a line in `docs/kiro-runs/hook-log.txt`.
-
-Which Kiro: everything was built with the Kiro CLI (kiro-cli 2.33), not the IDE or Kiro Web. Kiro powers were not
-used. Property-based testing: yes, fast-check in 22 test files, from the date engine to the spec builder. Steering holds the rules every session follows
-(`.kiro/steering/tech.md`). Specs are markdown so that a person reviews them in a pull request and an agent reads
-them as instructions, and so a test, a task and a commit can all point at the same numbered requirement.
-
-The date math is deterministic and covered by property tests (`packages/ossuary-core/src/engine/properties.test.ts`),
-so no language model touches a number.
+**Specs, steering, IDE hooks.** Specs first, every time: the skeleton contract
+(`.kiro/specs/skeleton-contract/requirements.md`) named the schema, the pure engine, the store, the UI and the
+iCalendar exporter before any code. Specs are markdown so a person reviews them in a pull request, an agent reads them
+as instructions, and a test, a task and a commit can all point at the same numbered requirement. Steering holds the
+rules every session follows (`.kiro/steering/tech.md`). Three Kiro IDE hooks (`.kiro/hooks/core-boundary.kiro.hook`
+and two more) are written for the IDE's on-save trigger; we built with the CLI (kiro-cli 2.33), so they were never run
+in the IDE, and in the CLI the same checks are the agent's only commands. Kiro powers were not used. Property-based
+testing: fast-check in 22 test files, so no language model touches a date (`packages/ossuary-core/src/engine/properties.test.ts`).
 
 ## Challenges
 
@@ -111,9 +111,9 @@ and the agent's allowlist is exact commands only. Three times the agent tried so
 
 ## Accomplishments
 
-Measured test counts from one full `bun run test` run: 1,671 unit and property tests in 142 files, all
-passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 1,020 tests
-each). `bun run e2e` adds 213 Playwright tests that drive the three apps, the summon flow, the launcher and the
+Measured test counts from one full `bun run test` run: 1,738 unit and property tests in 145 files, all
+passing, plus the core suite again under 3 time zones (UTC, America/New_York, Pacific/Auckland; 1,048 tests
+each). `bun run e2e` adds 220 Playwright tests that drive the three apps, the summon flow, the launcher and the
 component gallery in a real browser, with axe at desktop and phone sizes.
 
 Library Lich took one Kiro call: kiro-cli read the spec, called bone-forge's `validate_spec` and then `scaffold_app`,
