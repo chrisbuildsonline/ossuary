@@ -394,3 +394,106 @@ The shell's phone bar already fixes the primary pill at 160px, so a label that n
 ### 34. Gate
 
 The unit tests that assert the old behaviour change in the task that changes it. The e2e edits are listed in the run summary; Playwright is not run by the builder.
+
+
+## Fifth juror fix: share a raised app (Requirement 35)
+
+A fifth juror wants to send a raised app to someone. The link carries the spec in the address hash. Nothing is uploaded, and nothing happens on the receiving device until its visitor presses "Raise it".
+
+### The module (`apps/launcher/src/summon/share.ts`, new, pure)
+
+```ts
+export const MAX_SHARE_BYTES = 8192;
+export function encodeSpec(spec: BoneSpec): Promise<string | undefined>;       // 'z.<base64url>' or 'p.<base64url>'
+export function decodeSpec(payload: string): Promise<BoneSpec | undefined>;    // never throws
+export function readSharePayload(hash: string): string | undefined;            // '#spec=<payload>' only
+export function shareLink(base: string, payload: string): string;             // <base>/summon.html#spec=<payload>
+export function inputFromSpec(spec: BoneSpec): SummonInput | undefined;
+```
+
+- **Format.** `JSON.stringify(spec)` (compact) to UTF-8 bytes, then `CompressionStream('deflate-raw')`, then unpadded base64url, prefixed `z.`. The prefix tells the reader which form it has, because a plain base64url string and a deflate one look alike. Without `CompressionStream` the bytes are encoded as they are and prefixed `p.`. A `p.` payload is always readable. A `z.` payload needs `DecompressionStream`, and without it the answer is nothing.
+- **Decode.** Check the length (at most 8192 characters), the prefix and the alphabet (`[A-Za-z0-9_-]`) before anything is decoded. Then base64url to bytes, then decompress through a reader loop that counts bytes and cancels the stream at 8192, then `TextDecoder` with `fatal: true`, `JSON.parse`, and `parseBoneSpec`. Every step is inside one `try`, and any failure is `undefined`. The byte count in the loop is what stops a small payload that inflates to a lot (a decompression bomb).
+- **Size.** A built spec is a few KB as compact JSON (four lifespans, names of 64 and labels of 60 characters at most), so 8 KB leaves room. The property test checks that every spec from `buildSpec` fits. `encodeSpec` returns nothing past the limit, so it never makes a link that `decodeSpec` refuses.
+- **Hash.** `readSharePayload` accepts `#spec=<payload>` and nothing else (no other keys, so the hash cannot be confused with a future one). `shareLink(base, payload)` resolves `summon.html#spec=...` against `base` with `URL`, so the copied link is absolute and works from any pasted place.
+- **`inputFromSpec`.** The reverse of `buildSpec` for what the form can show: name, each lifespan's label, amount and unit from a `duration` base, the motif from `theme.motif`, and the palette by the accent, canvas and display face. It returns nothing when any of that does not fit. This is the safety rule of the feature: the page does not run the shared spec, it only fills the form, and "Raise it" builds the spec again with `buildSpec`. A crafted spec with extra fields, rules or colours therefore shows up as nothing at all, or as the form's own values.
+
+### The copy button (`summon.ts`)
+
+The button sits in `.actions` after "Open in its own tab" as a `ghost` button with a link glyph. `ritual.ts` already shows and hides the own-tab link by its `hidden` attribute, and this feature may not edit it, so `summon.ts` watches that one attribute with a `MutationObserver` and shows the share button when the link is shown. Alternative considered: ask the ritual for a callback. Rejected for this change, because another run owns the ritual file, and the attribute is already its contract with the page.
+
+`raise()` in `summon.ts` remembers the spec it passed to the ritual as `raised`. The click handler calls `encodeSpec(raised)`, builds the link with `shareLink(location.href, payload)` and calls `navigator.clipboard.writeText`. The result goes in a `p.share-line[role="status"]` under the actions: "Link copied. Anyone who opens it can raise this app on their own device." If `writeText` is missing or rejects, the line says the browser blocked the copy, and a read-only `<input class="share-link">` with a visible `<label>` holds the link, selected, so Ctrl+C works. If `encodeSpec` returns nothing the line says the spec is too large to share. `deps.clipboard` is an optional seam (`{ writeText }`) for tests, and defaults to `navigator.clipboard`.
+
+### Opening a link (`summon.ts`)
+
+`startSummon` calls `takeSharedPayload(window)`: it reads `location.hash` with `readSharePayload`, then always removes the hash with `history.replaceState(null, '', pathname + search)` (inside a `try`), so a reload shows the plain form. When a payload is present the launcher's `?name=` intent is not read at all, so the two paths never mix. The payload goes to `renderSummon` as `deps.shared`.
+
+`renderSummon` decodes it (`decodeSpec` is async), maps it with `inputFromSpec`, and if both give a value fills the form in place: the name field, the rows (`renderRows`), and the motif and palette radios. The visitor-pick flags (`motifPicked`, `palettePicked`, `lengthTouched`) are set and `followName` is cleared, so nothing rewrites a shared value while the visitor edits the name. It then writes `p.shared-note[role="status"]` above the form: "Shared with you: <name>. Press Raise it to make it on this device." The name goes in through `textContent`. If an app is already saved under the id (`deps.isSaved`, as for the launcher intent), the note adds the "Open it" link to `summoned.html?app=<id>`.
+
+What the shared path does not call: `raise`, `takeRaise`, `sessionStorage`, `localStorage.setItem`, `openStore` (IndexedDB) and any worker registration. The only read is `loadSpec` for the saved check, which only reads. The test of this rule stubs `indexedDB.open`, spies on `Storage.prototype.setItem` and counts calls of the `raise` seam, then clicks "Raise it" and sees the one call that the click is allowed to make.
+
+### Decisions
+
+- **The hash, not the query.** A hash never goes to a server, not even the one that serves the page, and it is not in the Referer header. The launcher's `?name=` path is a different, same-origin intent and is left alone.
+- **Fill the form, do not run the spec.** One path to an app (the form, `buildSpec`, "Raise it") means one place where input is validated. The cost is that a spec the form cannot show cannot be shared. That is every spec the summon page can make.
+- **Prefix, not sniffing.** A one-character format tag is exact. Trying to inflate every payload and falling back would turn some plain payloads into errors.
+- **Cap while reading.** Checking the payload length alone does not bound the memory a deflate stream can use.
+- **Copy what was raised.** The form is editable again after a raise, so the share button uses the remembered spec, which is what the frame shows.
+
+### Gate (35)
+
+Each task below runs `bun run test` and `bun run typecheck`. Another bone-builder run edits `ritual.ts`, `summon.css` and a little of `summon.ts` at the same time, so this feature keeps its `summon.ts` edits small, re-reads the file before each edit, and touches `summon.css` only for the share line and button. A failure only in that run's tests is noted and does not block.
+
+
+## Fifth juror fixes: the finale, the top of the page, numbers in text (Requirements 36 to 39)
+
+A fifth juror wants the raise to be a finale, found the summon page opening scrolled by about 30 px, and read check rows with their numbers missing. The changes are in `ritual.ts`, a new pure-ish `finale.ts` and `summon.css`. `summon.ts` is not edited, because another run is changing it for the share link.
+
+```
+apps/launcher/src/summon/finale.ts        planChips, chipFrom, chipSize, clearOfBox, growKeyframes, FINALE_TIMINGS, startFinale
+apps/launcher/src/summon/finale.test.ts   the pure parts, the overlay lifecycle, the css text
+apps/launcher/src/summon/ritual.ts        chips in the flight, scroll only when needed, the finale around the checks, numbers in text
+apps/launcher/src/summon/summon.css       .key-chip, the grown frame, the checks row over it, .sr-only inside rows
+```
+
+### 39. The finale (`finale.ts`, `ritual.ts`, `summon.css`)
+
+*Timeline.* The flight stays 1600 ms and the frame step 400 ms. The finale then starts at the first check and runs beside the checks:
+
+```
+0      1600   2000                 2500                  3500            3950 ms
+|-- fly --|frame|------ grow ------|------- hold -------|---- settle ----|  then the app loads
+              \__ check 1 __ check 2 __ check 3 (450 ms each, 1350 ms) __/
+```
+
+`FINALE_TIMINGS = { grow: 500, hold: 1000, settle: 450 }`. The three checks take 1350 ms and the grow and hold 1500 ms, so every check ticks while the frame is full-screen. The sum is 3950 ms, inside 3 to 5 s. The existing `RITUAL_TIMINGS` stay as they are; the old 4 s test is replaced by one on the sum of both.
+
+*Chips.* `planChips(spec): { key, label, slot }[]` returns, in order, `name` (slot 0, the bar), `copy` (1, the headline, only when `spec.copy` is set), `lifespans` (2, first card), `stages` (3, second card, only when a lifespan has `stages`) and `theme` (4, the pill, only when set). `label` is the key in quotes. `chipFrom(origin, index)` is a fixed point inside the JSON panel, so a replay flies the same way. `chipSize(label)` estimates the chip's box from its length (8 px a character plus padding), because layout is not available to a unit test and a chip is `aria-hidden` decoration. Chips are `span.key-chip` in the same `.bones` layer as the bones, so they share its clip (`clipToFrame`) and its `aria-hidden`. They fly in 700 ms with 100 ms between starts, so the last lands at 1100 ms, inside the 1600 ms flight.
+
+*Not over the title.* The title text is `.sk-name`, in the bar slot. `clearOfBox(center, half, avoid, bounds): Point | undefined` returns the center when the item's box does not meet any `avoid` box. Otherwise it tries right of, left of, below and above the meeting box, in that order (4 px gap), and returns the first spot that is inside `bounds` and meets no `avoid` box. It returns `undefined` when none fits, and then the item is not drawn (an item that cannot land cleanly is dropped, never drawn over the title). Both chips and bones go through `keepInside` (which pulls the centre inside the bounds on each axis, when the item fits) and then `clearOfBox`, with `bounds` = the frame's box (so an item may sit a little outside its slot but never outside the frame) and `half` = the item's half size at its largest scale plus its landing lift (a bone is drawn at 1.35 and 6 px higher, a chip at 1.1 and 4 px higher). A spot beside the title keeps the item's place on the other axis, pulled inside the bounds. A bone moved by it keeps its start and its easing. Boxes with no area never meet anything, which is the case in a test with no layout.
+
+*Grow, hold, settle.* `startFinale(parts, deps)` returns `{ settled: Promise<void>; end(): void }`. It:
+1. measures the frame (`from`) and the viewport (`to`, from `documentElement.clientWidth/Height`), inserts `div.frame-hold[aria-hidden]` of the frame's size before it (so the panel keeps its height), and sets `data-finale="grown"` on the frame and on `parts.page`;
+2. grows: CSS makes the frame `position: fixed; inset: 0` with no radius, and `animateEl(frame, growKeyframes(from, to, radius), { duration: grow, fill: 'backwards' })` runs the move from the old box (top, left, width, height, border-radius, in px; the radius is read from the frame's computed style);
+3. holds: `await Promise.race([sleep(hold), skipped])`, where `skipped` resolves on Escape (a `keydown` on the document) or a click on the frame;
+4. settles: `growKeyframes(to, from, radius)` with `fill: 'forwards'`, then removes the attributes, the placeholder, the listeners and cancels the animations.
+The three parts are timed by the injected `sleep`, not by the animations' `finished` promises, so a missing or stalled Web Animations API cannot hang the ritual and a test sees the same order. The animations run beside the timers, and `finished` is given a catch because `cancel()` rejects it. Without the Web Animations API `animateEl` returns null and the states change at once. `end()` resolves `skipped`, so a failing check, or a thrown error, shortens the hold to nothing and the frame still settles before the ritual returns. `ritual.ts` starts the finale when the first check starts (`parts.frame.dataset.state = 'checking'`), awaits `settled` after the last check (or after a failure) and only then saves and loads the app. New step names: `finale:grow`, `finale:hold`, `finale:settle` (none under reduced motion).
+
+*The checks over the frame.* The checks list does not move in the DOM. While `.summon-grid[data-finale="grown"]`, CSS draws `.checks` as one fixed row near the bottom of the screen (`display: flex; flex-wrap: wrap`), above the overlay (`z-index` above the frame's), on a `--surface` slab with `--shadow-3`. Each `.check` keeps its own `--surface-sunken` slab, glyph and words, so the contrasts are the ones the rows already have, and `aria-live` still announces the ticks. The overlay is above the page's `.raise` bar (`z-index: 3`) and the bones layer (5).
+
+*Why not scale with a transform.* A `transform: scale` of the frame would stretch the skeleton's text and blur its edges, and it changes the frame's hit box. Animating the box with `top`, `left`, `width` and `height` for 500 ms costs a few layouts of one element and keeps the text sharp. The frame holds only the skeleton during the finale (the app's iframe loads after the settle), so there is little to lay out.
+
+*Reduced motion.* `reduced` skips the chips, the bones and the finale, adds no listener and leaves `data-finale` unset.
+
+### 36. The page opens at the top (`ritual.ts`)
+
+The scroll came from `parts.frame.scrollIntoView({ block: 'center' })` that task 16 made unconditional: at 1440x900 the frame is already in view, but centring it moves a page that is a little taller than the window, by about 30 px. `frameVisibility(rect: { top, height }, viewportHeight): number` (exported from `ritual.ts`) returns the part of the frame inside `0..viewportHeight` as `0..1`, and 0 when the height is 0. `runRitual` reads `getBoundingClientRect()` and `window.innerHeight` (or the `documentElement.clientHeight`), and calls `scrollIntoView` only below 0.6. A frame with no layout reads as 0, so a unit test and a page without layout still scroll as before. The phone is unchanged in effect: the frame sits below the form and is mostly out of view. `summon.ts` already starts an auto raise on a timer after load and does nothing else with the scroll position, so the fix is in `ritual.ts` alone.
+
+I could not check this in a browser from here. The e2e case asserts `scrollY` is 0 at the first step of the ritual at 1440x900, so the reviewer sees at once if the 30 px has another cause (scroll restoration, a focus call).
+
+### 37. Numbers in the row text (`ritual.ts`, `summon.css`)
+
+`sentenceOf` writes the prefix, then `span.sr-only` holding the true number as text, then the `oss-ticker` with `aria-hidden="true"`, then the suffix. `textContent` and `innerText` read "The core boundary holds (76 files checked)" with the number once, because the ticker's own shadow text is not part of either, and the host is hidden from the accessibility tree. `.sr-only` is declared in `summon.css` for the page (the core's rule of the same name sits in the shadow stylesheet). The row looks the same: the digits still count, and the real number is clipped to 1 px. The test helper `sentence()` in `ritual.test.ts` replaced each ticker with its value, which would now give the number twice, so it drops the ticker instead.
+
+### 38. Gate
+
+Each task updates the unit tests that assert an old behaviour in the same step: the exact step list (new `finale:*` steps), the 4 s sum (replaced by the sum with the finale), the unconditional scroll and the `sentence()` helper. The e2e edits are listed in the run summary. Playwright is not run by the builder.

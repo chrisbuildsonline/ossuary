@@ -599,3 +599,103 @@ A fourth juror saw the 160px pill cut the label. This amends 27.2 of the pill re
 34.2 THE SYSTEM SHALL update the e2e expectations in `apps/launcher/e2e` and in the apps' `e2e` folders that assert the old behaviour, and the run summary SHALL list each one. Playwright is not run by the builder.
 
 34.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 30 to 32, and keep `bun run hook:boundary` and `bun run hook:spec` green. A failure only in the files of the parallel alerts work (`packages/ossuary-core/src/alerts/`, the `oss-alerts` control) is noted and does not block, and none of those files is edited by this spec.
+
+
+## Requirement 35: A raised app can be shared as a link
+
+**User story:** As a visitor who raised an app, I want to send it to someone as a link, and I want a visitor who opens such a link to stay in control of what happens on their device.
+
+A fifth juror asked for this. The link carries the bone spec in the address hash, so no server is involved and nothing is uploaded. A link is untrusted input: it can fill the form and say so, and it can never raise an app or write to storage. Only the visitor's click on "Raise it" does that, as today (Requirement 27 on the launcher's name box, whose session-storage intent is not used here).
+
+### Acceptance criteria
+
+35.1 THE SYSTEM SHALL provide, in `apps/launcher/src/summon/share.ts`, `encodeSpec(spec)` and `decodeSpec(payload)`. The module SHALL be pure: no DOM, no `window`, no storage, no clock and no network. `encodeSpec` SHALL write the spec as compact JSON, compress it with `CompressionStream("deflate-raw")` and write it as unpadded base64url with the prefix `z.`. WHERE `CompressionStream` is missing, it SHALL write the JSON as plain unpadded base64url with the prefix `p.`.
+
+35.2 THE SYSTEM SHALL have `decodeSpec` return a spec only when the payload has a known prefix, only base64url characters, valid UTF-8 and valid JSON, and the result passes `parseBoneSpec`. IF the payload is broken, longer than 8 KB (8192 characters), would decode to more than 8 KB (8192 bytes), is not a valid spec, or is a `z.` payload while `DecompressionStream` is missing, THEN `decodeSpec` SHALL return nothing and SHALL NOT throw. The decoded size limit SHALL be enforced while reading the stream, so a small payload cannot expand into a large one.
+
+35.3 THE SYSTEM SHALL have `encodeSpec` return nothing for a spec whose payload would be over 8 KB, so no link is made that `decodeSpec` would refuse.
+
+35.4 THE SYSTEM SHALL provide `readSharePayload(hash)`, which returns the payload of an address hash of the form `#spec=<payload>` and nothing for any other hash, and `shareLink(base, payload)`, which returns the absolute address of `summon.html` next to `base` with `#spec=<payload>`.
+
+35.5 THE SYSTEM SHALL provide `inputFromSpec(spec)`, which returns the form input (name, lifespans, motif, palette) that a spec stands for, or nothing when the spec cannot be shown in the form: a lifespan whose base is not a duration, a motif that is not one of the three, or a theme that matches none of the four palettes. Only what the form can show is ever used, and the page raises from the form's own `buildSpec`, so a link can never bring in a rule, a field or a colour that the form could not make.
+
+35.6 THE SYSTEM SHALL show "Copy share link" next to "Open in its own tab", only after a raise, and only while "Open in its own tab" is shown. WHEN it is pressed, THE SYSTEM SHALL encode the spec that was raised (not what the form says now), copy `summon.html#spec=<payload>` as an absolute address to the clipboard, and say so in words in a `role="status"` line ("Link copied. Anyone who opens it can raise this app on their own device."). IF the clipboard is blocked or missing, or the spec is too large to share, THEN THE SYSTEM SHALL say so in words and, for a blocked clipboard, show the link in a read-only text field, selected, with a label, so it can be copied by hand.
+
+35.7 WHEN `summon.html` opens with `#spec=<payload>` that decodes to a spec that the form can show, THE SYSTEM SHALL fill the form from it (name, lifespans, motif and palette) as the visitor's own picks, and SHALL show the line "Shared with you: <name>. Press Raise it to make it on this device." in the page flow, above the form. The name SHALL be set as text only, never as markup.
+
+35.8 THE SYSTEM SHALL NOT raise by itself for a shared link, whatever else the address says: it SHALL NOT call the ritual, SHALL NOT write `localStorage` or `sessionStorage`, SHALL NOT open IndexedDB and SHALL NOT register a worker, until the visitor presses "Raise it". A `raise` parameter, the launcher's session intent and the address of a launcher name box SHALL have no effect on a shared link.
+
+35.9 IF an app is already saved under the spec's id on this device, THEN THE SYSTEM SHALL say so in the same line and offer "Open it" (a link to `summoned.html?app=<id>`). Raising SHALL still need the visitor's click, and replaces the saved spec only then, as today (7.8).
+
+35.10 THE SYSTEM SHALL remove the hash from the address bar (`history.replaceState`) when it reads it, whether or not it decodes, so a reload or a copied address shows the plain form. IF the payload does not decode, THEN THE SYSTEM SHALL show the plain default form.
+
+35.11 THE SYSTEM SHALL keep "Copy share link" at least 44x44 px, with a visible focus ring and tokens only, add no new dependency, and use the one primary pill rule as before ("Raise it" is still the only primary pill). A share line style in `summon.css` is the only stylesheet change.
+
+35.12 THE SYSTEM SHALL have tests, written first: unit tests for `share.ts` (a fast-check round trip over specs from `buildSpec`, the plain fallback, the size limits, broken input), for the copy button and the shared-link line on the page (including that a crafted `#spec` link writes nothing to `localStorage` or IndexedDB and starts no ritual until "Raise it" is clicked), and a Playwright case in `apps/launcher/e2e/crafted-link.spec.ts` for the same. Playwright is not run by the builder, so the run summary SHALL say so and list the e2e case added.
+
+
+## Requirement 39: The raise is a finale
+
+**User story:** As a judge, I want the moment the app is raised to be a show: the keys of the JSON fly into the frame, the frame fills the screen, and then it settles into its place.
+
+A fifth juror asked for this. It amends 5.1, 5.4 and 17.2. The ritual keeps its bones, its beam and its three checks. It gains labelled chips and a full-screen hold.
+
+### Acceptance criteria
+
+39.1 WHEN "Raise it" runs with a valid spec and motion is allowed, THE SYSTEM SHALL fly one small labelled chip for each JSON key that builds a part of the frame, from the JSON panel into the frame slot that key builds: `"name"` into the top bar, `"copy"` into the headline, `"lifespans"` into the first card, `"stages"` into the second card and `"theme"` into the pill. Only a key the spec has gets a chip: `name` and `lifespans` always, `stages` when at least one lifespan has stages, `copy` and `theme` when the spec sets them. The chips fly in the same window as the bones.
+
+39.2 THE SYSTEM SHALL write each chip as its key in quotes, as it is written in the JSON (`"lifespans"`), in `--t-caption`, with tokens only. A chip is `aria-hidden`, has no role and no tab stop, and takes no pointer events.
+
+39.3 THE SYSTEM SHALL keep every chip and every bone inside the frame (the clip of 23.1 holds for both) and SHALL place them so that none is drawn over the app's title text, the name in the frame's top bar. A pure `clearOfBox` moves a landing point out of the title's box and keeps it inside its slot.
+
+39.4 AFTER the frame is built, THE SYSTEM SHALL grow the frame from its place in its panel to fill the screen as a fixed overlay (about 500 ms), hold it there for about 1 second, and settle it back into its panel (about 450 ms). While the frame is grown, a placeholder of its old size keeps the panel from collapsing. After the settle the frame, the panel and the page have no leftover inline style, attribute or placeholder.
+
+39.5 THE SYSTEM SHALL keep the three checks visible and readable throughout: while the frame is grown, the checks list is drawn as one row over the overlay on a solid `--surface` slab. It is the same list in the same place in the document, so its order, its `aria-live`, its glyphs and its words do not change, and every text pair keeps 4.5:1.
+
+39.6 THE SYSTEM SHALL tick the checks while the frame grows and holds, and SHALL load the app into the frame after the frame has settled.
+
+39.7 WHEN Escape is pressed, or the grown frame is clicked or tapped, THE SYSTEM SHALL end the hold at once and settle the frame. WHEN a check fails, THE SYSTEM SHALL settle the frame at once, without the hold. THE SYSTEM SHALL remove its key and click listeners when the finale ends, however it ends.
+
+39.8 THE SYSTEM SHALL finish the whole ritual in about 3 to 5 seconds: the flight, the frame, the grow, the hold and the settle SHALL add up to no less than 3000 ms and no more than 5000 ms, and the waits of a run SHALL not exceed 5000 ms. This amends 5.4, which allowed 4 seconds. The three checks still tick within the grow and the hold.
+
+39.9 WHERE `prefers-reduced-motion: reduce` is set, THE SYSTEM SHALL show no chips, no bones, no overlay and no hold: the end state appears at once, and no Escape or click listener is added.
+
+39.10 THE SYSTEM SHALL NOT move focus into or trap focus in the overlay, and SHALL NOT change the role, name or order of anything in the page. The overlay and the chips use tokens only.
+
+## Requirement 36: The page opens at the top
+
+**User story:** As a judge on a laptop at 1440x900, I want the summon page to open at its top, with its header, not cut off.
+
+A fifth juror found that after "Raise it" on the launcher the page opened scrolled about 30 px. The ritual centred the frame in the window at every width, which moved a page that was already in view. This amends 17.1.
+
+### Acceptance criteria
+
+36.1 THE SYSTEM SHALL NOT scroll the page by itself when `summon.html` loads, with or without a name and with or without a raise. At 1440x900, after a raise from the launcher, the first frame of the ritual SHALL show the page at scroll 0, with the header whole.
+
+36.2 WHEN the ritual starts, THE SYSTEM SHALL scroll the frame into view only if less than 60% of the frame's height is inside the viewport. The decision SHALL be a pure function of the frame's top and height and the viewport height, `frameVisibility(rect, viewportHeight)`, which returns the visible part as a number from 0 to 1 and returns 0 for a box with no height. A frame that is 60% or more in view SHALL cause no scroll. The scroll, when needed, SHALL be smooth, and instant under `prefers-reduced-motion: reduce`.
+
+36.3 THE SYSTEM SHALL keep the phone behaviour of 17.1: at 390 px, where the frame is below the form, it is scrolled into view when the ritual starts. The grown frame of 39.4 is fixed to the screen, so it needs no scroll at any width.
+
+## Requirement 37: The check rows carry their numbers in text
+
+**User story:** As a screen reader user, I want to hear "The core boundary holds (76 files checked)", not "( files checked)".
+
+A fifth juror read the rows with `innerText` and got "( files checked)" and ": days left". The number lived only in the shadow root of `oss-ticker`, which neither `innerText` nor `textContent` reads.
+
+### Acceptance criteria
+
+37.1 THE SYSTEM SHALL write the number of a counted check (the files checked, the days left) as real text in the light DOM of its row, inside the sentence, visually hidden, so that `textContent`, `innerText` and the accessible name of the row read the whole sentence with its final number: "The core boundary holds (76 files checked)" and "The engine counted a first item: Passport: 3652 days left".
+
+37.2 THE SYSTEM SHALL keep the moving digits `aria-hidden`: the `oss-ticker` element in the row is marked `aria-hidden="true"`, so the number is read once, from the real text, and never as a partial count.
+
+37.3 THE SYSTEM SHALL keep the look of the row as it is: the ticker counts up to the true value, and the visually hidden text takes no room and is not drawn.
+
+37.4 THE SYSTEM SHALL do the same under reduced motion, where the number is final at once, and SHALL leave a failed check as its one sentence with no number.
+
+## Requirement 38: The gate stays green
+
+38.1 THE SYSTEM SHALL keep every existing unit test green. A test that asserts an old behaviour (the list of ritual steps, the 4 second budget, the unconditional scroll, the row text read through the ticker's `value`) SHALL be updated in the same task that changes it and keep checking what it checked before.
+
+38.2 THE SYSTEM SHALL update the expectations in `apps/launcher/e2e` that assert the old behaviour, and the run summary SHALL list each one changed or added. Playwright is not run by the builder.
+
+38.3 THE SYSTEM SHALL pass `bun run test` and `bun run typecheck` after each of tasks 38 to 44. A failure only in the files of the parallel share-link work (its new module and its small change in `summon.ts`) is noted and does not block. None of those files is edited by this spec, and this spec makes no change to `summon.ts`.
