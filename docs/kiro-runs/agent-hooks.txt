@@ -1,0 +1,27 @@
+# kiro-cli run: agent-hooks
+# date: 2026-12-02T03:50:18.780Z
+# command: kiro-cli chat --no-interactive --trust-tools=fs_read,fs_write "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: edef9fc
+# exit code: 0  duration: 16.8 s
+
+## prompt
+Update one file, .kiro/agents/bone-builder.json: add agent hooks that only log. Change nothing else. Read it first.
+
+Add a "hooks" object with three entries, userPromptSubmit, postToolUse (matcher "*") and stop. Each runs one shell command, with "timeout_ms": 2000, that appends one line to docs/kiro-runs/hook-log.txt: a UTC timestamp, the hook name, and the last line of git diff --stat. Use exactly this form, with the hook name changed per entry:
+printf '%s userPromptSubmit %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git --no-pager diff --stat --no-ext-diff | tail -1)" >> docs/kiro-runs/hook-log.txt
+The hooks use only git and coreutils and never run repo code. Keep every other field as it is (the five exact allowed commands, write and shell out of allowedTools, the denied paths). Add one sentence to the prompt: the hooks only append a log line to docs/kiro-runs/hook-log.txt. Keep the JSON valid. End with a one-line summary.
+
+## stdout
+I added the three log-only hooks (`userPromptSubmit`, `postToolUse` with matcher `"*"`, `stop`) and the one prompt sentence to `.kiro/agents/bone-builder.json`. I couldn't check that the JSON parses, because the shell check was refused in non-interactive mode. Each hook command is your exact form, with the `\n` and quotes escaped for JSON. Nothing else in the file changed.
+
+## stderr
+[tool] Reading bone-builder.json:1
+[tool] status: Completed
+[tool] Editing bone-builder.json
+[tool] Editing bone-builder.json
+[tool] Running: node -e "const j=require('./.kiro/agents/bone-builder.json');console.log(Object.keys(j.hooks),j.hooks.stop[0].command)"
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: node -e "const j=require('./.kiro/agents/bone-builder.json');console.log(Object.keys(j.hooks),j.hooks.stop[0].command)"
+[tool] status: Completed
+[tool] status: Completed
