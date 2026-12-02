@@ -201,7 +201,7 @@ function skeleton(displayW: number, displayH: number): string {
 
 const jsonCard = (size: number) => `
 <div class="json" style="font-size:${size}px">
-  <div class="file">${boneMark('#ff9c6b')}<span>bone.json</span></div>
+  <div class="file">${boneMark('#ff9c6b')}<span>bone.json</span><small>simplified</small></div>
 <pre>{
   <k>"id"</k>: <s>"pantry-reaper"</s>,
   <k>"lifespans"</k>: [{
@@ -219,6 +219,7 @@ const jsonCss = `
 .json { background: #171a22; border-radius: 22px; padding: 22px 26px 26px; box-shadow: 0 30px 70px rgba(0,0,0,.5), 0 0 0 1px rgba(239,232,218,.12); }
 .json .file { display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk'; font-weight: 600; color: #ff9c6b; margin-bottom: 14px; font-size: 1.05em; }
 .json .file svg { width: 1.4em; height: 1.4em; }
+.json .file small { margin-left: auto; font: 500 0.7em 'Inter'; color: #8d8679; letter-spacing: 0.04em; text-transform: uppercase; }
 .json pre { font-family: 'Inter'; font-feature-settings: 'tnum'; font-weight: 500; line-height: 1.5; color: #b9b2a5; white-space: pre; }
 .json k { color: #efe8da; } .json s { color: #ffb27a; text-decoration: none; } .json n { color: #a99bff; }
 `;
