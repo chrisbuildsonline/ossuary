@@ -455,12 +455,12 @@ for (const size of sizes) {
         return { items: items.length, drawn: items.filter((i) => deep(i.shadowRoot ?? i, 'oss-decay').every((d) => d.shadowRoot && d.shadowRoot.querySelector('svg'))).length };
       });
       expect(drawn).toEqual({ items: 3, drawn: 3 });
-      // The iframe fills the frame, so the skeleton behind it is not seen.
+      await expect(frame).toHaveAttribute('data-state', 'running', slow);
+      // Once settled, the iframe fills the frame, so the skeleton behind it is not seen (measured after the settle: mid-grow
+      // the two boxes scale at slightly different moments).
       const [f, i] = await Promise.all([frame.boundingBox(), iframe.boundingBox()]);
       expect(Math.abs((f?.width ?? 0) - (i?.width ?? 1))).toBeLessThanOrEqual(1);
       expect(Math.abs((f?.height ?? 0) - (i?.height ?? 1))).toBeLessThanOrEqual(1);
-
-      await expect(frame).toHaveAttribute('data-state', 'running', slow);
       await expect(iframe).not.toHaveAttribute('inert');
       const watched = await page.evaluate(() => {
         const w = window as Window & { blank?: boolean; srcs?: string[] };

@@ -80,7 +80,8 @@ h1 span { display: block; }
 }
 .card:hover, .card:focus-visible { transform: translateY(-4px); }
 .card:active { transform: scale(.99); }
-.art { display: grid; place-items: center; height: 248px; border-radius: var(--r-md); background: var(--accent-tint); }
+/* 228px leaves room for Warranty Wraith's teaser line, so all three cards stay whole on a 1280x800 first screen. */
+.art { display: grid; place-items: center; height: 228px; border-radius: var(--r-md); background: var(--accent-tint); }
 .art oss-decay { zoom: .85; }
 .text { display: grid; gap: var(--s-1); padding: 0 var(--s-3); }
 .eyebrow { font: var(--t-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
