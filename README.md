@@ -308,7 +308,7 @@ e2e suite Kiro is not allowed to run, and fixed what broke. In commit order:
 | No focus ring on the frame heading that takes focus after a raise (a landing point, not a control); two e2e expectations | Claude | `22c324d`, inside `2bc7ce5` and `4cb851b` | |
 
 Kiro's share of the whole repo, by `git blame` at HEAD (`bun run kiro:share`, which lists the commits it counts):
-17,601 of 47,527 lines (37%): 5,469 of the 5,663 lines of `.kiro/` (the rest are task ticks committed with code)
+17,601 of 47,534 lines (37%): 5,469 of the 5,663 lines of `.kiro/` (the rest are task ticks committed with code)
 and 12,080 of 39,493 lines of code and tests (31%). By
 feature: Kiro wrote every spec, the steering, the hooks and the agent (logged in `docs/kiro-runs/`: the
 `summon-an-app` spec and its amendments, `stage-alerts`, the steering update, the agent and its hooks; the ten earlier
