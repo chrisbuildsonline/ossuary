@@ -36,7 +36,7 @@ body::before {
   .summon-grid { grid-template-columns: minmax(320px, 360px) minmax(0, 1fr) minmax(300px, 360px); grid-template-areas: "form ritual json"; align-items: start; }
   /* The frame and its three checks fit the first screen at 1440x900; the form scrolls under its sticky pill. */
   .ritual .frame { flex: none; height: 404px; min-height: 0; }
-  .check-sub { display: inline; margin: 0 0 0 var(--s-1); }
+  .check-sub { margin: var(--s-1) 0 0; }
   .json-panel { align-self: stretch; }
 }
 
@@ -149,7 +149,10 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .check[data-state="pending"] svg { color: var(--text-3); }
 .check[data-state="ok"] svg { color: var(--tone-fresh-fg); }
 .check[data-state="failed"] svg { color: var(--error); }
-.check-sub { display: block; margin-top: var(--s-1); font: var(--t-caption); color: var(--text-2); }
+.check-sub { display: flex; align-items: center; gap: 6px; margin-top: var(--s-1); font: var(--t-caption); color: var(--text-2); }
+.check-sub svg { flex: none; width: 14px; height: 14px; margin: 0; }
+.check-sub[data-mention="clear"] svg { color: var(--tone-fresh-fg); }
+.check-sub[data-mention="some"] svg { color: var(--text-3); }
 .notes { display: grid; gap: var(--s-2); }
 .notes:not(:empty) { margin-top: var(--s-3); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-top: var(--s-4); }
@@ -182,7 +185,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 
 /* ---- the bones that fly: bone coloured, above the panels, never in the way ---- */
 .bones { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-.bone { position: absolute; top: 0; left: 0; color: var(--text); }
+.bone { position: absolute; top: 0; left: 0; color: var(--text); filter: drop-shadow(0 0 10px var(--glow-soon)) drop-shadow(0 2px 4px var(--scrim)); will-change: transform; }
+.bone svg { display: block; }
+/* A slot takes its bone with a small bump and settle, so each snap reads on the frame. */
+.sk-slot[data-lit] { animation: sk-snap var(--dur-4) var(--ease-settle); }
+@keyframes sk-snap { 0% { transform: scale(1.04); } 100% { transform: scale(1); } }
 
 /* ---- phone ---- */
 @media (max-width: 899px) {

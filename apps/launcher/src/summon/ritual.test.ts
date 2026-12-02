@@ -2,7 +2,9 @@
 // The ritual: bones fly from the JSON into the frame, three real checks tick in order and the real app loads (task 7.2).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type BoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
+import { svg } from '../../../../packages/ossuary-core/src/ui/elements/base.ts';
 import { stubReducedMotion } from '../../../../packages/ossuary-core/src/ui/effects/stubs.ts';
+import { glyph, toneGlyph } from '../../../../packages/ossuary-core/src/ui/glyphs.ts';
 import words from '../../../../scripts/domain-words.json';
 import { buildSpec } from './build-spec';
 import { checkEngine } from './checks';
@@ -130,6 +132,37 @@ describe('the ritual: the order of the steps', () => {
     const days = checkEngine(spec, now).count;
     expect(sentence(engine as HTMLElement)).toBe(`The engine counted a first item: Passport: ${days} days left`);
     expect(engine?.querySelector('oss-ticker')?.getAttribute('value')).toBe(String(days));
+  });
+
+  it('draws the mention line with a tick only when the count is 0, and a neutral glyph with plain words otherwise', async () => {
+    const mark = (li: Element | undefined) => li?.querySelector('.check-sub svg')?.outerHTML;
+    const tick = svg(toneGlyph('fresh')).outerHTML;
+    const neutral = svg(toneGlyph('steady')).outerHTML;
+
+    await runRitual(specFor(), page.parts, deps());
+    let sub = rows()[1]?.querySelector('.check-sub');
+    expect(sub?.getAttribute('data-mention')).toBe('clear');
+    expect(mark(rows()[1])).toBe(tick);
+
+    // A core file that does use the word: reported, not a failure, and not a tick.
+    const doctored = { ...coreSources, 'src/ui/a.ts': 'const x = "passport";' };
+    const result = await runRitual(specFor(), page.parts, deps({ sources: doctored, words }));
+    expect(result.ok).toBe(true);
+    sub = rows()[1]?.querySelector('.check-sub');
+    expect(sub?.getAttribute('data-mention')).toBe('some');
+    expect(sub?.textContent?.trim()).toBe('1 core file mentions passport');
+    expect(mark(rows()[1])).toBe(neutral);
+    expect(mark(rows()[1])).not.toBe(svg(glyph('alert')).outerHTML);
+    expect(rows()[1]?.dataset.state).toBe('ok');
+  });
+
+  it('says there is nothing to look for when every word of the name is one the skeleton uses', async () => {
+    const generic = specFor(0, 'Domain name');
+    generic.lifespans[0]!.label = 'Domain name';
+    await runRitual(generic, page.parts, deps());
+    const sub = rows()[1]?.querySelector('.check-sub');
+    expect(sub?.textContent?.trim()).toBe('No distinctive words to look for');
+    expect(sub?.getAttribute('data-mention')).toBe('clear');
   });
 
   it('makes the frame from the spec, applies its palette and writes the app name in the heading', async () => {
@@ -293,6 +326,81 @@ describe('the ritual: reduced motion', () => {
     const result = await runRitual(specFor(), page.parts, deps({ sources: { 'src/engine/x.ts': 'pantry' }, words }));
     expect(result.ok).toBe(false);
     expect(rows().map((r) => r.dataset.state)).toEqual(['ok', 'failed', 'pending']);
+  });
+});
+
+describe('the ritual on desktop', () => {
+  /** A desktop window: wide, with or without reduced motion. */
+  function desktop(reduced: boolean): void {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('prefers-reduced-motion') ? reduced : query.includes('min-width: 900px'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  }
+  /** Records each Web Animation the ritual starts, and finishes it at once. */
+  function recordAnimations(): { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] {
+    const calls: { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] = [];
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element, keyframes, options) {
+      calls.push({ el: this, keyframes: keyframes as Keyframe[], options: options as KeyframeAnimationOptions });
+      return { finished: Promise.resolve(), cancel() {} } as unknown as Animation;
+    });
+    return calls;
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('scrolls the frame into view at a desktop width, smoothly, before the bones fly', async () => {
+    desktop(false);
+    const scroll = vi.fn();
+    page.parts.frame.scrollIntoView = scroll;
+    const at: number[] = [];
+    await runRitual(specFor(), page.parts, deps({ onStep: (s) => void (s === 'flying' && at.push(scroll.mock.calls.length)) }));
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
+    expect(at).toEqual([1]);
+  });
+
+  it('scrolls at once, not smoothly, under reduced motion, and draws no bones', async () => {
+    desktop(true);
+    const scroll = vi.fn();
+    page.parts.frame.scrollIntoView = scroll;
+    const calls = recordAnimations();
+    await runRitual(specFor(), page.parts, deps());
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
+    expect(calls.filter((c) => c.el.classList.contains('bone'))).toHaveLength(0);
+  });
+
+  it('draws bigger bones that scale up as they land and settle back to their size', async () => {
+    desktop(false);
+    const calls = recordAnimations();
+    const sizes: number[] = [];
+    await runRitual(
+      specFor(),
+      page.parts,
+      deps({
+        onStep: (s) => {
+          if (s !== 'flying') return;
+          for (const bone of page.parts.bones.querySelectorAll('.bone svg')) sizes.push(Number(bone.getAttribute('width')));
+        },
+      }),
+    );
+    expect(sizes).toHaveLength(12);
+    for (const size of sizes) expect(size).toBeGreaterThanOrEqual(40);
+    const flights = calls.filter((c) => c.el.classList.contains('bone'));
+    expect(flights).toHaveLength(12);
+    const scaleOf = (k: Keyframe) => Number(/scale\(([\d.]+)\)/.exec(String(k.transform ?? ''))?.[1] ?? Number.NaN);
+    for (const { keyframes, options } of flights) {
+      const scales = keyframes.filter((k) => k.transform !== undefined).map(scaleOf);
+      const peak = Math.max(...scales);
+      expect(peak).toBeGreaterThanOrEqual(1.25);
+      // The peak comes after the start and before the end, and the bone settles back to 1.
+      expect(scales.indexOf(peak)).toBeGreaterThan(0);
+      expect(scales.at(-1)).toBe(1);
+      expect(scales[0]).toBeLessThan(1);
+      expect(Number(options.delay ?? 0) + Number(options.duration ?? 0)).toBeLessThanOrEqual(RITUAL_TIMINGS.fly);
+    }
+    for (const bone of page.parts.bones.querySelectorAll('.bone')) expect(bone.getAttribute('aria-hidden')).toBe('true');
   });
 });
 

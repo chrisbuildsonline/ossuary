@@ -21,7 +21,8 @@ export type CheckKey = 'valid' | 'boundary' | 'engine';
 export const RITUAL_TIMINGS = { fly: 1600, frame: 400, tick: 450 } as const;
 /** One bone starts this long after the one before it, and flies for the rest of `fly`. */
 const STAGGER = 80;
-const BONE_SIZE = 28;
+/** The flying bone glyph, in px: large enough to follow across a desktop page. */
+const BONE_SIZE = 44;
 const BONES = 12;
 /** Which slot each bone lands in: the top bar, the headline, the two cards and the pill. */
 const SLOT_OF = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4] as const;
@@ -121,10 +122,16 @@ function sentenceOf(result: CheckResult): (Node | string)[] {
   ];
 }
 
-function settle(li: HTMLElement, state: RowState, content: (Node | string)[], sub?: string): void {
+function settle(li: HTMLElement, state: RowState, content: (Node | string)[], sub?: Node | string): void {
   li.dataset.state = state;
   li.querySelector('.mark')?.replaceChildren(svg(MARKS[state]()));
-  li.querySelector('.words')?.replaceChildren(...content, ...(sub ? [h('span', { class: 'check-sub' }, sub)] : []));
+  const line = typeof sub === 'string' ? h('span', { class: 'check-sub' }, sub) : sub;
+  li.querySelector('.words')?.replaceChildren(...content, ...(line ? [line] : []));
+}
+
+/** The line under the boundary check. A tick only when no core file uses the app's own words, otherwise a neutral ring: it is reported, never a failure. */
+function mentionLine(text: string, count: number): HTMLElement {
+  return h('span', { class: 'check-sub', 'data-mention': count === 0 ? 'clear' : 'some' }, svg(toneGlyph(count === 0 ? 'fresh' : 'steady')), text);
 }
 
 const finished = (animation: Animation): Promise<unknown> => animation.finished.catch(() => undefined);
@@ -163,10 +170,8 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
 
   reset(parts, spec);
   try {
-    // On a phone the frame sits below the form: bring it into view.
-    if (typeof matchMedia === 'function' && !matchMedia('(min-width: 900px)').matches) {
-      parts.frame.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
-    }
+    // Bring the frame into view at every width, so the flight is seen on a laptop too, not only below the form on a phone.
+    parts.frame.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
 
     // 1. The bones fly out of the JSON and snap into the slots of the frame.
     parts.frame.dataset.state = 'flying';
@@ -185,13 +190,13 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
           `translate(${x - BONE_SIZE / 2}px, ${y - BONE_SIZE / 2}px) rotate(${turn}deg) scale(${scale})`;
         bone.style.transform = at(b.to.x, b.to.y, 0, 1);
         parts.bones.append(bone);
-        // A small overshoot, then the 6px settle into the slot.
+        // The bone grows as it lands (1.35), then settles to its size with the 6px drop into the slot.
         const flight = animateEl(
           bone,
           [
-            { transform: at(b.from.x, b.from.y, b.from.turn, 0.6), opacity: 0, offset: 0 },
+            { transform: at(b.from.x, b.from.y, b.from.turn, 0.8), opacity: 0, offset: 0 },
             { opacity: 1, offset: 0.2 },
-            { transform: at(b.to.x, b.to.y - 6, 0, 1.1), opacity: 1, offset: 0.8 },
+            { transform: at(b.to.x, b.to.y - 6, 0, 1.35), opacity: 1, offset: 0.7 },
             { transform: at(b.to.x, b.to.y, 0, 1), opacity: 1, offset: 1 },
           ],
           { duration: RITUAL_TIMINGS.fly - 11 * STAGGER, delay: i * STAGGER, easing: ease, fill: 'backwards' },
@@ -247,7 +252,8 @@ export async function runRitual(spec: BoneSpec, parts: SummonParts, deps: Ritual
         return { ok: false, failed: key };
       }
       // The words of the app's own name, counted in the core: reported, never a failure.
-      settle(li, 'ok', sentenceOf(result), key === 'boundary' ? coreMentions(sources, spec).text : undefined);
+      const mentions = key === 'boundary' ? coreMentions(sources, spec) : undefined;
+      settle(li, 'ok', sentenceOf(result), mentions ? mentionLine(mentions.text, mentions.count) : undefined);
     }
 
     // 4. The spec is saved where summoned.html reads it, and the real app starts in the frame.
