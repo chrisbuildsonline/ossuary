@@ -1,8 +1,8 @@
 // `bun scripts/kiro-share.ts`: Kiro's share of the repo by git blame at HEAD. A line counts as Kiro's when the commit
 // that last touched it was written by kiro-cli: every commit that only changes .kiro/ or docs/kiro-runs/, plus the
 // build commits of the bone-builder agent listed below (each matches a run in docs/kiro-runs/). Data snapshots,
-// images, the lockfile and the run logs themselves are left out. A few lines of reviewer fixes sit inside four of
-// the listed commits (395b6f3, 9731e04, 4fce17c, b4fe9f3), so the share is approximate.
+// images, the lockfile and the run logs themselves are left out. A few lines of reviewer fixes sit inside six of
+// the listed commits (395b6f3, 9731e04, 4fce17c, b4fe9f3, 2bc7ce5, 4cb851b), so the share is approximate.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +13,7 @@ const builds = [
   '6cbb1cc', '1305216', '04477c1', 'cf6b3ef', 'ebb3120', '2d27a5e', '8b8de8a', '2fddbc1', 'e8354c3', '7d5bb65', '07e9e39',
   '492642c', '305982a', 'e379e74', 'd80f6b6', '395b6f3', 'fde6466', '083ceba', '2b11c42', '018751a', 'dab9e51', '9731e04',
   'd3162dd', '9a31e68', 'be0613d', '5396a66', '78da904', '4fce17c', 'a95d50e', 'b4fe9f3', '74ae9bf', '8943785',
+  'cb72679', '2bc7ce5', '4cb851b',
 ];
 const kiro = new Set(builds);
 for (const c of git('log', '--format=%h').split('\n').filter(Boolean)) {
