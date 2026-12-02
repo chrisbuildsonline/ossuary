@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type BoneSpec, parseBoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
 import words from '../../../../scripts/domain-words.json';
 import { buildSpec } from './build-spec';
-import { GENERIC_WORDS, checkBoundary, checkEngine, checkSpecValid, coreMentions, ownWords } from './checks';
+import { GENERIC_WORDS, MOTIF_ART, checkBoundary, checkEngine, checkSpecValid, coreMentions, ownWords } from './checks';
 import { coreSources } from './core-sources';
 import { palettes, presets } from './presets';
 
@@ -96,6 +96,39 @@ describe('core files that mention the new app', () => {
       expect(r.count, `${name}: ${r.text} in ${r.files.join(', ')}`).toBe(0);
       expect(r.text).toMatch(/^0 core files mention /);
     }
+  });
+
+  it('counts 0 for names that only share words with the motif art or with test helpers', () => {
+    for (const name of ['Smoke alarm battery', 'Fire extinguisher']) {
+      const spec = passport();
+      spec.name = name;
+      spec.lifespans[0]!.label = name;
+      const r = coreMentions(coreSources, spec);
+      expect(r.count, `${name}: ${r.files.join(', ')}`).toBe(0);
+      expect(r.text).toMatch(/^0 core files mention /);
+    }
+  });
+
+  it('leaves out exactly the motif registry, the art that draws the motifs and test files', () => {
+    expect([...MOTIF_ART]).toEqual(['src/ui/motifs/', 'src/ui/elements/oss-decay.ts', '.test.ts']);
+    const spec = passport();
+    spec.name = 'Smoke alarm';
+    spec.lifespans[0]!.label = 'Smoke alarm';
+    const base = { 'src/engine/clock.ts': 'export const a = 1;' };
+    expect(coreMentions({ ...base, 'src/ui/motifs/candle.ts': 'const s = "smoke";' }, spec).count).toBe(0);
+    expect(coreMentions({ ...base, 'src/ui/elements/oss-decay.ts': 'const s = "smoke";' }, spec).count).toBe(0);
+    expect(coreMentions({ ...base, 'src/ui/elements/gutter.test.ts': 'const s = "smoke";' }, spec).count).toBe(0);
+    // Any other file still counts, even next to the motif art.
+    expect(coreMentions({ ...base, 'src/ui/a.ts': 'const s = "smoke";' }, spec).files).toEqual(['src/ui/a.ts']);
+    expect(coreMentions({ ...base, 'src/ui/elements/oss-item.ts': 'const s = "smoke";' }, spec).count).toBe(1);
+    expect(coreMentions({ ...base, 'src/ui/motifs-extra.ts': 'const s = "smoke";' }, spec).count).toBe(1);
+  });
+
+  it('keeps the boundary check on the motif art: a domain word there still fails it', () => {
+    const doctored = { ...coreSources, 'src/ui/motifs/candle.ts': 'const x = "kettle";' };
+    const r = checkBoundary(doctored, words);
+    expect(r.ok).toBe(false);
+    expect(r.text).toContain('src/ui/motifs/candle.ts: mentions "kettle"');
   });
 
   it('counts the files of a doctored source map, whatever the case, as whole words, and not words in comments', () => {
