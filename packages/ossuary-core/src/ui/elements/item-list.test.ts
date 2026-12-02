@@ -163,16 +163,16 @@ describe('oss-list', () => {
     expect(names).toEqual(['Blue widget', 'Grey widget']);
   });
 
-  it('collapses the dead group behind a toggle', () => {
+  it('shows the dead group open, so a ghost card is seen at once, and folds it behind its toggle', () => {
     const el = list(widgets());
     const dead = q(el, 'section[data-tone="dead"]') as Element;
     const toggle = dead.querySelector('button') as HTMLButtonElement;
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    const body = dead.querySelector(`#${toggle.getAttribute('aria-controls')}`) as HTMLElement;
-    expect(body.hidden).toBe(true);
-    toggle.click();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const body = dead.querySelector(`#${toggle.getAttribute('aria-controls')}`) as HTMLElement;
     expect(body.hidden).toBe(false);
+    toggle.click();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(body.hidden).toBe(true);
   });
 
   it('renders a card grid or a surface card of rows', () => {

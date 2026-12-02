@@ -47,8 +47,8 @@ test('each book lands in the stage its days left say: on loan, due soon, due tod
   expect(await groupTone(page, 'Jane Eyre')).toBe('fresh');
   expect(await groupTone(page, 'Frankenstein')).toBe('soon');
   expect(await groupTone(page, 'Dracula')).toBe('urgent');
-  // Overdue is the dead stage, folded away until opened.
-  await page.getByRole('button', { name: /Overdue/ }).click();
+  // Overdue is the dead stage, open from the start so its ghost card shows.
+  await expect(page.getByRole('button', { name: /Overdue/ })).toHaveAttribute('aria-expanded', 'true');
   expect(await groupTone(page, 'The Turn of the Screw')).toBe('dead');
   await expect(page.locator('.bone-home .bone-hero h1')).toHaveText('2 end this week');
   await expect(page.locator('.bone-home .bone-hero p')).toHaveText('Dracula: Loan ends today, Frankenstein: Loan ends in 2 days.');

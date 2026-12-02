@@ -84,7 +84,8 @@ describe('oss-list: when a card dies', () => {
     const el = list();
     Object.assign(el, { now: later, entries: [red(later)] });
     expect(dying(el)).toEqual([]);
-    expect(deadBody(el)?.hidden).toBe(true);
+    // The dead group is open by default, so the ghost card is shown, just without the gutter.
+    expect(deadBody(el)?.hidden).toBe(false);
   });
 
   it('does not forget the alive state on an empty render (before the store has loaded)', () => {

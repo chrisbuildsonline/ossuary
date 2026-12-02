@@ -61,7 +61,7 @@ for (const width of WIDTHS) {
       await page.screenshot({ path: `${shots}wraith-crypt-${width}.png`, fullPage: true });
 
       // A lapsed purchase is a ghost: a grey faded motif, and on desktop a card with no slab and a dashed outline.
-      await page.getByRole('button', { name: /Lapsed/ }).click();
+      await expect(page.getByRole('button', { name: /Lapsed/ })).toHaveAttribute('aria-expanded', 'true');
       const ghost = page.locator('a.ghost').first();
       await expect(ghost).toBeVisible();
       // On a phone the dead item is a row in its group card: a faded grey motif and a muted name.
@@ -96,7 +96,7 @@ for (const width of WIDTHS) {
 
     test(`dimmed cards fade the motif, never the words, at ${width}`, async ({ page }) => {
       await firstVisit(page);
-      await page.getByRole('button', { name: /Lapsed/ }).click();
+      await expect(page.getByRole('button', { name: /Lapsed/ })).toHaveAttribute('aria-expanded', 'true');
       await settle(page);
       const looks = await page.locator('oss-item a.item').evaluateAll((links) =>
         links.map((a) => {

@@ -74,7 +74,7 @@ h2 { margin: 0; display: flex; align-items: center; gap: var(--s-3); font: var(-
   #spec?: BoneSpec;
   #entries: ListEntry[] = [];
   #now: Now = { day: '1970-01-01' };
-  #openDead = false;
+  #openDead = true;
   /** The first render with items plays the first-load burn-down; every later one is static. */
   #entered = false;
   #media?: MediaQueryList;
