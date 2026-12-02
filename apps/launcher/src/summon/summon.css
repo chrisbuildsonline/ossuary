@@ -24,6 +24,9 @@ body::before {
 .panel { position: relative; display: flex; flex-direction: column; min-width: 0; padding: var(--s-6); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1); }
 .panel h2 { margin: 0; font: var(--t-heading); }
 .panel h2:focus-visible { border-radius: var(--r-xs); }
+/* The frame heading takes focus after a raise, so a screen reader lands on the new app. It is a landing point, not a
+   control (tabindex -1, never in the Tab order), so it draws no focus ring. */
+.panel h2[tabindex="-1"]:focus, .panel h2[tabindex="-1"]:focus-visible { outline: none; }
 .eyebrow { margin: 0 0 var(--s-1); font: var(--t-eyebrow); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
 
 @media (min-width: 900px) {

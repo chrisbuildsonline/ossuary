@@ -73,7 +73,10 @@ describe('focus rings are never removed', () => {
       for (const m of s.text.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
         if (!/outline:\s*(none|0)\b/.test(m[2] ?? '')) continue;
         const selector = (m[1] ?? '').trim().split('\n').at(-1)?.trim() ?? '';
-        const heading = selector === 'h1:focus' && /el\('h1', \{ tabindex: '-1' \}/.test(s.text);
+        const heading =
+          (selector === 'h1:focus' && /el\('h1', \{ tabindex: '-1' \}/.test(s.text)) ||
+          // A selector that names the tabindex="-1" heading itself, in every part (the summon page's frame heading).
+          selector.split(',').every((part) => /^(\S+ )?h[1-6]\[tabindex="-1"\]:focus(-visible)?$/.test(part.trim()));
         const wrapped = selector === 'input' && /:has\(input:focus-visible\)\s*\{\s*outline:\s*var\(--focus\)/.test(s.text);
         if (!heading && !wrapped) bad.push(`${s.path}: ${selector}`);
       }
