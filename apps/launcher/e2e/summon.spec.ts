@@ -373,11 +373,13 @@ for (const size of sizes) {
       await openSummon(page, baseURL);
       const frame = page.locator('.frame');
       /** The frame is the size of the window (the fixed overlay), or back in its panel. */
+      // The grown app fills the screen down to the checks row, which sits below it, so the row never covers its tab bar.
       const fillsScreen = () =>
         frame.evaluate((el) => {
           const r = el.getBoundingClientRect();
           const d = document.documentElement;
-          return Math.abs(r.width - d.clientWidth) <= 1 && Math.abs(r.height - d.clientHeight) <= 1;
+          const checks = document.querySelector('.checks')?.getBoundingClientRect();
+          return Math.abs(r.width - d.clientWidth) <= 1 && Math.abs(r.top) <= 1 && !!checks && r.bottom <= checks.top + 1 && r.height > d.clientHeight / 2;
         });
       const readsInViewport = async () => {
         for (const key of ['valid', 'boundary', 'engine']) await expect(page.locator(`.check[data-check="${key}"]`)).toBeInViewport();

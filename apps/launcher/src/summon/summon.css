@@ -38,7 +38,8 @@ body::before {
 @media (min-width: 1200px) {
   .summon-grid { grid-template-columns: minmax(320px, 360px) minmax(0, 1fr) minmax(300px, 360px); grid-template-areas: "form ritual json"; align-items: start; }
   /* The frame and its three checks fit the first screen at 1440x900; the form scrolls with the page, and its pill ends it. */
-  .ritual .frame { flex: none; height: 404px; min-height: 0; }
+  /* Tall enough for the head of the app and about three items once it settles; "Open full screen" gives it the page. */
+  .ritual .frame { flex: none; height: 480px; min-height: 0; }
   .check-sub { margin: var(--s-1) 0 0; }
   .json-panel { align-self: stretch; }
 }
@@ -219,6 +220,13 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   margin: 0; padding: var(--s-3); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-3);
 }
 .summon-grid[data-finale="grown"] .checks .check { flex: 1 1 240px; }
+/* The grown app stops above the checks, so the row never covers its tab bar. */
+.summon-grid .frame[data-finale="grown"] { bottom: 104px; }
+@media (max-width: 899px) {
+  .summon-grid .frame[data-finale="grown"] { bottom: 244px; }
+  /* On a phone the JSON panel is below the frame, off screen: a chip flying up from it would cross the page mid-scroll. */
+  .key-chip { display: none; }
+}
 
 /* ---- phone ---- */
 @media (max-width: 899px) {
