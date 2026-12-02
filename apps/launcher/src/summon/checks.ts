@@ -4,6 +4,7 @@ import { type Evaluation, type Now, evaluate } from '../../../../packages/ossuar
 import { type BoneSpec, type Item, parseBoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
 // The shared rules of hook:boundary (scripts/boundary-rules.ts).
 import { checkBoundaryFiles } from '../../../../scripts/boundary-rules.ts';
+import { fillItem } from './item-fill';
 
 export interface CheckResult {
   ok: boolean;
@@ -35,10 +36,20 @@ export function checkBoundary(sources: Sources, words: readonly string[]): Check
   return { ok: false, text: `The core boundary is broken: ${some(problems)}`, count };
 }
 
-/** The words of the app's own name and lifespan labels: 3 letters or more, lower case, each once. */
+/**
+ * Words the skeleton uses about itself. A name made of them ("Domain name") says nothing distinctive, so they are not counted
+ * as mentions of the new app.
+ */
+export const GENERIC_WORDS: ReadonlySet<string> = new Set(
+  ['name', 'item', 'date', 'day', 'week', 'month', 'year', 'start', 'started', 'lifespan', 'stage', 'ends', 'soon', 'last', 'alarm', 'domain', 'app', 'thing'].flatMap(
+    (w) => [w, `${w}s`],
+  ),
+);
+
+/** The distinctive words of the app's own name and lifespan labels: 3 letters or more, lower case, each once, minus generic words. */
 export function ownWords(spec: BoneSpec): string[] {
   const text = [spec.name, ...spec.lifespans.map((l) => l.label)].join(' ');
-  return [...new Set((text.match(/\p{L}{3,}/gu) ?? []).map((w) => w.toLowerCase()))];
+  return [...new Set((text.match(/\p{L}{3,}/gu) ?? []).map((w) => w.toLowerCase()))].filter((w) => !GENERIC_WORDS.has(w));
 }
 
 /** Source without comments, so a comment that says "pass focus" is not a mention. Other file types are read whole. */
@@ -57,26 +68,16 @@ export function coreMentions(sources: Sources, spec: BoneSpec): { count: number;
   const mention = new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
   const files = words.length === 0 ? [] : Object.entries(sources).filter(([path, text]) => mention.test(withoutComments(path, text))).map(([path]) => path);
   const count = files.length;
-  return { count, words, files, text: `${count} core ${count === 1 ? 'file mentions' : 'files mention'} ${words.join(', ')}` };
+  return {
+    count,
+    words,
+    files,
+    text: words.length === 0 ? 'No distinctive words to look for' : `${count} core ${count === 1 ? 'file mentions' : 'files mention'} ${words.join(', ')}`,
+  };
 }
 
-/** An item that fills every field of the spec: dates with `day`, numbers within their range, the first enum option. */
-function firstItem(spec: BoneSpec, day: string): Item {
-  return Object.fromEntries(
-    spec.entity.fields.map((f) => {
-      switch (f.kind) {
-        case 'date':
-          return [f.key, day];
-        case 'number':
-          return [f.key, Math.min(Math.max(1, f.min ?? 1), f.max ?? Number.POSITIVE_INFINITY)];
-        case 'enum':
-          return [f.key, f.options[0]?.value];
-        default:
-          return [f.key, 'First item'];
-      }
-    }),
-  );
-}
+/** An item that fills every field of the spec: see fillItem. */
+const firstItem = (spec: BoneSpec, day: string): Item => fillItem(spec, day);
 
 /** 3. The engine counted a first item: `evaluate` on an item started on the page's day. */
 export function checkEngine(spec: BoneSpec, now: Now): CheckResult {

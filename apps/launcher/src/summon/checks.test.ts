@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type BoneSpec, parseBoneSpec } from '../../../../packages/ossuary-core/src/schema/index.ts';
 import words from '../../../../scripts/domain-words.json';
 import { buildSpec } from './build-spec';
-import { checkBoundary, checkEngine, checkSpecValid, coreMentions, ownWords } from './checks';
+import { GENERIC_WORDS, checkBoundary, checkEngine, checkSpecValid, coreMentions, ownWords } from './checks';
 import { coreSources } from './core-sources';
 import { palettes, presets } from './presets';
 
@@ -70,6 +70,24 @@ describe('core files that mention the new app', () => {
     spec.name = 'Gym Pass of AB';
     spec.lifespans[0]!.label = 'Gym membership';
     expect(ownWords(spec)).toEqual(['gym', 'pass', 'membership']);
+  });
+
+  it('ignores the generic words the skeleton uses itself, so "Domain name" counts nothing', () => {
+    const spec = passport();
+    spec.name = 'Domain name';
+    spec.lifespans[0]!.label = 'Domain name';
+    expect(ownWords(spec)).toEqual([]);
+    const r = coreMentions(coreSources, spec);
+    expect(r.count).toBe(0);
+    expect(r.text).toBe('No distinctive words to look for');
+
+    spec.name = 'Domain renewal';
+    spec.lifespans[0]!.label = 'Start date of the next stage, last week or month';
+    expect(ownWords(spec)).toEqual(['renewal', 'the', 'next']);
+    for (const generic of GENERIC_WORDS) expect(generic).toBe(generic.toLowerCase());
+    for (const word of ['name', 'item', 'date', 'day', 'week', 'month', 'year', 'start', 'started', 'lifespan', 'stage', 'ends', 'soon', 'last', 'alarm', 'domain', 'app', 'thing']) {
+      expect(GENERIC_WORDS.has(word), word).toBe(true);
+    }
   });
 
   it('counts 0 for every preset', () => {
