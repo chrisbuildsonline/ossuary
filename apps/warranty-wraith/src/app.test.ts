@@ -811,7 +811,8 @@ describe('warranty wraith app: stage alerts', () => {
     await waitFor(() => shadowAll(list(), 'oss-item').length === 2 || null);
     pressAlerts();
     await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
-    expect(n.seen.shown).toEqual([]);
+    expect(n.seen.shown).toMatchObject([{ options: { tag: 'warranty-wraith:opt-in' } }]); // the opt-in notification
+    n.seen.shown.length = 0;
     app.close();
     expect(n.seen.timers.size).toBe(0);
     document.body.replaceChildren();
@@ -833,6 +834,7 @@ describe('warranty wraith app: stage alerts', () => {
     await waitFor(() => shadow(list(), 'oss-item'));
     pressAlerts();
     await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
+    n.seen.shown.length = 0; // the opt-in notification
     app.close();
     document.body.replaceChildren();
 

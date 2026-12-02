@@ -48,24 +48,54 @@ export function stageCrossings(source: SpecSource, items: readonly AlertItem[], 
     after.value.lifespans.forEach((life, i) => {
       const from = before.value.lifespans[i]?.stage;
       if (!from || life.stage.index <= from.index) return;
-      const endWord = spec.lifespans[i]?.endWord;
-      const hideLabel = !showsLabel({ label: life.label, lifespanCount: spec.lifespans.length, endWord, title, appName: spec.name });
-      crossings.push({
-        itemId: item.id,
-        title,
-        lifespanId: life.lifespanId,
-        lifespanLabel: life.label,
-        stage: life.stage,
-        from,
-        expiresAt: life.expiresAt,
-        remainingDays: life.remaining.days,
-        dead: life.stage.tone === 'dead',
-        ...(endWord !== undefined ? { endWord } : {}),
-        ...(hideLabel ? { hideLabel } : {}),
-      });
+      crossings.push(buildCrossing(spec, item.id, title, i, life, from));
     });
   }
   return crossings;
+}
+
+type EvaluatedLifespan = Extract<ReturnType<typeof evaluate>, { ok: true }>['value']['lifespans'][number];
+
+function buildCrossing(spec: BoneSpec, itemId: string, title: string, index: number, life: EvaluatedLifespan, from: StageRef): StageCrossing {
+  const endWord = spec.lifespans[index]?.endWord;
+  const hideLabel = !showsLabel({ label: life.label, lifespanCount: spec.lifespans.length, endWord, title, appName: spec.name });
+  return {
+    itemId,
+    title,
+    lifespanId: life.lifespanId,
+    lifespanLabel: life.label,
+    stage: life.stage,
+    from,
+    expiresAt: life.expiresAt,
+    remainingDays: life.remaining.days,
+    dead: life.stage.tone === 'dead',
+    ...(endWord !== undefined ? { endWord } : {}),
+    ...(hideLabel ? { hideLabel } : {}),
+  };
+}
+
+/**
+ * The lifespan to show first at `now`: among those not yet dead, the one with the fewest days left; with none alive, the one
+ * that died most recently. Ties go to item order, then lifespan order. Items that do not evaluate are skipped.
+ * The result has the shape of a crossing, with `from` equal to `stage`.
+ */
+export function mostUrgent(source: SpecSource, items: readonly AlertItem[], now: Now): StageCrossing | undefined {
+  let live: StageCrossing | undefined;
+  let dead: StageCrossing | undefined;
+  for (const item of items) {
+    const spec = typeof source === 'function' ? source(item) : source;
+    if (!spec) continue;
+    const at = evaluate(spec, item.values, now);
+    if (!at.ok) continue;
+    const title = String(item.values[spec.entity.titleField] ?? '');
+    for (const [i, life] of at.value.lifespans.entries()) {
+      const c = buildCrossing(spec, item.id, title, i, life, life.stage);
+      if (c.dead) {
+        if (!dead || c.remainingDays > dead.remainingDays) dead = c;
+      } else if (!live || c.remainingDays < live.remainingDays) live = c;
+    }
+  }
+  return live ?? dead;
 }
 
 const MINUTE = 60_000;

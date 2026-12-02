@@ -425,7 +425,8 @@ describe('pantry reaper app: stage alerts', () => {
     await vi.waitFor(() => expect(shadow(list(), 'oss-item')).not.toBeNull());
     pressAlerts();
     await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
-    expect(n.seen.shown).toEqual([]);
+    expect(n.seen.shown).toMatchObject([{ title: long.name, options: { tag: 'pantry-reaper:opt-in' } }]); // the opt-in notification
+    n.seen.shown.length = 0;
     app.close();
     expect(n.seen.timers.size).toBe(0);
     document.body.replaceChildren();

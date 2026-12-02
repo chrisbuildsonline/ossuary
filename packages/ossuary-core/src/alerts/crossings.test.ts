@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fromDayNumber, toDayNumber } from '../engine/iso-day';
 import type { Now } from '../engine/evaluate';
 import { gizmo, widget } from '../testing/ui-fixtures';
-import { type AlertItem, nextCheckDelayMs, stageCrossings } from './crossings';
+import { type AlertItem, mostUrgent, nextCheckDelayMs, stageCrossings } from './crossings';
 
 // Widget: made 2026-11-04, kept cold, so it ends 2026-11-18.
 // Stages: Fresh above 7 days left, Soon at 7 (from 11-11), Urgent at 2 (from 11-16), Gone after the end day (from 11-19).
@@ -209,5 +209,60 @@ describe('stageCrossings: end word and repeated label', () => {
       expect(c).toHaveProperty('endWord', 'Due');
       expect(c).not.toHaveProperty('hideLabel');
     }
+  });
+});
+
+describe('mostUrgent', () => {
+  const old: AlertItem = { id: 'w0', values: { name: 'Old widget', place: 'cold', made: '2026-11-01' } }; // ends 2026-11-15
+  const first = widget.lifespans[0] as (typeof widget.lifespans)[number];
+
+  it('picks the live item with the fewest days left', () => {
+    expect(mostUrgent(widget, [blue, old], day('10'))).toMatchObject({ itemId: 'w0', remainingDays: 5, dead: false });
+    expect(mostUrgent(widget, [old, blue], day('10'))?.itemId).toBe('w0');
+  });
+
+  it('ignores a dead item while a live one exists', () => {
+    const c = mostUrgent(widget, [old, blue], day('17'));
+    expect(c).toMatchObject({ itemId: 'w1', remainingDays: 1, dead: false });
+  });
+
+  it('breaks a tie by item order', () => {
+    const twin: AlertItem = { id: 'w3', values: { name: 'Twin', place: 'cold', made: '2026-11-04' } };
+    expect(mostUrgent(widget, [blue, twin], day('10'))?.itemId).toBe('w1');
+    expect(mostUrgent(widget, [twin, blue], day('10'))?.itemId).toBe('w3');
+  });
+
+  it('takes the most recently dead one when all are dead', () => {
+    const c = mostUrgent(widget, [old, blue], day('30'));
+    expect(c).toMatchObject({ itemId: 'w1', remainingDays: -12, dead: true });
+    expect(c?.from).toEqual(c?.stage);
+  });
+
+  it('gives the first stage too, since the item is only the most urgent, not newly crossed', () => {
+    expect(mostUrgent(widget, [blue], day('05'))).toMatchObject({ itemId: 'w1', stage: { id: 'ok' } });
+  });
+
+  it('gives undefined for no items, items that do not evaluate, or a bad time', () => {
+    expect(mostUrgent(widget, [], day('10'))).toBeUndefined();
+    expect(mostUrgent(widget, [{ id: 'bad', values: { name: '', place: 'cold', made: '2026-11-04' } }], day('10'))).toBeUndefined();
+    expect(mostUrgent(widget, [blue], { day: 'nope' })).toBeUndefined();
+  });
+
+  it('asks a function for the spec of each item and skips the ones it has none for', () => {
+    const c = mostUrgent((item) => (item.id === 'w0' ? undefined : widget), [old, blue], day('10'));
+    expect(c?.itemId).toBe('w1');
+  });
+
+  it('compares lifespans across a spec with two', () => {
+    const item: AlertItem = { id: 'g1', values: { name: 'g1', bought: '2026-10-17' } };
+    expect(mostUrgent(gizmo, [item], day('10'))).toMatchObject({ lifespanId: 'return_window', remainingDays: 6 });
+  });
+
+  it('carries the end word and the hidden label like a crossing does', () => {
+    const withWord = { ...widget, lifespans: [{ ...first, endWord: 'Due' }] };
+    expect(mostUrgent(withWord, [blue], day('10'))).toMatchObject({ endWord: 'Due', hideLabel: true });
+    const plain = mostUrgent(widget, [blue], day('10'));
+    expect(plain).not.toHaveProperty('endWord');
+    expect(plain).not.toHaveProperty('hideLabel');
   });
 });

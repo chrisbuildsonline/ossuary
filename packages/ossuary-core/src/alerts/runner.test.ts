@@ -104,6 +104,7 @@ function rig(o: Rig = {}) {
   };
   return {
     alerts,
+    env,
     log,
     clock,
     storage,
@@ -235,6 +236,7 @@ describe('createAlerts: toggle', () => {
   it('announces nothing that happened before the opt-in', async () => {
     const r = rig({ permission: 'granted', items: [blue], now: { day: '2026-11-16', minuteOfDay: 600 } }); // Urgent already
     await r.alerts.toggle();
+    r.log.shown.length = 0; // the opt-in notification
     expect(await r.alerts.check()).toBe(0);
     expect(r.log.shown).toEqual([]);
     r.clock.now = { day: '2026-11-19', minuteOfDay: 600 };
@@ -257,7 +259,8 @@ describe('createAlerts: checking while the app is open', () => {
   const opened = async (o: Rig = {}) => {
     const r = rig({ permission: 'granted', now: lateNight, ...o });
     await r.alerts.toggle();
-    expect(r.log.shown).toEqual([]);
+    expect(r.log.shown).toHaveLength(1); // the opt-in notification (see "the opt-in notification" below)
+    r.log.shown.length = 0;
     return r;
   };
 
@@ -421,6 +424,7 @@ describe('createAlerts: checking while the app is open', () => {
       env: { Notification: N, serviceWorker: undefined, document: undefined, setTimer: () => 0, clearTimer: () => undefined },
     });
     await alerts.toggle();
+    shown.length = 0; // the opt-in notification
     now = midnight;
     await alerts.check();
     expect(shown).toEqual(['Blue widget']);
@@ -446,6 +450,7 @@ describe('createAlerts: when it checks', () => {
   it('checks when the timer fires, then sets the next one, with only one pending', async () => {
     const r = rig({ permission: 'granted', now: { day: '2026-11-10', minuteOfDay: 1439 } });
     await r.alerts.toggle();
+    r.log.shown.length = 0; // the opt-in notification
     r.clock.now = { day: '2026-11-11', minuteOfDay: 0 };
     await r.fireTimer();
     expect(r.titles()).toEqual(['Blue widget', 'Red widget']);
@@ -455,6 +460,7 @@ describe('createAlerts: when it checks', () => {
   it('checks when the page becomes visible, and not when it is hidden', async () => {
     const r = rig({ permission: 'granted', now: lateNight });
     await r.alerts.toggle();
+    r.log.shown.length = 0; // the opt-in notification
     r.clock.now = midnight;
     r.doc.visibilityState = 'hidden';
     await r.fireVisibility();
@@ -478,6 +484,7 @@ describe('createAlerts: when it checks', () => {
   it('start() is safe to repeat: one listener, and each call runs a check', async () => {
     const r = rig({ permission: 'granted', now: lateNight });
     await r.alerts.toggle();
+    r.log.shown.length = 0; // the opt-in notification
     r.clock.now = midnight;
     await r.alerts.start();
     await r.alerts.start();
@@ -489,6 +496,7 @@ describe('createAlerts: when it checks', () => {
   it('stops being blocked-silent: permission revoked while open reports blocked and stops the timer', async () => {
     const r = rig({ permission: 'granted', now: lateNight });
     await r.alerts.toggle();
+    r.log.shown.length = 0; // the opt-in notification
     const seen: AlertsState[] = [];
     r.alerts.subscribe((s) => seen.push(s));
     r.FakeNotification.permission = 'denied';
@@ -528,5 +536,107 @@ describe('createAlerts: when it checks', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('createAlerts: the opt-in notification', () => {
+  const tag = 'widget-tracker:opt-in';
+  const data = { specId: 'widget-tracker' };
+
+  it('shows one notification for the most urgent live item when a granted prompt turns warnings on', async () => {
+    const old: AlertItem = { id: 'w0', values: { name: 'Old widget', place: 'cold', made: '2026-11-01' } }; // ends 11-15
+    const r = rig({ permission: 'default', answer: 'granted', items: [blue, old], now: morning });
+    expect(await r.alerts.toggle()).toBe('on');
+    expect(r.log.shown).toEqual([{ via: 'page', title: 'Old widget', options: { body: 'Soon. Use by ends in 5 days.', tag, data } }]);
+  });
+
+  it('shows it when permission was already granted', async () => {
+    const r = rig({ permission: 'granted', now: morning });
+    await r.alerts.toggle();
+    expect(r.log.asked).toBe(0);
+    expect(r.log.shown).toHaveLength(1);
+    expect(r.log.shown[0]).toMatchObject({ title: 'Blue widget', options: { body: 'Fresh. Use by ends in 8 days.', tag } });
+  });
+
+  it('uses the stage label and the lifespan end word, and drops a label the end word makes redundant', async () => {
+    const first = widget.lifespans[0] as (typeof widget.lifespans)[number];
+    const due = { ...widget, lifespans: [{ ...first, endWord: 'Due' }] };
+    const r = rig({ permission: 'granted', items: [blue], now: { day: '2026-11-16', minuteOfDay: 600 } });
+    const alerts = createAlerts({ spec: due, items: () => [blue], clock: () => r.clock.now, storage: memoryStorage(), env: r.env });
+    await alerts.toggle();
+    expect(r.log.shown.map((s) => [s.title, s.options?.body])).toEqual([['Blue widget', 'Urgent. Due in 2 days.']]);
+  });
+
+  it('shows the most recently dead item when everything is dead', async () => {
+    const old: AlertItem = { id: 'w0', values: { name: 'Old widget', place: 'cold', made: '2026-11-01' } };
+    const r = rig({ permission: 'granted', items: [old, blue], now: { day: '2026-11-20', minuteOfDay: 600 } });
+    await r.alerts.toggle();
+    expect(r.log.shown.map((s) => [s.title, s.options?.body])).toEqual([['Blue widget', 'Gone. Use by ended 2 days ago.']]);
+  });
+
+  it('says warnings are on and nothing is due yet when there are no items, or they are not loaded', async () => {
+    for (const items of [[], undefined]) {
+      const r = rig({ permission: 'granted', items, now: morning });
+      expect(await r.alerts.toggle()).toBe('on');
+      expect(r.log.shown).toEqual([{ via: 'page', title: 'Warnings on', options: { body: 'Nothing is due yet.', tag, data } }]);
+    }
+  });
+
+  it('goes through the service worker when one controls the page', async () => {
+    const r = rig({ permission: 'granted', serviceWorker: 'controlled', now: morning });
+    await r.alerts.toggle();
+    expect(r.log.shown.map((s) => [s.via, s.title])).toEqual([['sw', 'Blue widget']]);
+  });
+
+  it('shows nothing when the prompt is dismissed or denied, when the choice cannot be saved, or when turning off', async () => {
+    for (const answer of ['default', 'denied'] as const) {
+      const r = rig({ permission: 'default', answer, now: morning });
+      await r.alerts.toggle();
+      expect(r.log.shown).toEqual([]);
+    }
+    const storage = memoryStorage();
+    storage.failWrites = true;
+    const unsaved = rig({ permission: 'granted', storage, now: morning });
+    await unsaved.alerts.toggle();
+    expect(unsaved.log.shown).toEqual([]);
+    const r = rig({ permission: 'granted', now: morning });
+    await r.alerts.toggle();
+    r.log.shown.length = 0;
+    await r.alerts.toggle();
+    expect(r.log.shown).toEqual([]);
+  });
+
+  it('is not shown by start(), check() or a reload', async () => {
+    const r = rig({ permission: 'granted', now: morning });
+    await r.alerts.toggle();
+    expect(r.log.shown).toHaveLength(1);
+    await r.alerts.start();
+    await r.alerts.check();
+    expect(r.log.shown).toHaveLength(1);
+    const reloaded = rig({ permission: 'granted', now: morning, storage: r.storage });
+    await reloaded.alerts.start();
+    await reloaded.alerts.check();
+    expect(reloaded.log.shown).toEqual([]);
+  });
+
+  it('leaves announced and checked alone, and the later behaviour as it was', async () => {
+    const r = rig({ permission: 'granted', now: lateNight });
+    await r.alerts.toggle();
+    expect(r.log.shown).toHaveLength(1);
+    expect(r.memory()).toEqual({ v: 1, on: true, checked: lateNight, announced: [] });
+    r.clock.now = midnight;
+    expect(await r.alerts.check()).toBe(2);
+    expect(r.log.shown.slice(1).map((s) => s.options?.tag)).toEqual(['widget-tracker:w1:main', 'widget-tracker:w2:main']);
+    expect(await r.alerts.check()).toBe(0);
+    expect(r.log.shown).toHaveLength(3);
+  });
+
+  it('stays on, and changes nothing else, when showing it fails', async () => {
+    const r = rig({ permission: 'granted', now: morning });
+    r.log.fail.add('Blue widget');
+    expect(await r.alerts.toggle()).toBe('on');
+    expect(r.log.shown).toEqual([]);
+    expect(r.memory()).toEqual({ v: 1, on: true, checked: morning, announced: [] });
+    expect(r.timers.size).toBe(1);
   });
 });

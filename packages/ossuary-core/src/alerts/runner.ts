@@ -7,8 +7,8 @@
 import type { Now } from '../engine/evaluate';
 import { toDayNumber } from '../engine/iso-day';
 import type { BoneSpec } from '../schema/bone-spec';
-import { type AlertItem, type SpecSource, type StageCrossing, nextCheckDelayMs, stageCrossings } from './crossings';
-import { type AlertMessage, crossingMessage, summaryMessage } from './messages';
+import { type AlertItem, type SpecSource, type StageCrossing, mostUrgent, nextCheckDelayMs, stageCrossings } from './crossings';
+import { type AlertMessage, alertsToast, crossingMessage, summaryMessage } from './messages';
 import { crossingKey, emptyMemory, hasAnnounced, pruneAnnounced, readMemory, writeMemory } from './memory';
 import type { AlertsState } from './types';
 
@@ -250,7 +250,15 @@ export function createAlerts(options: AlertsOptions): Alerts {
     if (!save({ ...remembered(), on: true, checked: options.clock() })) return state();
     emit();
     await start();
+    await announceOptIn();
     return state();
+  }
+
+  /** One notification right after the opt-in, so the press visibly does something. Writes no memory. */
+  async function announceOptIn(): Promise<void> {
+    const found = mostUrgent(source, options.items() ?? [], options.clock());
+    const message = found ? crossingMessage(found) : { title: alertsToast('on'), body: 'Nothing is due yet.' };
+    await show(message, `${spec.id}:opt-in`);
   }
 
   return {

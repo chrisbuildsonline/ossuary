@@ -488,7 +488,8 @@ describe('template app: stage alerts', () => {
     await waitFor(() => shadow(list(), 'oss-item'));
     pressAlerts();
     await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
-    expect(n.seen.shown).toEqual([]); // eleven days left: nothing has crossed since the opt-in
+    expect(n.seen.shown).toMatchObject([{ title: 'Late one', options: { tag: 'bone-template:opt-in' } }]); // the opt-in notification only: nothing has crossed since
+    n.seen.shown.length = 0;
     app.close();
     expect(n.seen.timers.size).toBe(0);
     document.body.replaceChildren();
@@ -510,6 +511,7 @@ describe('template app: stage alerts', () => {
     await waitFor(() => shadow(list(), 'oss-item'));
     pressAlerts();
     await vi.waitFor(() => expect(alertsWord()).toBe('Warnings on'));
+    n.seen.shown.length = 0; // the opt-in notification
     app.close();
     document.body.replaceChildren();
     const later = () => new Date(2026, 10, 19, 9, 30);
