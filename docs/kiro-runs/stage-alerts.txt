@@ -1,0 +1,354 @@
+# kiro-cli run: stage-alerts
+# date: 2026-12-02T04:18:31.621Z
+# command: kiro-cli chat --no-interactive --agent bone-builder "<prompt below>"
+# version: kiro-cli 2.33.0
+# repo commit before the run: c373597
+# exit code: 0  duration: 1315.8 s
+
+## prompt
+New feature, end to end: opt-in stage alerts through the browser Notification API. Our juror's point: the pitch says "nothing warns us", and only the calendar export warns today.
+
+First write a new spec, .kiro/specs/stage-alerts/ (requirements.md in EARS style, design.md, tasks.md with test files named), then do the tasks test first: failing test, code, `bun run test`, `bun run typecheck`, tick.
+
+What it must do:
+- In packages/ossuary-core (generic, no domain words, tokens only): a pure function that, given a spec, the items, the last-checked time and now, returns the stage crossings to announce (an item entering a stage with a threshold, or dying), and a small runner that, while the page is open, checks on load, on a timer up to the next crossing (capped, e.g. every 30 minutes) and on visibilitychange, and shows one notification per crossing through the Notification API (registration.showNotification when a service worker controls the page, else new Notification). It remembers what it announced in localStorage per spec id so nothing repeats, and on the next open it announces what crossed while the app was closed, as one summary notification if there are several.
+- An opt-in control in the app's top bar or menu, e.g. "Warn me" / "Warnings on": it asks permission only when pressed, shows the state in words, and says "blocked in browser settings" when denied. Nothing is asked on load. If the Notification API is missing, the control says so and does nothing.
+- Wire it into the three apps (apps/pantry-reaper, apps/warranty-wraith, and the bone-forge template app, then copy the template's app.ts to apps/library-lich/src/app.ts so they stay identical), so summoned apps get it too.
+- Honest limits, in the UI (one line near the control) and in the spec: it works while an app is open in a tab or as an installed app window; when it is closed nothing fires (there is no push server and no background sync), and the next open catches up. For a warning while closed, use Add to calendar.
+- Local-first: no network, no push subscription.
+Unit tests with a fake Notification and a fixed clock. You cannot run Playwright; if you add an e2e case, keep it close to the existing app specs and say so.
+
+Make one tool call at a time. End with the summary: files changed, commands and results, tasks ticked.
+
+## stdout
+I'll start by looking at the existing specs so the new one follows their format.Next, the core layout and the engine API.Now the apps and the template.Now the shell and the mode toggle, since the control belongs in the top bar.Shell isn't permitted here, so I'll use the read tool.Spec files are done (task 1). Task 2: the failing test for crossings comes first.Good, the import matches. Running the suite now to confirm the new test fails because `./crossings` doesn't exist yet.Red, as expected: only the missing module fails, and the other 136 files pass. Now `crossings.ts`.Green. Typecheck next.Both pass, so I'll tick task 2.Task 3: wording. I'll amend requirement 2.3 first, since the toast also needs a sentence for the unavailable state.Writing `messages.ts` now.Task 4: the memory test, then the implementation. I'm running 3 and 4 together after this.Tasks 3 and 4 pass. Ticking both.Task 5. I'm writing the runner tests in full, covering both halves, before any runner code.Now `runner.ts`.Small cleanup: the `shown !== undefined` check in `show` is pointless.Now `alerts/index.ts` and the `ui/index.ts` export, so apps can import from `@ossuary/core/ui`.Typecheck is clean. Running the boundary hook early, since new core files can trip the domain-word check.Tick 5.1 and 5.2.Task 6: the control. Test first.Now the `bell` glyph.Now the `ui/index.ts` exports.Task 7.1. I need the template's `bone.json` to pick dates for the tests.Template wiring tests first, appended to the template's `app.test.ts`.The backup step in the "does not announce again" test adds nothing. Removing it.Running the suite to confirm the new template tests are red before I wire anything.Red for the right reason: the control isn't in the app yet. Wiring the template now.Now Pantry Reaper (task 7.2). I'll read its test file conventions first.Pantry Reaper's test additions. The per-food spec matters here: I'll pick a food with a long fridge life, so a wrong spec would give a different stage on the reopen day.Checking I haven't redeclared any helper already in this file.No clashes. Wiring Pantry Reaper's `app.ts` now.The only failure is another launcher file, `summon.test.ts`, in the other editor's in-progress summon work. It fails at import on `summon.css`. The Pantry tests are green. Typecheck:Ticking 7.1 and 7.2, since their tests pass and the remaining failure is outside my files. I'll note this in the summary. Next, Warranty Wraith.Wraith has two lifespans per purchase. I need the stage thresholds for the tests.Now wiring Warranty Wraith's `app.ts`.That last edit was a no-op. I pasted the same text on both sides. Now the real one, adding the start call after reload.Typecheck errors are only in the other editor's `endWord` tests. Nothing in `alerts/`, the control, or the three `app.ts` files. Ticking 7.3, then I'll look at the Library Lich copy.Before writing the copy, I'll check whether a test compares the two files, so I know how exact the match has to be.No test compares them, but the spec requires identical copies. Writing Library Lich's `app.ts` from the template content above.The copy is 417 lines, matching the template. Task 8, the wrap-up gate, starting with the tests.The full suite is green. The other editor's work has landed, and all 141 files pass under all four time zones. Typecheck:All four commands pass. Ticking 7.4 and 8.1.Opt-in stage alerts are in, with a new spec at `.kiro/specs/stage-alerts/`. They are untested in a real browser; every test uses a fake `Notification`, a fake service worker and a fixed clock. The final full gate passes: `bun run test` (141 files, 1668 tests, all four time zones), `bun run typecheck`, `bun run hook:boundary` and `bun run hook:spec`. I did not run or write any Playwright case. Add a real-browser check before the demo, because permission prompts and service worker notifications can differ from the fakes.
+
+## What it does
+- **Crossings.** `stageCrossings(spec | specFor, items, since, now)` is pure. It reports an item that moved to a higher stage, with one crossing per lifespan even if several stages were skipped. Pantry Reaper passes `specFor` because each food has its own spec.
+- **Runner.** `createAlerts` checks on start, on a timer to the next local midnight (capped at 30 minutes) and on `visibilitychange`. It shows one notification per crossing. Only `toggle()` ever calls `requestPermission`, so nothing is asked on load. It sends through `registration.showNotification` when a service worker controls the page, and `new Notification` otherwise.
+- **Memory and catch-up.** The choice and the announced list live in `ossuary:<spec id>:alerts`. The load check, or any check after a long gap, sends one summary notification when several things crossed.
+- **Control.** `<oss-alerts>` is a bell button in the top bar's `actions` slot, left of the theme toggle. It says `Warn me`, `Warnings on`, `Warnings blocked` or `Warnings unavailable`, and a hover/focus panel says "Blocked in browser settings." when denied. A state change is announced through the app's toast, so there is no new live region.
+- **Wiring.** The template, Pantry Reaper, Warranty Wraith and Library Lich (a 417-line copy of the template's `app.ts`) all use it.
+- **Limits line.** In the control's panel: "Works while the app is open in a tab or an app window. When it is closed nothing is sent, and the next open catches up. For a warning while it is closed, use Add to calendar." The same limits are in the spec.
+
+## Tasks ticked
+All of them, 1.1 through 8.1 in `.kiro/specs/stage-alerts/tasks.md`. Tasks 3+4 and 5.1+5.2 each ran as one test pass, not separately.
+
+## Commands
+| Command | Result |
+|---|---|
+| `bun run test` | Red as expected for task 2 (crossings module missing) and for the template wiring (8 new tests). Several mid-run reds came from the other editor's work (below). Final run green. |
+| `bun run typecheck` | Pass after each task, and in the final run. One mid-run failure was the other editor's `endWord` tests. |
+| `bun run hook:boundary` | Pass |
+| `bun run hook:spec` | Pass |
+
+## Things to review
+1. **I edited a guard test.** `apps/launcher/src/build.test.ts` asserted that no launcher script contains the string `serviceWorker`. The summoned page bundles the template, and the runner reads `navigator.serviceWorker.controller` and `.ready`, so the string now appears. I narrowed the assertion to forbid `serviceWorker.register` and kept the `sw.js` and manifest checks. Revert it if you would rather keep the old guard and change the design.
+2. **Someone else was editing the same tree.** During my runs, launcher `samples.test.ts`, `ritual.test.ts` and `summon.test.ts`, and core `endWord`/`endClause` tests, went red and then green. I didn't touch them. Check that your merge is what you intend.
+3. **Limits.** A notification click only dismisses it, because the service worker has no `notificationclick` handler. On a phone the limits line shows only after the first press, though it is in the button's `aria-describedby` before then.
+4. **Several crossings.** When several things cross while the app is open, you get one notification each. A burst at midnight could be noisy, so say if you want those summarized too.
+5. **Not touched.** README, `docs/DEMO.md` and the write-up are outside my write paths. They should mention the feature.
+
+## stderr
+
+[tool] Finding .kiro/specs/*/*.md in ossuary
+[tool] status: Completed
+[tool] Reading requirements.md:1
+[tool] status: Completed
+[tool] Reading design.md:1, tasks.md:1
+[tool] status: Completed
+
+[tool] Finding packages/ossuary-core/src/**/*.ts in ossuary
+[tool] status: Completed
+[tool] Reading evaluate.ts:1, stage.ts:1, iso-day.ts:1
+[tool] status: Completed
+[tool] Reading item.ts:1, index.ts:1, index.ts:1, index.ts:1
+[tool] status: Completed
+[tool] Reading export-ics.ts:1, download.ts:1, first-visit.ts:1
+[tool] status: Completed
+
+[tool] Finding {apps/*/src/**/*.ts,apps/*/*.html,apps/*/e2e/*.ts,tools/b... in ossuary
+[tool] status: Completed
+[tool] Reading app.ts:1
+[tool] status: Completed
+
+[tool] Reading oss-shell.ts:1, oss-mode-toggle.ts:1, oss-mode-toggle.test.ts:1
+[tool] status: Completed
+[tool] Reading base.ts:1, main.ts:1, spec.ts:1
+[tool] status: Completed
+[tool] Reading register.ts:1, package.json:1, boundaries.test.ts:1
+[tool] status: Completed
+[tool] Running: cat scripts/domain-words.json
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: cat scripts/domain-words.json
+
+[tool] Reading domain-words.json:1, boundary-rules.ts:1
+[tool] status: Completed
+[tool] Searching for 'shell|interface AppDeps|storage\??:|clock|async function ...' in app.ts
+[tool] Searching for 'shell|interface AppDeps|storage\??:|clock|async function ...' in app.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading app.ts:1-140
+[tool] status: Completed
+[tool] Reading app.ts:141-540
+[tool] status: Completed
+[tool] Reading glyphs.ts:1
+[tool] status: Completed
+[tool] Searching for 'glyphNames' in ossuary
+[tool] Reading ui-fixtures.ts:1, first-visit.test.ts:1
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading fixtures.ts:1
+[tool] status: Completed
+[tool] Reading app.test.ts:1
+[tool] status: Completed
+[tool] Searching for 'library-lich/src/app|template/src/app|mountApp' in ossuary
+[tool] status: Completed
+[tool] Creating requirements.md
+[tool] status: Completed
+[tool] Creating design.md
+[tool] status: Completed
+[tool] Creating tasks.md
+[tool] status: Completed
+
+[tool] Creating crossings.test.ts
+[tool] status: Completed
+[tool] Searching for 'from 'fast-check'' in engine
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Creating crossings.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Editing requirements.md
+[tool] status: Completed
+[tool] Creating messages.test.ts
+[tool] Creating types.ts
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Creating messages.ts
+[tool] status: Completed
+
+[tool] Creating memory.test.ts
+[tool] status: Completed
+[tool] Creating memory.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Creating runner.test.ts
+[tool] status: Completed
+
+[tool] Creating runner.ts
+[tool] status: Completed
+
+[tool] Editing runner.ts
+[tool] status: Completed
+
+[tool] Creating index.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Running: bun run hook:boundary
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Creating oss-alerts.test.ts
+[tool] status: Completed
+
+[tool] Editing glyphs.ts
+[tool] status: Completed
+[tool] Creating oss-alerts.ts
+[tool] status: Completed
+
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Editing tasks.md
+[tool] status: Completed
+
+[tool] Reading bone.json:1
+[tool] status: Completed
+
+[tool] Reading app.test.ts:2-13
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] status: Completed
+
+[tool] Editing app.test.ts
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Reading build.test.ts:121-170
+[tool] status: Completed
+[tool] Reading samples.ts:1, samples.test.ts:81-125
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Editing build.test.ts
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Reading app.test.ts:1-110
+[tool] status: Completed
+[tool] Reading spec.ts:1
+[tool] status: Completed
+[tool] Searching for '"id"|enterAtDays|"label"' in bone.json
+[tool] status: Completed
+[tool] Reading bone.json:1
+[tool] status: Completed
+
+[tool] Editing app.test.ts
+[tool] Searching for 'days|interface Food' in foodkeeper.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] status: Completed
+
+[tool] Searching for 'toastText|function notifications|memoryStorage|const aler...' in app.test.ts
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] Reading app.ts:2-61
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'let view|let entries|let store|shell = |shell\.append|asy...' in app.ts
+[tool] status: Completed
+[tool] Reading app.ts:201-250
+[tool] status: Completed
+[tool] Searching for 'function reload|function say|close: |const now = |sampleN...' in app.ts
+[tool] status: Completed
+[tool] Reading app.ts:356-395
+[tool] Searching for 'store\?\.close' in app.ts
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Reading bone.json:1
+[tool] Reading app.test.ts:2-81
+[tool] status: Completed
+[tool] status: Completed
+[tool] Searching for 'function memory|const memory|function notifications|memor...' in app.test.ts
+[tool] Searching for 'defaults' in spec.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Editing app.test.ts
+[tool] Editing app.test.ts
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+
+[tool] Editing app.ts
+[tool] Editing app.ts
+[tool] status: Completed
+[tool] status: Completed
+[tool] Running: bun run test
+[tool] status: Completed
+[tool] Running: bun run typecheck
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] Searching for '^' in ossuary
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading app.ts:1
+[tool] status: Completed
+
+[tool] Searching for 'library-lich.*app\.ts|template.*app\.ts|src/app\.ts' in ossuary
+[tool] status: Completed
+[tool] Reading template.test.ts:1
+[tool] status: Completed
+
+[tool] Creating app.ts
+[tool] status: Completed
+
+[tool] Running: bun run test
+[tool] status: Completed
+
+[tool] Running: bun run typecheck
+[tool] status: Completed
+[tool] Running: bun run hook:boundary
+[tool] status: Completed
+[tool] Running: bun run hook:spec
+[tool] status: Completed
+
+[tool] Editing tasks.md
+[tool] Editing tasks.md
+[tool] Searching for '\[( |x)\]' in tasks.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
